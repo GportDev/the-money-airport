@@ -412,3 +412,31 @@ test("a card payment keeps its due date beside the day it is paid", () => {
 		.find((entry) => entry.kind === "card_payment");
 	expect(payment).toMatchObject({ date: "2027-02-03", dueDate: "2027-02-04" });
 });
+
+test("an installment row counts n/N in its name and stops after the last one", () => {
+	const amounts = new Map([
+		["2027-02", 60_125],
+		["2027-03", 60_125],
+		["2027-04", 60_125],
+	]);
+	const items = planItemsFor(
+		[
+			{
+				id: "car",
+				name: "Car installment",
+				sectionType: "fixed_expense",
+				dayOfMonth: 12,
+				cardId: null,
+				savingsAccountId: null,
+				amounts,
+				installments: { count: 33, firstMonth: "2024-07" },
+			},
+		],
+		"2027-01-15",
+		"2027-04-30",
+	);
+	expect(items.map((entry) => [entry.date, entry.name])).toEqual([
+		["2027-02-12", "Car installment · 32/33"],
+		["2027-03-12", "Car installment · 33/33"],
+	]);
+});

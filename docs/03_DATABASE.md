@@ -484,6 +484,8 @@ A line item within a forecast section (e.g., "Rent", "Salary").
 | `day_of_month` | `integer` | Due date / pay day (1-31), nullable |
 | `bank_account_id` | `uuid` | FK → bank_account.id, ON DELETE SET NULL, nullable — pay-from / receive-into. Null = Operating cash. A credit BankAccount puts the spend on that card |
 | `goal_id` | `uuid` | FK → goal.id, ON DELETE SET NULL, nullable — savings rows only; a Fund the deposits grow |
+| `installment_count` | `integer` | Nullable. Set on a row paid in installments: how many months it lasts |
+| `first_installment_month` | `text` | Nullable `YYYY-MM`, set with `installment_count`. The row plans only those months, named "n/N" |
 | `sort_order` | `integer` | Display order within section |
 | `created_at` | `timestamptz` | default `now()` |
 

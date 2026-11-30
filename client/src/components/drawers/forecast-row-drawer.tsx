@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FundSelect } from "@/components/forecast/fund-select";
+import { InstallmentsFields } from "@/components/forecast/installments-fields";
 import { PayFromSelect } from "@/components/forecast/pay-from-select";
 import { PlanAmountsFields } from "@/components/forecast/plan-amounts-fields";
 import { RecurringSelect } from "@/components/forecast/recurring-select";
@@ -166,6 +167,11 @@ export function ForecastRowDrawer({ section, row, year, onClose }: Props) {
 						</p>
 					) : null}
 				</form>
+				{row ? (
+					<div className="px-4 pt-4">
+						<InstallmentsFields row={row} />
+					</div>
+				) : null}
 				<SheetFooter>
 					<Button form="forecast-row-form" type="submit" disabled={isBusy}>
 						Save item

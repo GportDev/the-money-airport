@@ -2,6 +2,7 @@ import { monthlyInterest } from "../debt/amortization";
 import { cardPayment, type PaymentRule, projectedMinimum } from "../debt/card-payment";
 import { payDateFor } from "../debt/pay-date";
 import { addDays, isMonthEnd, lastDayOf, monthsBetween } from "./dates";
+import { type Installments, installmentNumber } from "./installments";
 
 export type SectionType = "revenue" | "savings" | "fixed_expense" | "variable_expense";
 
@@ -41,6 +42,8 @@ export type PlanRow = {
 	savingsAccountId: string | null;
 	/** `YYYY-MM` → Plan amount in Base cents, unsigned. */
 	amounts: Map<string, number>;
+	/** Set on a row paid in installments: it lands only in those months, named "n/N". */
+	installments?: Installments | null;
 };
 
 export type CardInput = {
@@ -177,13 +180,17 @@ export function planItemsFor(rows: PlanRow[], today: string, through: string): P
 		for (const row of rows) {
 			const amount = row.amounts.get(month) ?? 0;
 			const date = rowDate(row, month);
-			if (amount === 0 || date <= today || date > through) {
+			const number = row.installments ? installmentNumber(row.installments, month) : undefined;
+			if (amount === 0 || date <= today || date > through || number === null) {
 				continue;
 			}
 			items.push({
 				kind: KIND_BY_SECTION[row.sectionType],
 				sourceId: row.id,
-				name: row.name,
+				name:
+					number && row.installments
+						? `${row.name} · ${number}/${row.installments.count}`
+						: row.name,
 				date,
 				amount: row.sectionType === "revenue" ? Math.abs(amount) : -Math.abs(amount),
 				cardId: row.cardId,

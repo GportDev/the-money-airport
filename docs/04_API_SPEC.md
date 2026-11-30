@@ -690,7 +690,7 @@ Click-through uses `GET /transactions` with category + date filters in a drawer 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | POST | `/forecast/rows` | `{ sectionId, name, dayOfMonth?, defaultAmount?, categoryId?, recurringItemId?, bankAccountId?, goalId? }` | `{ data: ForecastRow }` |
-| PATCH | `/forecast/rows/:id` | `{ name?, dayOfMonth?, sortOrder?, categoryId?, recurringItemId?, bankAccountId?, goalId? }` | `{ data: ForecastRow }` | `bankAccountId` null = Operating cash; `goalId` savings rows only, must be a Fund |
+| PATCH | `/forecast/rows/:id` | `{ name?, dayOfMonth?, sortOrder?, categoryId?, recurringItemId?, bankAccountId?, goalId?, installments?: { count (1–600), firstMonth: "YYYY-MM" } \| null }` | `{ data: ForecastRow }` | `bankAccountId` null = Operating cash; `goalId` savings rows only, must be a Fund. Setting `installments` clears Plan amounts after the last installment month; the row's DTO carries `installments: { count, firstMonth, lastMonth } \| null`. Amounts after the last month are ignored on PUT amounts |
 | POST | `/forecast/rows/from-categories` | `{ year }` | `{ data: ForecastRow[] }` | One-shot seed; skip Uncategorized and existing category links |
 | POST | `/forecast/rows/from-recurring` | `{ year }` | `{ data: ForecastRow[] }` | One row per active RecurringItem not yet linked, with `year`'s Plan amounts from its cadence (in Base). Category maps like from-categories; none → fixed expense |
 | PUT | `/forecast/rows/:id/amounts` | `{ year, amounts: Record<number, number>, copyToAll?: boolean }` | `{ data: ForecastRow }` |

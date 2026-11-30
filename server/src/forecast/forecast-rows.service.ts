@@ -7,6 +7,7 @@ import { DATABASE } from "../db/db.module";
 import { forecastCell, forecastRow } from "../db/schema/forecast";
 import type { ForecastRowDto, RowInput, RowPatch } from "./forecast.types";
 import { ForecastSectionsService } from "./forecast-sections.service";
+import { type Installments, installmentsOf, monthIndex } from "./installments";
 import { assertPlanLinks } from "./plan-links";
 import type { SectionType } from "./projection";
 
@@ -35,6 +36,7 @@ export class ForecastRowsService {
 				recurringItemId: input.recurringItemId ?? null,
 				bankAccountId: input.bankAccountId ?? null,
 				goalId: input.goalId ?? null,
+				...installmentColumns(input.installments),
 				sortOrder: await this.nextSortOrder(userId, section.id),
 			})
 			.returning();
@@ -47,13 +49,16 @@ export class ForecastRowsService {
 		const section = await this.sections.owned(userId, existing.sectionId);
 		assertFundOnlyOnSavings(section.type, patch.goalId);
 		await assertPlanLinks(this.db, userId, patch);
+		const { installments, ...fields } = patch;
 		const [row] = await this.db
 			.update(forecastRow)
-			.set(patch)
+			.set({ ...fields, ...installmentColumns(installments) })
 			.where(and(eq(forecastRow.id, id), eq(forecastRow.userId, userId)))
 			.returning();
 		if (!row) throw new NotFoundException();
-		return toDto(row);
+		const dto = toDto(row);
+		if (dto.installments) await this.clearAfter(id, dto.installments.lastMonth);
+		return dto;
 	}
 
 	/** Writes Plan amounts for one year; `copyToAll` spreads the first given amount to all months. */
@@ -63,7 +68,9 @@ export class ForecastRowsService {
 		input: { year: number; amounts: Record<number, number>; copyToAll?: boolean },
 	): Promise<ForecastRowDto> {
 		const row = await this.owned(userId, id);
-		const entries = amountEntries(input.amounts, input.copyToAll ?? false);
+		const entries = amountEntries(input.amounts, input.copyToAll ?? false).filter(([month]) =>
+			isWithinInstallments(row, input.year, month),
+		);
 		if (entries.length > 0) {
 			await this.db
 				.insert(forecastCell)
@@ -126,6 +133,18 @@ export class ForecastRowsService {
 		return toDto(row);
 	}
 
+	/** An installment row ends for real: Plan amounts after its last month go. */
+	private async clearAfter(rowId: string, lastMonth: string) {
+		await this.db
+			.delete(forecastCell)
+			.where(
+				and(
+					eq(forecastCell.forecastRowId, rowId),
+					sql`${forecastCell.year} * 12 + ${forecastCell.month} - 1 > ${monthIndex(lastMonth)}`,
+				),
+			);
+	}
+
 	private async nextSortOrder(userId: string, sectionId: string) {
 		const [row] = await this.db
 			.select({ count: sql<number>`count(*)::int` })
@@ -170,5 +189,23 @@ export function toDto(row: typeof forecastRow.$inferSelect): ForecastRowDto {
 		bankAccountId: row.bankAccountId,
 		goalId: row.goalId,
 		sortOrder: row.sortOrder,
+		installments: installmentsOf(row),
 	};
+}
+
+/** `undefined` leaves the columns alone; null clears them. */
+function installmentColumns(installments: Installments | null | undefined) {
+	if (installments === undefined) return {};
+	return {
+		installmentCount: installments?.count ?? null,
+		firstInstallmentMonth: installments?.firstMonth ?? null,
+	};
+}
+
+function isWithinInstallments(row: ForecastRowDto, year: number, month: number) {
+	if (!row.installments) return true;
+	return (
+		monthIndex(`${year}-${String(month).padStart(2, "0")}`) <=
+		monthIndex(row.installments.lastMonth)
+	);
 }

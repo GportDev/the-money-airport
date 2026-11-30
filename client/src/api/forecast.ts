@@ -46,6 +46,19 @@ export function updateForecastRow({ id, ...body }: ForecastRowInput & { id: stri
 	return api<ForecastRow>(`/forecast/rows/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 }
 
+export function setRowInstallments({
+	id,
+	installments,
+}: {
+	id: string;
+	installments: { count: number; firstMonth: string } | null;
+}) {
+	return api<ForecastRow>(`/forecast/rows/${id}`, {
+		method: "PATCH",
+		body: JSON.stringify({ installments }),
+	});
+}
+
 export function setForecastAmounts({
 	id,
 	...body

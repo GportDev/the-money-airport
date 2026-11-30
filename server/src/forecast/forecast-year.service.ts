@@ -10,6 +10,7 @@ import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthEndOf, monthKey, todayIso } from "./dates";
 import type { ForecastRowFull, ForecastSectionDto, ForecastSectionFull } from "./forecast.types";
 import { ForecastSectionsService } from "./forecast-sections.service";
+import { installmentsOf } from "./installments";
 import { OneOffsService } from "./one-offs.service";
 import { type ActualsByRow, recurringActuals } from "./recurring-actuals";
 
@@ -164,6 +165,7 @@ function fullRow(
 		bankAccountId: row.bankAccountId,
 		goalId: row.goalId,
 		sortOrder: row.sortOrder,
+		installments: installmentsOf(row),
 		countedInDebt: context.countedInDebt.has(row.id),
 		typicalMonthly: typicalOf(sparkline),
 		sparkline,

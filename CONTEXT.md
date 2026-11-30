@@ -181,7 +181,7 @@ A dated deposit, withdrawal, or interest amount on a Fund, in the host's currenc
 _Avoid_: allocation, contribution ledger
 
 **ForecastRow**:
-A named line in a year plan (revenue, savings, fixed expense, or variable expense). It may point at a Category, a RecurringItem, both, or neither. It has a **pay-from** BankAccount (default: Operating cash). A row paid from a credit card adds to that card's projected balance instead of Operating cash; the card's payment then leaves Operating cash on its due date. A savings row may point at a Fund, so its deposits grow that Fund.
+A named line in a year plan (revenue, savings, fixed expense, or variable expense). It may point at a Category, a RecurringItem, both, or neither. It has a **pay-from** BankAccount (default: Operating cash). A row paid from a credit card adds to that card's projected balance instead of Operating cash; the card's payment then leaves Operating cash on its due date. A savings row may point at a Fund, so its deposits grow that Fund. A row may be paid in **installments** (a count and the month of the first): it plans only those months, each named "n/N" ("Car installment · 32/33"), and ends after the last.
 _Avoid_: spreadsheet row, forecast cell as the plan’s identity
 
 **One-off**:

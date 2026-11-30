@@ -13,6 +13,7 @@ import {
 	getForecastSummary,
 	reorderDebt,
 	setForecastAmounts,
+	setRowInstallments,
 	updateForecastRow,
 	updateOneOff,
 } from "@/api/forecast";
@@ -115,4 +116,8 @@ export function useReorderDebt() {
 			void client.invalidateQueries({ queryKey: ["goals"] });
 		},
 	});
+}
+
+export function useSetRowInstallments() {
+	return useForecastMutation(setRowInstallments);
 }

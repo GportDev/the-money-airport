@@ -54,6 +54,9 @@ export const forecastRow = pgTable(
 		}),
 		// Savings rows only: the Fund the deposits grow.
 		goalId: uuid("goal_id").references(() => goal.id, { onDelete: "set null" }),
+		// Installments: how many months the row lasts, from `first_installment_month` (YYYY-MM).
+		installmentCount: integer("installment_count"),
+		firstInstallmentMonth: text("first_installment_month"),
 		sortOrder: integer("sort_order").notNull().default(0),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 	},

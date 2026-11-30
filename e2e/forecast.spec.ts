@@ -311,6 +311,103 @@ test("a card that owes Money with no due date is listed on the Month", async ({ 
 	await close();
 });
 
+function monthsBefore(at: { year: number; month: number }, count: number) {
+	const date = new Date(Date.UTC(at.year, at.month - 1 - count, 1));
+	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+test("an installment row shows n/N each month and ends after the last one", async ({ page }) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const after = monthAt(2);
+	const id = await createRow(page, {
+		sectionId: await sectionId(page, "fixed_expense"),
+		name: "Car installment",
+		dayOfMonth: 12,
+	});
+	for (const at of [NEXT, after]) {
+		await setAmounts(page, id, { year: at.year, amounts: { [at.month]: 60_125 } });
+	}
+	const patched = await page.request.patch(`${API}/forecast/rows/${id}`, {
+		data: { installments: { count: 33, firstMonth: monthsBefore(NEXT, 32) } },
+	});
+	signedExpect(patched.status()).toBe(200);
+	signedExpect(
+		((await patched.json()) as { data: Row & { installments: unknown } }).data,
+	).toMatchObject({
+		installments: { count: 33, firstMonth: monthsBefore(NEXT, 32), lastMonth: NEXT.ym },
+	});
+
+	const lines = (await forecastMonth(page, NEXT)).days.flatMap((day) => day.lines);
+	signedExpect(lines.map((line) => line.name)).toEqual(["Car installment · 33/33"]);
+	const later = (await forecastMonth(page, after)).days.flatMap((day) => day.lines);
+	signedExpect(later).toEqual([]);
+	const row = (await sections(page, after.year))
+		.flatMap((section) => section.rows)
+		.find((entry) => entry.id === id);
+	signedExpect(row?.cells[String(after.month)]?.plan ?? 0).toBe(0);
+
+	await setAmounts(page, id, { year: after.year, amounts: { [after.month]: 1 }, copyToAll: true });
+	signedExpect((await forecastMonth(page, after)).days).toEqual([]);
+
+	for (const bad of [
+		{ count: 0, firstMonth: NEXT.ym },
+		{ count: 3 },
+		{ count: 3, firstMonth: "2027-13" },
+	]) {
+		const res = await page.request.patch(`${API}/forecast/rows/${id}`, {
+			data: { installments: bad },
+		});
+		signedExpect(res.status(), JSON.stringify(bad)).toBe(400);
+	}
+	const cleared = await page.request.patch(`${API}/forecast/rows/${id}`, {
+		data: { installments: null },
+	});
+	signedExpect(
+		((await cleared.json()) as { data: { installments: unknown } }).data.installments,
+	).toBeNull();
+
+	const { other, close } = await otherUserPage(page);
+	const theirs = await other.request.patch(`${API}/forecast/rows/${id}`, {
+		data: { installments: { count: 3, firstMonth: NEXT.ym } },
+	});
+	signedExpect(theirs.status()).toBe(404);
+	await close();
+});
+
+test("Year tab: a row drawer sets installments and the row shows when it ends", async ({
+	page,
+}) => {
+	const id = await createRow(page, {
+		sectionId: await sectionId(page, "fixed_expense"),
+		name: "Italian Citizenship",
+		dayOfMonth: 5,
+	});
+	await setAmounts(page, id, { year: NEXT.year, amounts: { [NEXT.month]: 70_900 } });
+	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
+	const fixed = page.getByRole("region", { name: "Fixed expenses" });
+	await fixed.getByRole("button", { name: /Italian Citizenship/ }).click();
+	const drawer = page.getByRole("dialog", { name: "Italian Citizenship" });
+	await drawer.getByRole("checkbox", { name: "Installments" }).click();
+	await drawer.getByLabel("Number of installments").fill("6");
+	await drawer.getByLabel("First installment month").fill(NEXT.ym);
+	await drawer.getByRole("button", { name: "Apply installments" }).click();
+	await signedExpect(page.getByText("Installments saved")).toBeVisible();
+	await page.keyboard.press("Escape");
+	const endLabel = new Intl.DateTimeFormat("en-US", {
+		month: "short",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(new Date(`${monthsBefore(NEXT, -5)}-01T00:00:00Z`));
+	await signedExpect(fixed.getByRole("button", { name: /Italian Citizenship/ })).toContainText(
+		`ends ${endLabel}`,
+	);
+});
+
 test("a day below the Safety buffer is a shortfall until the buffer drops", async ({ page }) => {
 	await createAccount(page, {
 		name: "Checking",

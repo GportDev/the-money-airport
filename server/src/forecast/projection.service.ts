@@ -21,6 +21,7 @@ import { SettingsService } from "../settings/settings.service";
 import { type AccountRole, historyReader, type RoleTotals } from "./balance-history";
 import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthKey, todayIso } from "./dates";
+import { installmentsOf } from "./installments";
 import {
 	type CardInput,
 	cardsMissingDueDate,
@@ -259,6 +260,7 @@ export class ProjectionService {
 				cardId: row.bankAccountId && cardIds.has(row.bankAccountId) ? row.bankAccountId : null,
 				savingsAccountId: row.goalId ? (fundHosts.get(row.goalId) ?? null) : null,
 				amounts: amounts.get(row.id) ?? new Map(),
+				installments: installmentsOf(row),
 			}));
 	}
 

@@ -22,7 +22,17 @@ export const sectionPatch = z
 	.object({ name: name.optional(), sortOrder: z.number().int().min(0).optional() })
 	.strict();
 
+const MAX_INSTALLMENTS = 600;
+
+const installments = z
+	.object({
+		count: z.number().int().min(1).max(MAX_INSTALLMENTS),
+		firstMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+	})
+	.strict();
+
 const rowLinks = {
+	installments: installments.nullable().optional(),
 	dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
 	categoryId: uuid.nullable().optional(),
 	recurringItemId: uuid.nullable().optional(),

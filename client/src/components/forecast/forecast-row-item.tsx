@@ -14,6 +14,15 @@ type Props = {
 	onOpen: (row: ForecastRow) => void;
 };
 
+/** "Jan 2027" for a `YYYY-MM` month. */
+function monthYear(month: string) {
+	return new Intl.DateTimeFormat("en-US", {
+		month: "short",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(new Date(`${month}-01T00:00:00Z`));
+}
+
 export function ForecastRowItem({ row, currency, cardName, fundName, onOpen }: Props) {
 	return (
 		<li>
@@ -24,6 +33,11 @@ export function ForecastRowItem({ row, currency, cardName, fundName, onOpen }: P
 			>
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="truncate font-medium">{row.name}</span>
+					{row.installments ? (
+						<span className="truncate text-xs text-muted-foreground">
+							{row.installments.count} installments · ends {monthYear(row.installments.lastMonth)}
+						</span>
+					) : null}
 					{row.countedInDebt ? (
 						<span className="truncate text-xs text-muted-foreground">Counted in Debt</span>
 					) : null}

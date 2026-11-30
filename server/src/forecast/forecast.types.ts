@@ -1,5 +1,6 @@
 import type { BankAccountDto } from "../accounts/accounts.types";
 import type { DebtStrategy } from "../debt/debt-order";
+import type { Installments, InstallmentsDto } from "./installments";
 import type { PlanItemKind, SectionType } from "./projection";
 
 export type OneOffStatus = "expected" | "done" | "cancelled";
@@ -35,6 +36,7 @@ export type ForecastRowDto = {
 	bankAccountId: string | null;
 	goalId: string | null;
 	sortOrder: number;
+	installments: InstallmentsDto | null;
 };
 
 export type ForecastRowFull = ForecastRowDto & {
@@ -130,6 +132,7 @@ export type RowInput = {
 	recurringItemId?: string | null;
 	bankAccountId?: string | null;
 	goalId?: string | null;
+	installments?: Installments | null;
 };
 
 export type RowPatch = Partial<Omit<RowInput, "sectionId">> & {

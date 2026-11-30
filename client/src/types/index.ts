@@ -367,6 +367,9 @@ export type OneOff = {
 	matchedTransactionId: string | null;
 };
 
+/** A row paid in a fixed number of monthly installments; months are `YYYY-MM`. */
+export type ForecastInstallments = { count: number; firstMonth: string; lastMonth: string };
+
 export type ForecastRow = {
 	id: string;
 	sectionId: string;
@@ -377,6 +380,7 @@ export type ForecastRow = {
 	bankAccountId: string | null;
 	goalId: string | null;
 	sortOrder: number;
+	installments: ForecastInstallments | null;
 	/** F12.25: the Debt plan already models these payments, so totals leave the row out. */
 	countedInDebt: boolean;
 	typicalMonthly: number;
