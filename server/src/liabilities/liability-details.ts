@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { bankAccount } from "../db/schema/bank-account";
 import { cardStatement } from "../db/schema/card-statement";
@@ -66,6 +66,30 @@ export async function spendSince(
 			),
 		);
 	return Math.max(0, -Number(row?.total ?? 0));
+}
+
+/** Card payments (Transfers into the card) after `since` through `through`, native cents. */
+export async function paymentsSince(
+	db: PostgresJsDatabase,
+	userId: string,
+	accountId: string,
+	since: string,
+	through: string,
+) {
+	const [row] = await db
+		.select({ total: sql<string>`coalesce(sum(${transaction.amount}), 0)` })
+		.from(transaction)
+		.where(
+			and(
+				eq(transaction.userId, userId),
+				eq(transaction.bankAccountId, accountId),
+				gt(transaction.date, since),
+				lte(transaction.date, through),
+				gt(transaction.amount, 0),
+				sql`${transaction.tags} && array['transfer','savings_transfer']::text[]`,
+			),
+		);
+	return Number(row?.total ?? 0);
 }
 
 async function cardSummary(db: PostgresJsDatabase, userId: string, account: Account) {

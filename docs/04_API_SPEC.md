@@ -841,8 +841,11 @@ interface ForecastMonth {
       split?: { bankAccountId: string; name: string; amount: number }[]; // payback spillover
     }[];
   }[];
+  cardsMissingDueDate: { bankAccountId: string; name: string }[]; // owe Money, no due day or Statement due date
 }
 ```
+
+A card's projected payment lands on its due date and is reduced by the payments into the card (Transfers) dated after the latest Statement closed and on or before today. A card that owes Money with no due day and no Statement due date projects no payment and is listed in `cardsMissingDueDate`.
 
 ### Debt plan
 

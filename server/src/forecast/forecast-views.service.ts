@@ -93,8 +93,16 @@ export class ForecastViewsService {
 				entry.date.startsWith(start.slice(0, 7)),
 			),
 			days: cashDays(run, start.slice(0, 7)),
+			cardsMissingDueDate: missingDueDates(run),
 		};
 	}
+}
+
+function missingDueDates(run: PlanRun) {
+	const missing = new Set(run.cardsMissingDueDate);
+	return run.liabilities
+		.filter((entry) => missing.has(entry.account.id))
+		.map((entry) => ({ bankAccountId: entry.account.id, name: entry.account.name }));
 }
 
 /** Operating cash at the end of a day: snapshots before today, live today, projected after. */

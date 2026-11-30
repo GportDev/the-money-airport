@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { debtOrder } from "../server/src/debt/debt-order";
-import { planItemsFor, project } from "../server/src/forecast/projection";
+import { cardsMissingDueDate, planItemsFor, project } from "../server/src/forecast/projection";
 
 // CONVENTION-DEVIATION: the projection engine is pure, so these specs call it directly with fixed
 // fixtures instead of going through the UI (docs/07_IMPLEMENTATION_GUIDE.md asks for unit tests).
@@ -298,4 +298,68 @@ test("Debt plan order: avalanche by APR, snowball by balance, custom by priority
 	expect(debtOrder(liabilities, "avalanche")).toEqual(["a", "b", "c"]);
 	expect(debtOrder(liabilities, "snowball")).toEqual(["b", "c", "a"]);
 	expect(debtOrder(liabilities, "custom")).toEqual(["b", "a", "c"]);
+});
+
+test("payments already made toward the latest Statement reduce its projected payment", () => {
+	const cardWith = (paid: number) => ({
+		...CARD_TERMS,
+		balance: 50_000 - paid + 25_000,
+		rule: "statement_balance" as const,
+		currentPeriodSpend: 25_000,
+		latestStatement: {
+			periodEnd: "2027-01-10",
+			balance: 50_000,
+			minimum: 2_500,
+			dueDate: "2027-01-20",
+			paid,
+		},
+	});
+	const paymentOn = (paid: number) =>
+		project({ ...BASE, cards: [cardWith(paid)], items: [] })
+			.days.find((day) => day.date === "2027-01-20")
+			?.items.find((entry) => entry.kind === "card_payment");
+	expect(paymentOn(0)?.amount).toBe(-50_000);
+	expect(paymentOn(20_000)?.amount).toBe(-30_000);
+	expect(paymentOn(50_000)).toBeUndefined();
+});
+
+test("a due day past the end of February lands on February's last day", () => {
+	const result = project({
+		...BASE,
+		openingCash: 500_000,
+		through: "2027-03-31",
+		cards: [
+			{
+				...CARD_TERMS,
+				closeDay: 3,
+				dueDay: 30,
+				balance: 40_000,
+				rule: "statement_balance",
+				currentPeriodSpend: 40_000,
+			},
+		],
+		items: [],
+	});
+	const february = result.days.find((day) => day.date === "2027-02-28");
+	expect(february?.items.find((entry) => entry.kind === "card_payment")?.amount).toBe(-40_000);
+});
+
+test("a card that owes Money with no due day and no Statement is missing a due date", () => {
+	expect(
+		cardsMissingDueDate([
+			{ id: "no-terms", balance: 20_000 },
+			{ id: "paid-off", balance: 0 },
+			{ id: "due-day", balance: 20_000, dueDay: 5 },
+			{
+				id: "statement",
+				balance: 20_000,
+				latestStatement: {
+					periodEnd: "2027-01-10",
+					balance: 20_000,
+					minimum: null,
+					dueDate: "2027-02-05",
+				},
+			},
+		]),
+	).toEqual(["no-terms"]);
 });

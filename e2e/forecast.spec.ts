@@ -231,6 +231,79 @@ test("a row paid from a card adds to the card total, not Operating cash", async 
 	signedExpect(month.days.flatMap((day) => day.items)).toEqual([]);
 });
 
+test("a card's projected payment is net of payments already made and named after the card", async ({
+	page,
+}) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const card = await createAccount(page, {
+		name: "Amex",
+		type: "credit",
+		displayGroup: "credit",
+		// $500 Statement − $200 already paid + $250 of new charges since the close.
+		currentBalance: 55_000,
+	});
+	await page.request.patch(`${API}/accounts/${card}`, { data: { inDebtPlan: false } });
+	const dueDate = daysAgo(-5);
+	const statement = await page.request.post(`${API}/accounts/${card}/statements`, {
+		data: {
+			periodStart: daysAgo(35),
+			periodEnd: daysAgo(5),
+			statementBalance: 50_000,
+			minimumPayment: 2_500,
+			dueDate,
+		},
+	});
+	signedExpect(statement.status()).toBe(201);
+	const payment = await page.request.post(`${API}/transactions`, {
+		data: { name: "Payment, thank you", amount: 20_000, date: daysAgo(1), bankAccountId: card },
+	});
+	signedExpect(payment.status()).toBe(201);
+	const paymentId = ((await payment.json()) as { data: { id: string } }).data.id;
+	const tagged = await page.request.patch(`${API}/transactions/${paymentId}`, {
+		data: { tags: ["transfer"] },
+	});
+	signedExpect(tagged.status()).toBe(200);
+
+	const at = { year: Number(dueDate.slice(0, 4)), month: Number(dueDate.slice(5, 7)) };
+	const items = (await forecastMonth(page, at)).days
+		.filter((day) => day.date === dueDate)
+		.flatMap((day) => day.items);
+	signedExpect(items).toEqual([
+		signedExpect.objectContaining({ kind: "card_payment", name: "Amex payment", amount: -30_000 }),
+	]);
+});
+
+test("a card that owes Money with no due date is listed on the Month", async ({ page }) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const card = await createAccount(page, {
+		name: "Store card",
+		type: "credit",
+		displayGroup: "credit",
+		currentBalance: 12_000,
+	});
+	const month = (await forecastMonth(page, NEXT)) as ForecastMonth & {
+		cardsMissingDueDate: { bankAccountId: string; name: string }[];
+	};
+	signedExpect(month.cardsMissingDueDate).toEqual([{ bankAccountId: card, name: "Store card" }]);
+
+	const { other, close } = await otherUserPage(page);
+	const theirs = (await forecastMonth(other, NEXT)) as ForecastMonth & {
+		cardsMissingDueDate: unknown[];
+	};
+	signedExpect(theirs.cardsMissingDueDate).toEqual([]);
+	await close();
+});
+
 test("a day below the Safety buffer is a shortfall until the buffer drops", async ({ page }) => {
 	await createAccount(page, {
 		name: "Checking",

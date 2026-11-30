@@ -452,6 +452,7 @@ export type ForecastMonth = {
 	lowPoint: { date: string; value: number };
 	shortfalls: Shortfall[];
 	days: { date: string; net: number; balanceAfter: number; items: ForecastMonthItem[] }[];
+	cardsMissingDueDate: { bankAccountId: string; name: string }[];
 };
 
 export type PaymentRule = "statement_balance" | "new_charges" | "minimum" | "fixed";

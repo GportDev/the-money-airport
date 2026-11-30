@@ -54,6 +54,8 @@ export type CardInput = {
 		balance: number;
 		minimum: number | null;
 		dueDate: string | null;
+		/** Payments into the card since the Statement closed; they count toward its payment. */
+		paid?: number;
 	} | null;
 	/** Charges since the latest Statement closed. */
 	currentPeriodSpend?: number;
@@ -223,6 +225,13 @@ export function project(input: ProjectionInput): Projection {
 	return { days, monthEnds, liabilityMonths, shortfalls: shortfallsOf(days, input.safetyBuffer) };
 }
 
+/** Cards that owe Money but have no due day and no Statement due date, so no payment projects. */
+export function cardsMissingDueDate(cards: CardInput[]): string[] {
+	return cards
+		.filter((card) => card.balance > 0 && !card.dueDay && !card.latestStatement?.dueDate)
+		.map((card) => card.id);
+}
+
 function initialState(input: ProjectionInput): State {
 	return {
 		cash: input.openingCash,
@@ -257,7 +266,7 @@ function initialCard(card: CardInput, today: string): CardState {
 						statement: latest.balance,
 						minimum: latest.minimum ?? projectedMinimum(latest.balance, 0),
 						periodSpend: latest.balance,
-						paid: 0,
+						paid: latest.paid ?? 0,
 					}
 				: null,
 		unpaid: 0,

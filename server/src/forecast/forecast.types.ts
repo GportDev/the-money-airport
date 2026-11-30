@@ -91,6 +91,7 @@ export type ForecastMonth = {
 	lowPoint: { date: string; value: number };
 	shortfalls: { date: string; short: number }[];
 	days: { date: string; net: number; balanceAfter: number; items: ForecastMonthItem[] }[];
+	cardsMissingDueDate: { bankAccountId: string; name: string }[];
 };
 
 export type RowInput = {

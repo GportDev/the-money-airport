@@ -11,13 +11,19 @@ import { loanTerms } from "../db/schema/loan-terms";
 import type { PaymentRule } from "../debt/card-payment";
 import { type DebtStrategy, debtOrder } from "../debt/debt-order";
 import { FxService } from "../fx/fx.service";
-import { latestStatement, loanTermsDto, spendSince } from "../liabilities/liability-details";
+import {
+	latestStatement,
+	loanTermsDto,
+	paymentsSince,
+	spendSince,
+} from "../liabilities/liability-details";
 import { SettingsService } from "../settings/settings.service";
 import { type AccountRole, historyReader, type RoleTotals } from "./balance-history";
 import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthKey, todayIso } from "./dates";
 import {
 	type CardInput,
+	cardsMissingDueDate,
 	type LoanInput,
 	type PlanItem,
 	type PlanRow,
@@ -50,6 +56,8 @@ export type PlanRun = {
 	liabilities: PlanLiability[];
 	/** In-plan liability ids, Payback order. */
 	debtOrder: string[];
+	/** Card ids that owe Money with no due date, so the plan projects no payment for them. */
+	cardsMissingDueDate: string[];
 	projection: Projection;
 	/** Past balances by role, from snapshots. */
 	historyOn: (date: string) => RoleTotals | null;
@@ -70,7 +78,7 @@ export class ProjectionService {
 		const accounts = await this.ratedAccounts(userId, settings.currency);
 		const current = currentTotals(accounts);
 		const fundHosts = await this.fundHosts(userId);
-		const cards = await this.cards(userId, accounts);
+		const cards = await this.cards(userId, accounts, today);
 		const loans = await this.loans(userId, accounts);
 		const cardIds = new Set(cards.map((card) => card.id));
 		const end = through > today ? through : today;
@@ -110,6 +118,7 @@ export class ProjectionService {
 			current,
 			liabilities,
 			debtOrder: order,
+			cardsMissingDueDate: cardsMissingDueDate(cards),
 			projection,
 			historyOn,
 		};
@@ -128,7 +137,11 @@ export class ProjectionService {
 	}
 
 	/** Card terms and the latest Statement, converted to Base at the latest rate. */
-	private async cards(userId: string, accounts: RatedAccount[]): Promise<CardInput[]> {
+	private async cards(
+		userId: string,
+		accounts: RatedAccount[],
+		today: string,
+	): Promise<CardInput[]> {
 		const cards: CardInput[] = [];
 		for (const rated of byRole(accounts, "card")) {
 			const { account, rate } = rated;
@@ -149,6 +162,9 @@ export class ProjectionService {
 							balance: toBase(latest.statementBalance),
 							minimum: latest.minimumPayment === null ? null : toBase(latest.minimumPayment),
 							dueDate: latest.dueDate,
+							paid: toBase(
+								await paymentsSince(this.db, userId, account.id, latest.periodEnd, today),
+							),
 						}
 					: null,
 				currentPeriodSpend: latest
