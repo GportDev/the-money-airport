@@ -111,6 +111,7 @@ Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand
 | `payment_due_day` | `integer` | 1-31, nullable — credit only |
 | `payment_rule` | `text` | `statement_balance` \| `new_charges` \| `minimum` \| `fixed`, default `statement_balance` — credit only |
 | `fixed_payment` | `integer` | Cents, nullable — used when `payment_rule = fixed` |
+| `pay_ahead_days` | `integer` | 0-10, default 0 — credit only. Days before the due date the plan pays the card (CONTEXT: Pay ahead) |
 | `overridden_fields` | `text[]` | Card-term columns and `name` the User set by hand; Plaid syncs skip them |
 | `sort_order` | `integer` | Nullable. The User's drag order on the Credit Cards page; null sorts after ordered cards |
 | `last_synced_at` | `timestamptz` | |

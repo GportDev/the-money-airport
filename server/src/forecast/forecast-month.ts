@@ -142,6 +142,7 @@ export function monthItem(item: PlanItem, names: Map<string, string>): ForecastM
 		name: isDebtPayment && accountName ? `${accountName} payment` : item.name,
 		amount: item.amount,
 		sourceId: item.sourceId,
+		...(item.dueDate ? { dueDate: item.dueDate } : {}),
 		...(item.split
 			? {
 					split: item.split.map((part) => ({

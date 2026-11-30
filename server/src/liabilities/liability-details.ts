@@ -109,6 +109,7 @@ async function cardSummary(db: PostgresJsDatabase, userId: string, account: Acco
 		paymentDueDay: account.paymentDueDay ?? dayOf(latest?.dueDate),
 		paymentRule: rule,
 		fixedPayment: account.fixedPayment,
+		payAheadDays: account.payAheadDays,
 		latestStatement: latest,
 		currentPeriodSpend: latest ? await spendSince(db, userId, account.id, latest.periodEnd) : 0,
 		projectedInterest: latest

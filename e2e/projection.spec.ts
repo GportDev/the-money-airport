@@ -363,3 +363,52 @@ test("a card that owes Money with no due day and no Statement is missing a due d
 		]),
 	).toEqual(["no-terms"]);
 });
+
+test("Pay ahead moves a card payment before its due date, never onto a weekend or the close", () => {
+	const paymentDate = (payAheadDays: number, dueDate: string, periodEnd = "2027-01-10") =>
+		project({
+			...BASE,
+			today: "2027-01-15",
+			through: "2027-02-28",
+			cards: [
+				{
+					...CARD_TERMS,
+					balance: 30_000,
+					payAheadDays,
+					rule: "statement_balance",
+					latestStatement: { periodEnd, balance: 30_000, minimum: 2_500, dueDate },
+				},
+			],
+			items: [],
+		}).days.find((day) => day.items.some((entry) => entry.kind === "card_payment"))?.date;
+
+	expect(paymentDate(0, "2027-02-04")).toBe("2027-02-04");
+	expect(paymentDate(1, "2027-02-04")).toBe("2027-02-03");
+	expect(paymentDate(2, "2027-02-08")).toBe("2027-02-05");
+	expect(paymentDate(10, "2027-01-20", "2027-01-14")).toBe("2027-01-16");
+});
+
+test("a card payment keeps its due date beside the day it is paid", () => {
+	const result = project({
+		...BASE,
+		cards: [
+			{
+				...CARD_TERMS,
+				balance: 30_000,
+				payAheadDays: 1,
+				rule: "statement_balance",
+				latestStatement: {
+					periodEnd: "2027-01-10",
+					balance: 30_000,
+					minimum: 2_500,
+					dueDate: "2027-02-04",
+				},
+			},
+		],
+		items: [],
+	});
+	const payment = result.days
+		.flatMap((day) => day.items)
+		.find((entry) => entry.kind === "card_payment");
+	expect(payment).toMatchObject({ date: "2027-02-03", dueDate: "2027-02-04" });
+});

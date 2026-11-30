@@ -1,5 +1,6 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { bankAccount } from "../db/schema/bank-account";
+import { payDateFor } from "../debt/pay-date";
 import { addDays } from "../forecast/dates";
 import { OPEN_PERIOD_FALLBACK_DAYS } from "../liabilities/card-statements.service";
 import { latestStatement, spendSince } from "../liabilities/liability-details";
@@ -19,11 +20,13 @@ export async function billingPeriod(
 	const periodStart = latest
 		? addDays(latest.periodEnd, 1)
 		: addDays(today, -OPEN_PERIOD_FALLBACK_DAYS);
+	const dueOn = nextDueDate(latest?.dueDate ?? null, account.paymentDueDay, today);
 	const closeDay = account.statementCloseDay ?? (latest ? dayOfMonth(latest.periodEnd) : null);
 	return {
 		periodStart,
 		closesOn: closeDay ? nextDayOfMonth(today, closeDay) : null,
-		dueOn: nextDueDate(latest?.dueDate ?? null, account.paymentDueDay, today),
+		dueOn,
+		payOn: dueOn ? payDateFor(dueOn, account.payAheadDays, latest?.periodEnd ?? null) : null,
 		spend: await spendSince(db, userId, account.id, addDays(periodStart, -1)),
 		latestStatement: latest,
 	};

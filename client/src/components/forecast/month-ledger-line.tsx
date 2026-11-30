@@ -1,6 +1,7 @@
 import { Amount } from "@/components/ui/amount";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
+import { shortDate } from "@/lib/forecast";
 import { formatMoney, formatSignedMoney } from "@/lib/format";
 import type { ForecastItemKind, ForecastMonthLine } from "@/types";
 
@@ -25,6 +26,7 @@ const KIND_LABELS: Record<ForecastItemKind, string> = {
 /** One in or out of Operating cash and the balance right after it. */
 export function MonthLedgerLine({ line, currency, safetyBuffer, onOpen }: Props) {
 	const isPlanned = line.source === "plan";
+	const dueNote = isPlanned && line.dueDate ? `due ${shortDate(line.dueDate)}` : null;
 	const tag = isPlanned ? KIND_LABELS[line.kind] : null;
 	const isShort = line.balanceAfter < safetyBuffer;
 	const amount = formatSignedMoney(line.amount, currency);
@@ -32,6 +34,7 @@ export function MonthLedgerLine({ line, currency, safetyBuffer, onOpen }: Props)
 	const label = [
 		line.name,
 		isPlanned ? `Planned ${tag}` : null,
+		dueNote,
 		!isPlanned && line.isPending ? "Pending" : null,
 		amount,
 		`balance after ${balance}`,
@@ -51,6 +54,9 @@ export function MonthLedgerLine({ line, currency, safetyBuffer, onOpen }: Props)
 					<span className={cn("truncate", isPlanned && "text-muted-foreground")}>{line.name}</span>
 					{tag ? <Badge tone={line.amount > 0 ? "positive" : "neutral"}>{tag}</Badge> : null}
 					{!isPlanned && line.isPending ? <Badge>Pending</Badge> : null}
+					{dueNote ? (
+						<span className="shrink-0 text-xs text-muted-foreground">{dueNote}</span>
+					) : null}
 				</span>
 				<Amount className={cn(line.amount > 0 && "text-positive", isPlanned && "opacity-70")}>
 					{amount}

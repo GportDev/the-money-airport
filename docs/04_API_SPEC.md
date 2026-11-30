@@ -105,7 +105,7 @@ interface DashboardPayload {
 | GET | `/accounts/net-worth` | `?range=1m\|3m\|1y\|ytd` | `{ data: NetWorthResponse }` |
 | GET | `/accounts/:id` | — | `{ data: AccountDetail }` |
 | POST | `/accounts` | `{ name, type, displayGroup, currentBalance, creditLimit? }` | `{ data: Account }` | Manual account |
-| PATCH | `/accounts/:id` | `{ name?, currentBalance?, creditLimit?, isHidden?, apyBps? (0–100000, null clears), inCashPlan?, inDebtPlan?, debtPriority?, aprBps?, apyBps?, statementCloseDay?, paymentDueDay?, paymentRule?, fixedPayment? }` | `{ data: Account }` | Card-term fields and a changed `name` are added to `overriddenFields`, so Plaid syncs keep them. `creditLimit` and other card terms are credit-only (400 elsewhere); non-credit accounts return `creditLimit: null` |
+| PATCH | `/accounts/:id` | `{ name?, currentBalance?, creditLimit?, isHidden?, apyBps? (0–100000, null clears), inCashPlan?, inDebtPlan?, debtPriority?, aprBps?, apyBps?, statementCloseDay?, paymentDueDay?, paymentRule?, fixedPayment?, payAheadDays? (0–10, credit only) }` | `{ data: Account }` | Card-term fields and a changed `name` are added to `overriddenFields`, so Plaid syncs keep them. `creditLimit` and other card terms are credit-only (400 elsewhere); non-credit accounts return `creditLimit: null` |
 | DELETE | `/accounts/:id` | — | `{ success }` | Manual accounts only |
 | GET | `/accounts/:id/statements` | `?periodEnd?` (default latest) | `{ data: StatementPeriod }` | Credit only. Transactions grouped by Statement period |
 | POST | `/accounts/:id/statements` | `{ periodStart, periodEnd, statementBalance, minimumPayment?, dueDate? }` | `{ data: CardStatement }` | Manual Statement |
@@ -150,6 +150,7 @@ interface CardSummary {
   paymentDueDay: number | null;
   paymentRule: "statement_balance" | "new_charges" | "minimum" | "fixed";
   fixedPayment: number | null;
+  payAheadDays: number;            // CONTEXT: Pay ahead
   latestStatement: CardStatement | null;
   currentPeriodSpend: number;      // native, since latest periodEnd
   projectedInterest: number;       // native, next period
@@ -323,6 +324,7 @@ interface CreditCard {
     periodStart: string;           // day after the latest Statement closes, else today − 30 days
     closesOn: string | null;       // next statementCloseDay (or the latest close's day), today included
     dueOn: string | null;          // latest Statement dueDate if not past, else next paymentDueDay
+    payOn: string | null;          // CONTEXT: Pay date for dueOn
     spend: number;                 // native, charges net of refunds since periodStart
     latestStatement: CardStatement | null;
   };
@@ -818,7 +820,7 @@ interface ForecastMonth {
 
 Operating cash only. Through today the lines are posted and pending Transactions on Operating cash BankAccounts (split parts folded into their Transaction, latest rate into Base); Transfers count because they move Operating cash, except a Transfer whose two sides both sit on Operating cash, which is left out. After today the lines are projection items that move Operating cash (card-paid items and zero amounts left out). Past balances walk back from today's Operating cash, so `openingBalance + Σ net = closingBalance`.
 
-A card's projected payment lands on its due date and is reduced by the payments into the card (Transfers) dated after the latest Statement closed and on or before today. A card that owes Money with no due day and no Statement due date projects no payment and is listed in `cardsMissingDueDate`.
+A card's projected payment lands on its Pay date (the due date unless the card has Pay ahead days; the line then carries `dueDate`) and is reduced by the payments into the card (Transfers) dated after the latest Statement closed and on or before today. A card that owes Money with no due day and no Statement due date projects no payment and is listed in `cardsMissingDueDate`.
 
 ### Debt plan
 

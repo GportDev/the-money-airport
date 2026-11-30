@@ -1,5 +1,6 @@
 import { monthlyInterest } from "../debt/amortization";
 import { cardPayment, type PaymentRule, projectedMinimum } from "../debt/card-payment";
+import { payDateFor } from "../debt/pay-date";
 import { addDays, isMonthEnd, lastDayOf, monthsBetween } from "./dates";
 
 export type SectionType = "revenue" | "savings" | "fixed_expense" | "variable_expense";
@@ -21,6 +22,8 @@ export type PlanItem = {
 	date: string;
 	/** Base cents, signed from Operating cash's side: + inflow, − outflow. */
 	amount: number;
+	/** Card payments only: the Statement's due date when the User pays before it. */
+	dueDate?: string;
 	/** Set when a credit BankAccount pays the item: the card balance moves, not cash. */
 	cardId: string | null;
 	/** The savings BankAccount the Money lands in or leaves, e.g. a Fund's host. */
@@ -49,6 +52,8 @@ export type CardInput = {
 	dueDay?: number | null;
 	rule?: PaymentRule;
 	fixedPayment?: number | null;
+	/** Days before the due date the User pays; the payment leaves cash on that day. */
+	payAheadDays?: number;
 	latestStatement?: {
 		periodEnd: string;
 		balance: number;
@@ -117,6 +122,8 @@ export type Projection = {
 
 type PendingStatement = {
 	dueDate: string;
+	/** The day the payment leaves cash: Pay ahead days before the due date. */
+	payDate: string;
 	statement: number;
 	minimum: number;
 	periodSpend: number;
@@ -263,6 +270,10 @@ function initialCard(card: CardInput, today: string): CardState {
 			latest?.dueDate && isLatestDue
 				? {
 						dueDate: latest.dueDate,
+						payDate: firstPayableDay(
+							payDateFor(latest.dueDate, card.payAheadDays ?? 0, latest.periodEnd),
+							today,
+						),
 						statement: latest.balance,
 						minimum: latest.minimum ?? projectedMinimum(latest.balance, 0),
 						periodSpend: latest.balance,
@@ -327,7 +338,7 @@ function loanPayment(loan: LoanState, date: string): PlanItem | null {
 
 function cardDue(card: CardState, date: string): PlanItem | null {
 	const pending = card.pending;
-	if (!pending || pending.dueDate !== date) return null;
+	if (!pending || pending.payDate !== date) return null;
 	const owed = cardPayment({
 		rule: card.input.rule ?? "statement_balance",
 		statementBalance: pending.statement,
@@ -340,9 +351,9 @@ function cardDue(card: CardState, date: string): PlanItem | null {
 	card.unpaid = Math.max(0, pending.statement - pending.paid - amount);
 	card.pending = null;
 	card.tally.scheduled += amount;
-	return amount > 0
-		? generatedItem("card_payment", "Card payment", card.input.id, date, -amount)
-		: null;
+	if (amount <= 0) return null;
+	const payment = generatedItem("card_payment", "Card payment", card.input.id, date, -amount);
+	return pending.dueDate === date ? payment : { ...payment, dueDate: pending.dueDate };
 }
 
 /** At close: unpaid Statement balance adds Projected interest, then a new Statement is due. */
@@ -353,8 +364,10 @@ function closeCard(card: CardState, date: string) {
 	card.balance += interest;
 	card.tally.interest += interest;
 	const statement = Math.max(0, card.balance);
+	const dueDate = nextDueDate(date, card.dueDay);
 	card.pending = {
-		dueDate: nextDueDate(date, card.dueDay),
+		dueDate,
+		payDate: payDateFor(dueDate, card.input.payAheadDays ?? 0, date),
 		statement,
 		minimum: projectedMinimum(statement, interest),
 		periodSpend: card.periodSpend,
@@ -362,6 +375,11 @@ function closeCard(card: CardState, date: string) {
 	};
 	card.periodSpend = 0;
 	card.unpaid = 0;
+}
+
+/** A pay date already past (the User was due to pay by now) lands on the first projected day. */
+function firstPayableDay(payDate: string, today: string) {
+	return payDate > today ? payDate : addDays(today, 1);
 }
 
 /** The first `dueDay` after the close date. */

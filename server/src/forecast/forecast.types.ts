@@ -80,6 +80,8 @@ export type ForecastMonthItem = {
 	sourceId: string | null;
 	/** Payback only: what each liability took. */
 	split?: { bankAccountId: string; name: string; amount: number }[];
+	/** Card payments paid ahead: the Statement's due date. */
+	dueDate?: string;
 };
 
 export type ForecastMonthLine =

@@ -5,10 +5,12 @@ import type { CreditCard } from "@/types";
 
 const APR_DECIMALS = 2;
 
-function billingPeriodLabel({ periodStart, closesOn, dueOn }: CreditCard["billingPeriod"]) {
+function billingPeriodLabel({ periodStart, closesOn, dueOn, payOn }: CreditCard["billingPeriod"]) {
 	if (!closesOn) return `Since ${shortDate(periodStart)}`;
 	const range = `${shortDate(periodStart)} – ${shortDate(closesOn)}`;
-	return dueOn ? `${range} · due ${shortDate(dueOn)}` : range;
+	if (!dueOn) return range;
+	const pay = payOn && payOn !== dueOn ? ` · pay ${shortDate(payOn)}` : "";
+	return `${range} · due ${shortDate(dueOn)}${pay}`;
 }
 
 /** APR, the open billing period, and Rewards earned this month. */

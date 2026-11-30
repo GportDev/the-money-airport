@@ -29,6 +29,8 @@ const createBody = z.object({
 	creditLimit: z.number().int().nullable().optional(),
 });
 
+const MAX_PAY_AHEAD_DAYS = 10;
+
 const updateBody = z.object({
 	name: z.string().min(1).optional(),
 	currentBalance: z.number().int().optional(),
@@ -43,6 +45,7 @@ const updateBody = z.object({
 	paymentDueDay: dayOfMonth.nullable().optional(),
 	paymentRule: z.enum(["statement_balance", "new_charges", "minimum", "fixed"]).optional(),
 	fixedPayment: z.number().int().min(0).nullable().optional(),
+	payAheadDays: z.number().int().min(0).max(MAX_PAY_AHEAD_DAYS).optional(),
 });
 
 @Controller("accounts")

@@ -169,6 +169,7 @@ export class ProjectionService {
 				// Narrowed on write by the accounts controller's enum.
 				rule: account.paymentRule as PaymentRule,
 				fixedPayment: account.fixedPayment === null ? null : toBase(account.fixedPayment),
+				payAheadDays: account.payAheadDays,
 				latestStatement: latest
 					? {
 							periodEnd: latest.periodEnd,

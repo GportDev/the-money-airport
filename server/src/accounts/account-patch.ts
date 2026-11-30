@@ -19,6 +19,7 @@ export type AccountPatchInput = {
 	paymentDueDay?: number | null;
 	paymentRule?: PaymentRule;
 	fixedPayment?: number | null;
+	payAheadDays?: number;
 };
 
 /** Fields only a credit card has; APR also applies to loans. */
@@ -28,6 +29,7 @@ const CARD_ONLY = [
 	"paymentDueDay",
 	"paymentRule",
 	"fixedPayment",
+	"payAheadDays",
 ] as const;
 
 /** Checks that each field fits the BankAccount's kind, then builds the update. */

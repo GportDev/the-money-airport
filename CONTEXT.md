@@ -50,6 +50,12 @@ _Avoid_: checking balance as a fixed single account, Cash group (when you mean t
 The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it; the User can enter or override them. A User override wins over Plaid on later syncs.
 _Avoid_: card settings, card config
 
+**Pay ahead**:
+How many days (0–10) before a card's due date the User pays it. User-set, default 0; Plaid never fills it.
+
+**Pay date**:
+The day a card's scheduled payment leaves Operating cash in the plan: the due date with Pay ahead 0; otherwise Pay ahead days before it, moved back to Friday when that lands on a weekend, and never on or before the Statement's close.
+
 **Statement**:
 One closed billing period of a credit BankAccount: period start/end, statement balance, minimum payment, due date. From Plaid Liabilities, entered by the User, or read by a Statement import. Charges after the last close are the **current period spend** (unbilled).
 _Avoid_: invoice, bill (for a card), month (when you mean the statement period)

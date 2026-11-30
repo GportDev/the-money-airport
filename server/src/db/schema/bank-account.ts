@@ -50,6 +50,8 @@ export const bankAccount = pgTable(
 		// statement_balance | new_charges | minimum | fixed
 		paymentRule: text("payment_rule").notNull().default("statement_balance"),
 		fixedPayment: integer("fixed_payment"),
+		// Days before the due date the User pays the card (0-10); the plan pays it that day.
+		payAheadDays: integer("pay_ahead_days").notNull().default(0),
 		// Fields the User set by hand (card terms, name); Plaid syncs leave them alone.
 		overriddenFields: text("overridden_fields").array().notNull().default([]),
 		// The User's drag order on the Credit Cards page. Null sorts after ordered cards.

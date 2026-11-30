@@ -197,6 +197,7 @@ test("a card has no benefits or rewards until a preset is applied", async ({ pag
 		periodStart: daysAgo(30),
 		closesOn: null,
 		dueOn: null,
+		payOn: null,
 		spend: 0,
 		latestStatement: null,
 	});

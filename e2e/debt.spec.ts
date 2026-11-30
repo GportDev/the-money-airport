@@ -178,6 +178,33 @@ test("a manual Statement sets the Statement period and the current period spend"
 	signedExpect(current.total).toBe(-15_000);
 });
 
+test("Pay ahead is a card term from 0 to 10 days", async ({ page }) => {
+	const visa = await card(page, "Visa", 45_000);
+	signedExpect((await account(page, visa)).card?.payAheadDays).toBe(0);
+	const saved = await patchAccount(page, visa, { payAheadDays: 2 });
+	signedExpect(saved.card?.payAheadDays).toBe(2);
+	for (const bad of [-1, 11, 1.5]) {
+		const res = await page.request.patch(`${API}/accounts/${visa}`, {
+			data: { payAheadDays: bad },
+		});
+		signedExpect(res.status(), String(bad)).toBe(400);
+	}
+	const cash = await checking(page, 1_000);
+	const onChecking = await page.request.patch(`${API}/accounts/${cash}`, {
+		data: { payAheadDays: 1 },
+	});
+	signedExpect(onChecking.status()).toBe(400);
+
+	await page.goto("/accounts");
+	await page.getByRole("button", { name: /Visa/ }).first().click();
+	const terms = page.getByRole("form", { name: "Card terms" });
+	await signedExpect(terms.getByLabel("Pay ahead (days)")).toHaveValue("2");
+	await terms.getByLabel("Pay ahead (days)").fill("1");
+	await terms.getByRole("button", { name: "Save card terms" }).click();
+	await signedExpect(page.getByText("Card terms saved")).toBeVisible();
+	signedExpect((await account(page, visa)).card?.payAheadDays).toBe(1);
+});
+
 test("Loan terms compute the scheduled payment and payoff scenarios", async ({ page }) => {
 	const loan = await createAccount(page, {
 		name: "Truck loan",

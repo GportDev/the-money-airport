@@ -33,6 +33,7 @@ export function updateAccount(
 		aprBps?: number | null;
 		statementCloseDay?: number | null;
 		paymentDueDay?: number | null;
+		payAheadDays?: number;
 		paymentRule?: PaymentRule;
 		fixedPayment?: number | null;
 	},

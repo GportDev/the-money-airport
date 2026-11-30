@@ -16,6 +16,7 @@ export type CardSummary = {
 	paymentDueDay: number | null;
 	paymentRule: PaymentRule;
 	fixedPayment: number | null;
+	payAheadDays: number;
 	latestStatement: CardStatementDto | null;
 	/** Native cents charged since the latest close. */
 	currentPeriodSpend: number;

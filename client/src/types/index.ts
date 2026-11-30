@@ -419,6 +419,7 @@ export type ForecastMonthItem = {
 	amount: number;
 	sourceId: string | null;
 	split?: { bankAccountId: string; name: string; amount: number }[];
+	dueDate?: string;
 };
 
 export type ForecastMonthLine =
@@ -501,6 +502,7 @@ export type CardSummary = {
 	paymentDueDay: number | null;
 	paymentRule: PaymentRule;
 	fixedPayment: number | null;
+	payAheadDays: number;
 	latestStatement: CardStatement | null;
 	currentPeriodSpend: number;
 	projectedInterest: number;
@@ -746,6 +748,7 @@ export type CreditCard = {
 		closesOn: string | null;
 		/** Next payment due date; null when unknown. */
 		dueOn: string | null;
+		payOn: string | null;
 		/** Native cents charged in the open period. */
 		spend: number;
 		latestStatement: CardStatement | null;

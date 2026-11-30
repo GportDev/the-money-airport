@@ -31,6 +31,7 @@ export function CardTermsForm({ account, card }: Props) {
 		card.statementCloseDay ? String(card.statementCloseDay) : "",
 	);
 	const [dueDay, setDueDay] = useState(card.paymentDueDay ? String(card.paymentDueDay) : "");
+	const [payAhead, setPayAhead] = useState(String(card.payAheadDays));
 	const [rule, setRule] = useState<PaymentRule>(card.paymentRule);
 	const [fixed, setFixed] = useState(
 		card.fixedPayment === null ? "" : centsToMajorUnits(card.fixedPayment),
@@ -46,6 +47,7 @@ export function CardTermsForm({ account, card }: Props) {
 				aprBps: percentTextToBps(apr),
 				statementCloseDay: dayOrNull(closeDay),
 				paymentDueDay: dayOrNull(dueDay),
+				payAheadDays: payAhead.trim() === "" ? 0 : Number(payAhead),
 				paymentRule: rule,
 				fixedPayment: fixed.trim() === "" ? null : majorUnitsToCents(fixed),
 			});
@@ -109,6 +111,20 @@ export function CardTermsForm({ account, card }: Props) {
 						value={dueDay}
 						onChange={(event) => setDueDay(event.target.value)}
 					/>
+				</label>
+				<label className="flex flex-col gap-1" htmlFor="card-pay-ahead">
+					Pay ahead (days)
+					<Input
+						id="card-pay-ahead"
+						type="number"
+						min="0"
+						max="10"
+						value={payAhead}
+						onChange={(event) => setPayAhead(event.target.value)}
+					/>
+					<span className="text-xs text-muted-foreground">
+						The plan pays this many days before the due date.
+					</span>
 				</label>
 				{rule === "fixed" ? (
 					<label className="flex flex-col gap-1" htmlFor="card-fixed">

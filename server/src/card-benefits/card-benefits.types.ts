@@ -127,6 +127,8 @@ export type CreditCardDto = {
 		closesOn: string | null;
 		/** Next payment due date; null when unknown. */
 		dueOn: string | null;
+		/** The day the User pays: Pay ahead days before `dueOn`, off weekends. */
+		payOn: string | null;
 		/** Native cents charged in the open period. */
 		spend: number;
 		latestStatement: CardStatementDto | null;
