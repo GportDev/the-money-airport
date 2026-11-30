@@ -134,6 +134,24 @@ export class TransactionsService {
 			similar: similar.map((item) => toListItem(item, betterCard)),
 			split: await this.splits.forTransaction(userId, row.tx),
 			refund: { of: refundOf[0] ?? null, refundedBy },
+			linkedTransfer: await this.linkedTransfer(userId, row.tx),
+		};
+	}
+
+	private async linkedTransfer(userId: string, row: typeof transaction.$inferSelect) {
+		if (!row.linkedTransferId) return null;
+		const [other] = await this.db
+			.select()
+			.from(transaction)
+			.where(and(eq(transaction.userId, userId), eq(transaction.id, row.linkedTransferId)))
+			.limit(1);
+		if (!other) return null;
+		const [sent, received] = row.amount < 0 ? [row, other] : [other, row];
+		return {
+			id: other.id,
+			amount: other.amount,
+			isoCurrencyCode: other.isoCurrencyCode,
+			effectiveRate: Math.abs(received.amount) / Math.abs(sent.amount),
 		};
 	}
 

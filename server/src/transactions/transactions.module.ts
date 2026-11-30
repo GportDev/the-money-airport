@@ -7,6 +7,7 @@ import { TransactionRefundsService } from "./transaction-refunds.service";
 import { TransactionRulesController } from "./transaction-rules.controller";
 import { TransactionRulesService } from "./transaction-rules.service";
 import { TransactionSplitsService } from "./transaction-splits.service";
+import { TransactionTransfersService } from "./transaction-transfers.service";
 import { TransactionsController } from "./transactions.controller";
 import { TransactionsService } from "./transactions.service";
 
@@ -18,6 +19,7 @@ import { TransactionsService } from "./transactions.service";
 		TransactionIngestService,
 		TransactionSplitsService,
 		TransactionRefundsService,
+		TransactionTransfersService,
 		TransactionRulesService,
 		TransactionMerchantsService,
 	],

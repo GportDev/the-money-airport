@@ -7,6 +7,7 @@ import { TransactionHeader } from "@/components/drawers/transaction/transaction-
 import { TransactionProperties } from "@/components/drawers/transaction/transaction-properties";
 import { TransactionSimilar } from "@/components/drawers/transaction/transaction-similar";
 import { useAssignableFunds } from "@/components/transactions/assign-to-fund";
+import { LinkedTransfer } from "@/components/transactions/linked-transfer";
 import { SplitDialog } from "@/components/transactions/split/split-dialog";
 import { TransactionInstallment } from "@/components/transactions/transaction-installment";
 import { TransactionRefund } from "@/components/transactions/transaction-refund";
@@ -35,8 +36,10 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 	const [isSplitOpen, setSplitOpen] = useState(false);
 	const funds = useAssignableFunds(transaction);
 	const isCardPurchase = useIsCardPurchase(transaction);
+	const canLinkTransfer = useCanLinkTransfer(transaction);
 	const menu = [
 		...(funds.length > 0 ? [{ label: "Assign to Fund", onSelect: () => setPanel("fund") }] : []),
+		...(canLinkTransfer ? [{ label: "Link transfer", onSelect: () => setPanel("transfer") }] : []),
 		...(isCardPurchase
 			? [
 					{
@@ -67,6 +70,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 				/>
 			</div>
 			<TransactionInstallment transaction={transaction} />
+			<LinkedTransfer transaction={transaction} />
 			<TransactionProperties transaction={transaction} onSaved={onSaved} />
 			<TransactionRefund transaction={transaction} onOpen={onOpenSimilar} />
 			<TransactionActions
@@ -90,6 +94,15 @@ function useIsCardPurchase(transaction: TransactionDetail) {
 	const accounts = useAccounts();
 	const account = accounts.data?.find((entry) => entry.id === transaction.account?.id);
 	return transaction.amount < 0 && account?.displayGroup === "credit";
+}
+
+/** A transfer between currencies needs an account in another currency to land in. */
+function useCanLinkTransfer(transaction: TransactionDetail) {
+	const accounts = useAccounts();
+	const hasOtherCurrency = (accounts.data ?? []).some(
+		(account) => account.isoCurrencyCode !== transaction.isoCurrencyCode,
+	);
+	return hasOtherCurrency && !transaction.linkedTransfer;
 }
 
 /** Bank amounts are read-only; a manual, unsplit Transaction's amount is edited in place. */

@@ -7,6 +7,7 @@ import { MonthKpis } from "@/components/forecast/month-kpis";
 import { MonthLedger } from "@/components/forecast/month-ledger";
 import { MonthShortfallCallout } from "@/components/forecast/month-shortfall-callout";
 import { MonthSkeleton } from "@/components/forecast/month-skeleton";
+import { RemittanceCallout } from "@/components/forecast/remittance-callout";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QueryError } from "@/components/ui/query-error";
@@ -117,6 +118,7 @@ export function MonthView({
 				<MonthChart month={data} granularity={granularity} onSelectDate={focusDate} />
 			</section>
 			<MonthShortfallCallout month={data} onSelect={focusDate} />
+			{data.remittance ? <RemittanceCallout month={data} remittance={data.remittance} /> : null}
 			<MissingDueDateNotice cards={data.cardsMissingDueDate} />
 			{data.omittedCurrencies.length > 0 ? (
 				<output className="block rounded-lg bg-foreground/[0.04] px-3 py-2 text-sm text-muted-foreground">

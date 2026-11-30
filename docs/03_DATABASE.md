@@ -289,6 +289,7 @@ All transactions from all accounts + manual entries.
 | `name_locked` | `boolean` | default `false`; set when the User renames it. Sync keeps the User's name |
 | `merchant_locked` | `boolean` | default `false`; set when the User picks its merchant. Sync keeps merchant and logo |
 | `refund_of_id` | `uuid` | FK → transaction.id, ON DELETE SET NULL. On a refund: the expense it pays back |
+| `linked_transfer_id` | `uuid` | FK → transaction.id, ON DELETE SET NULL, nullable. The other side of a transfer between currencies, linked by hand |
 | `external_id` | `text` | nullable; the OFX `FITID` of a Statement import line. Unique per `(user_id, bank_account_id, external_id)` |
 | `statement_confirmed` | `boolean` | default `false`; set when a Statement import matched or added the row |
 | `not_on_statement` | `boolean` | nullable. Hand-entered rows only: `null` not checked, `true` Not on statement, `false` the User chose Keep |
@@ -563,6 +564,8 @@ Plan amounts only. One cell per row per month. The UI edits these in a **drawer*
 | `dashboard_widgets` | `jsonb` | Widget id + order + visible. Default: budget, net_worth, spending, transactions, recurring |
 | `budget_copy_forward` | `boolean` | default `false` |
 | `safety_buffer` | `integer` | Base cents, default `15000` |
+| `remittance_fixed_fee` | `integer` | Base cents per transfer to another currency, default 0 |
+| `remittance_fee_bps` | `integer` | Percent of each transfer to another currency in basis points, default 0 |
 | `safety_buffers` | `jsonb` | `{ [ISO code]: cents }`, default `{}`. Safety buffers for Operating cash in other currencies; missing = 0 |
 | `payback_day` | `integer` | 1-31, nullable — null = last day of month |
 | `debt_strategy` | `text` | `avalanche` \| `snowball` \| `custom`, default `avalanche` |

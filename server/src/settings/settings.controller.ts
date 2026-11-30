@@ -30,6 +30,8 @@ const patchBody = z
 		safetyBuffers: z
 			.record(z.string().regex(/^[A-Z]{3}$/), z.number().int().min(0).max(MAX_SAFETY_BUFFER))
 			.optional(),
+		remittanceFixedFee: z.number().int().min(0).max(MAX_SAFETY_BUFFER).optional(),
+		remittanceFeeBps: z.number().int().min(0).max(10_000).optional(),
 		paybackDay: z.number().int().min(1).max(31).nullable().optional(),
 		debtStrategy: z.enum(["avalanche", "snowball", "custom"]).optional(),
 	})

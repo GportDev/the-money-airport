@@ -147,6 +147,12 @@ export type TransactionDetail = TransactionListItem & {
 	split: TransactionSplit | null;
 	/** The expense this refund pays back, and the refunds that pay this expense back. */
 	refund: { of: TransactionListItem | null; refundedBy: TransactionListItem[] };
+	linkedTransfer: {
+		id: string;
+		amount: number;
+		isoCurrencyCode: string;
+		effectiveRate: number;
+	} | null;
 };
 
 export type Merchant = { name: string; logoUrl: string | null };
@@ -204,6 +210,8 @@ export type UserSettings = {
 	budgetCopyForward: boolean;
 	safetyBuffer: number;
 	safetyBuffers: Record<string, number>;
+	remittanceFixedFee: number;
+	remittanceFeeBps: number;
 	paybackDay: number | null;
 	debtStrategy: DebtStrategy;
 };
@@ -480,6 +488,18 @@ export type ForecastMonthDay = {
 	lines: ForecastMonthLine[];
 };
 
+/** What to send from Base to cover another currency's short month; Base cents out, ledger in. */
+export type RemittanceEstimate = {
+	short: number;
+	rate: number;
+	fixedFee: number;
+	feeBps: number;
+	send: number;
+	receive: number;
+	sendDate: string;
+	arrivalDate: string;
+};
+
 export type ForecastMonth = {
 	baseCurrency: string;
 	currency: string;
@@ -494,6 +514,7 @@ export type ForecastMonth = {
 	days: ForecastMonthDay[];
 	cardsMissingDueDate: { bankAccountId: string; name: string }[];
 	omittedCurrencies: string[];
+	remittance: RemittanceEstimate | null;
 };
 
 export type PaymentRule = "statement_balance" | "new_charges" | "minimum" | "fixed";

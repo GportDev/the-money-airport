@@ -122,3 +122,12 @@ export function reorderDebt(bankAccountIds: string[]) {
 		body: JSON.stringify({ bankAccountIds }),
 	});
 }
+
+export function planRemittance(body: {
+	currency: string;
+	send: number;
+	sendDate: string;
+	arrivalDate: string;
+}) {
+	return api<OneOff[]>("/forecast/remittances", { method: "POST", body: JSON.stringify(body) });
+}

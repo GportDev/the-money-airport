@@ -1,5 +1,6 @@
 import { CurrencyBuffers } from "@/components/debt/currency-buffers";
 import { PlanControls } from "@/components/debt/plan-controls";
+import { RemittanceCostForm } from "@/components/debt/remittance-cost-form";
 import { SettingsSection } from "@/components/settings/settings-section";
 import type { UserSettings } from "@/types";
 
@@ -18,6 +19,10 @@ export function PlanSection({ settings }: Props) {
 					settings={settings}
 				/>
 				<CurrencyBuffers settings={settings} />
+				<RemittanceCostForm
+					key={`${settings.remittanceFixedFee}-${settings.remittanceFeeBps}`}
+					settings={settings}
+				/>
 			</div>
 		</SettingsSection>
 	);

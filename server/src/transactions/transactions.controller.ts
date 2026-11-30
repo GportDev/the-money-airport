@@ -16,6 +16,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
 import { TransactionRefundsService } from "./transaction-refunds.service";
 import { TransactionSplitsService } from "./transaction-splits.service";
+import { TransactionTransfersService } from "./transaction-transfers.service";
 import { TransactionsService } from "./transactions.service";
 import { TRANSFER_TAGS } from "./transactions.types";
 
@@ -63,6 +64,8 @@ const updateBody = z.object({
 
 const refundBody = z.object({ originalId: z.string().uuid() });
 
+const transferBody = z.object({ otherId: z.string().uuid() }).strict();
+
 const MAX_SPLIT_PARTS = 50;
 
 const splitBody = z.object({
@@ -84,6 +87,7 @@ export class TransactionsController {
 		private readonly splits: TransactionSplitsService,
 		private readonly refunds: TransactionRefundsService,
 		private readonly merchants: TransactionMerchantsService,
+		private readonly transfers: TransactionTransfersService,
 	) {}
 
 	@Get()
@@ -190,6 +194,29 @@ export class TransactionsController {
 			throw new BadRequestException(parsed.error.message);
 		}
 		await this.refunds.link(user.id, id, parsed.data.originalId);
+		return { data: await this.transactions.get(user.id, id) };
+	}
+
+	@Get(":id/transfer-candidates")
+	async transferCandidates(
+		@CurrentUser() user: { id: string },
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
+		const ids = await this.transfers.candidateIds(user.id, id);
+		return { data: await this.transactions.itemsByIds(user.id, ids) };
+	}
+
+	@Post(":id/link-transfer")
+	async linkTransfer(
+		@CurrentUser() user: { id: string },
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() body: unknown,
+	) {
+		const parsed = transferBody.safeParse(body);
+		if (!parsed.success) {
+			throw new BadRequestException(parsed.error.message);
+		}
+		await this.transfers.link(user.id, id, parsed.data.otherId);
 		return { data: await this.transactions.get(user.id, id) };
 	}
 

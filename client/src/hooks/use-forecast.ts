@@ -11,6 +11,7 @@ import {
 	getForecastMonth,
 	getForecastSections,
 	getForecastSummary,
+	planRemittance,
 	reorderDebt,
 	setForecastAmounts,
 	setRowInstallments,
@@ -121,4 +122,8 @@ export function useReorderDebt() {
 
 export function useSetRowInstallments() {
 	return useForecastMutation(setRowInstallments);
+}
+
+export function usePlanRemittance() {
+	return useForecastMutation(planRemittance);
 }

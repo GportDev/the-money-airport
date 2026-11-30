@@ -14,6 +14,10 @@ export type UserSettingsDto = {
 	safetyBuffer: number;
 	/** Safety buffers for Operating cash in other currencies, native cents by ISO code. */
 	safetyBuffers: Record<string, number>;
+	/** Base cents per remittance to another currency. */
+	remittanceFixedFee: number;
+	/** Percent of each remittance, in basis points (110 = 1.1%). */
+	remittanceFeeBps: number;
 	paybackDay: number | null;
 	debtStrategy: DebtStrategy;
 };
@@ -25,6 +29,8 @@ export type UserSettingsPatch = {
 	safetyBuffer?: number;
 	/** Merged into the stored buffers; one currency at a time is enough. */
 	safetyBuffers?: Record<string, number>;
+	remittanceFixedFee?: number;
+	remittanceFeeBps?: number;
 	paybackDay?: number | null;
 	debtStrategy?: DebtStrategy;
 };
@@ -41,6 +47,8 @@ export class SettingsService {
 			budgetCopyForward: row.budgetCopyForward,
 			safetyBuffer: row.safetyBuffer,
 			safetyBuffers: row.safetyBuffers,
+			remittanceFixedFee: row.remittanceFixedFee,
+			remittanceFeeBps: row.remittanceFeeBps,
 			paybackDay: row.paybackDay,
 			// Narrowed on write by the controller's enum.
 			debtStrategy: row.debtStrategy as DebtStrategy,
@@ -63,6 +71,12 @@ export class SettingsService {
 				...(patch.safetyBuffers
 					? { safetyBuffers: { ...existing.safetyBuffers, ...patch.safetyBuffers } }
 					: {}),
+				...(patch.remittanceFixedFee === undefined
+					? {}
+					: { remittanceFixedFee: patch.remittanceFixedFee }),
+				...(patch.remittanceFeeBps === undefined
+					? {}
+					: { remittanceFeeBps: patch.remittanceFeeBps }),
 				...(patch.paybackDay === undefined ? {} : { paybackDay: patch.paybackDay }),
 				...(patch.debtStrategy ? { debtStrategy: patch.debtStrategy } : {}),
 				updatedAt: new Date(),

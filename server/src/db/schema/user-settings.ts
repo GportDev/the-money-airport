@@ -14,6 +14,9 @@ export const userSettings = pgTable("user_settings", {
 	safetyBuffer: integer("safety_buffer").notNull().default(15000),
 	// Other Operating cash currencies' Safety buffers, native cents by ISO code; missing = 0.
 	safetyBuffers: jsonb("safety_buffers").$type<Record<string, number>>().notNull().default({}),
+	// Remittance cost to other currencies: a fixed fee in Base cents plus a percent in bps.
+	remittanceFixedFee: integer("remittance_fixed_fee").notNull().default(0),
+	remittanceFeeBps: integer("remittance_fee_bps").notNull().default(0),
 	// 1-31; null = last day of the month.
 	paybackDay: integer("payback_day"),
 	// avalanche | snowball | custom

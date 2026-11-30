@@ -110,3 +110,14 @@ export function linkRefund(id: string, originalId: string) {
 export function unlinkRefund(id: string) {
 	return api<TransactionDetail>(`/transactions/${id}/refund`, { method: "DELETE" });
 }
+
+export function getTransferCandidates(id: string) {
+	return api<TransactionListItem[]>(`/transactions/${id}/transfer-candidates`);
+}
+
+export function linkTransfer(id: string, otherId: string) {
+	return api<TransactionDetail>(`/transactions/${id}/link-transfer`, {
+		method: "POST",
+		body: JSON.stringify({ otherId }),
+	});
+}

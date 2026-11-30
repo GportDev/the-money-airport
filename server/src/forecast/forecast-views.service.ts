@@ -1,6 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
+import { FxService } from "../fx/fx.service";
+import { SettingsService } from "../settings/settings.service";
 import type { RoleTotals } from "./balance-history";
 import { monthEndOf, monthKey, monthStartOf } from "./dates";
 import type { ForecastMonth, ForecastSectionFull, ForecastSummary } from "./forecast.types";
@@ -10,6 +12,7 @@ import { FIRST_LEDGER } from "./ledger-scope";
 import { actualLines, netBetween } from "./month-actuals";
 import type { SectionType } from "./projection";
 import { type PlanRun, ProjectionService } from "./projection.service";
+import { estimateRemittance } from "./remittance";
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -22,6 +25,8 @@ export class ForecastViewsService {
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly projection: ProjectionService,
 		private readonly year: ForecastYearService,
+		private readonly fx: FxService,
+		private readonly settings: SettingsService,
 	) {}
 
 	async summary(userId: string, year: number): Promise<ForecastSummary> {
@@ -82,7 +87,24 @@ export class ForecastViewsService {
 			actualLines(this.db, userId, run.cashAccounts, start, actualsThrough),
 			end < run.today ? netBetween(this.db, userId, run.cashAccounts, end, run.today) : 0,
 		]);
-		return buildMonth({ run, start, end, actuals, netAfterMonth });
+		const built = buildMonth({ run, start, end, actuals, netAfterMonth });
+		return { ...built, remittance: await this.remittanceFor(userId, run, built) };
+	}
+
+	/** Only another currency's ledger that goes below its buffer gets an estimate. */
+	private async remittanceFor(userId: string, run: PlanRun, month: ForecastMonth) {
+		const firstShort = month.series.find((point) => point.value < month.safetyBuffer);
+		if (run.currency === run.baseCurrency || !firstShort) return null;
+		const rate = await this.fx.rateFor(run.baseCurrency, run.currency);
+		if (!rate) return null;
+		const settings = await this.settings.get(userId);
+		return estimateRemittance({
+			short: month.safetyBuffer - month.lowPoint.value,
+			rate,
+			cost: { fixedFee: settings.remittanceFixedFee, feeBps: settings.remittanceFeeBps },
+			firstShortDate: firstShort.date,
+			today: run.today,
+		});
 	}
 }
 

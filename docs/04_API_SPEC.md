@@ -437,6 +437,17 @@ There is no `/api/cash-flow` route. The month view of every in and out lives in 
 
 ---
 
+## Transfers between currencies
+
+| Method | Path | Body | Response | Notes |
+|--------|------|------|----------|-------|
+| GET | `/transactions/:id/transfer-candidates` | — | `{ data: TransactionListItem[] }` | Other-currency Transactions moving the other way within 7 days, not yet linked |
+| POST | `/transactions/:id/link-transfer` | `{ otherId }` | `{ data: TransactionDetail }` | Both sides become `transfer` (tags locked) and point at each other. 400 for the same currency, account, or sign; 404 for another User's Transaction. An expected One-off within 5% and 7 days of either side is marked done |
+
+`TransactionDetail.linkedTransfer: { id, amount, isoCurrencyCode, effectiveRate } | null`; `effectiveRate` is received ÷ sent.
+
+---
+
 ## Installment plans
 
 | Method | Path | Body | Response | Notes |
@@ -653,6 +664,12 @@ interface InvestmentsResponse {
     change: number;       // native cents since the range start
   })[];                   // largest first; `sparkline` covers the range (native, daily)
   omittedCurrencies: string[];
+  remittance: {                         // another currency's ledger below its buffer; else null
+    short: number; rate: number;        // ledger cents short; ledger per 1 Base (latest rate)
+    fixedFee: number; feeBps: number;   // Remittance cost
+    send: number; receive: number;      // Base cents to send (rounded up to the unit), ledger cents received
+    sendDate: string; arrivalDate: string;
+  } | null;
 }
 ```
 
@@ -847,6 +864,8 @@ Operating cash only. Through today the lines are posted and pending Transactions
 
 A card's projected payment lands on its Pay date (the due date unless the card has Pay ahead days; the line then carries `dueDate`) and is reduced by the payments into the card (Transfers) dated after the latest Statement closed and on or before today. A card that owes Money with no due day and no Statement due date projects no payment and is listed in `cardsMissingDueDate`.
 
+| POST | `/forecast/remittances` | `{ currency, send, sendDate, arrivalDate }` | `{ data: OneOff[] }` | Plans a transfer to another currency's Operating cash: a Base One-off out (fixed expense section) and a One-off in on the other currency's first Operating cash account, at the latest rate after the Remittance cost. 400 for Base or a currency without Operating cash |
+
 ### Debt plan
 
 | Method | Path | Body / Query | Response |
@@ -895,9 +914,9 @@ Engine rules are PRD F12.14–F12.19. One service (`ProjectionService`) computes
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/settings` | — | `{ data: UserSettings }` |
-| PATCH | `/settings` | `{ currency?, dashboardWidgets?, budgetCopyForward?, safetyBuffer?, safetyBuffers?, paybackDay?, debtStrategy? }` | `{ data: UserSettings }` |
+| PATCH | `/settings` | `{ currency?, dashboardWidgets?, budgetCopyForward?, safetyBuffer?, safetyBuffers?, remittanceFixedFee?, remittanceFeeBps?, paybackDay?, debtStrategy? }` | `{ data: UserSettings }` |
 
-- `currency` (official ISO code, uppercase), `dashboardWidgets`, `budgetCopyForward`, `safetyBuffer` (Base cents, 0 or more), `safetyBuffers` (`{ [ISO code]: cents }`, merged into the stored ones), `paybackDay` (1-31, null = last day), `debtStrategy`. Unknown keys return 400.
+- `currency` (official ISO code, uppercase), `dashboardWidgets`, `budgetCopyForward`, `safetyBuffer` (Base cents, 0 or more), `safetyBuffers` (`{ [ISO code]: cents }`, merged into the stored ones), `remittanceFixedFee` (Base cents), `remittanceFeeBps` (0–10000), `paybackDay` (1-31, null = last day), `debtStrategy`. Unknown keys return 400.
 - `dashboardWidgets` is normalized on save and read: unknown ids and duplicates are rejected or dropped, missing widgets are appended visible, and `order` is renumbered from 0.
 
 ---

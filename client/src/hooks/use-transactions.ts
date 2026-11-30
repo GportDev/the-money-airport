@@ -7,7 +7,9 @@ import {
 	getRefundCandidates,
 	getTransaction,
 	getTransactions,
+	getTransferCandidates,
 	linkRefund,
+	linkTransfer,
 	splitTransaction,
 	type TransactionCreateInput,
 	type TransactionUpdateInput,
@@ -104,4 +106,19 @@ export function useLinkRefund() {
 
 export function useUnlinkRefund() {
 	return useTransactionMutation((id: string) => unlinkRefund(id));
+}
+
+export function useTransferCandidates(id: string, enabled: boolean) {
+	return useQuery({
+		queryKey: ["transactions", "transfer-candidates", id],
+		queryFn: () => getTransferCandidates(id),
+		enabled,
+		staleTime: 5 * 60 * 1000,
+	});
+}
+
+export function useLinkTransfer() {
+	return useTransactionMutation(({ id, otherId }: { id: string; otherId: string }) =>
+		linkTransfer(id, otherId),
+	);
 }

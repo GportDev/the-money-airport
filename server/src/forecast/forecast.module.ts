@@ -12,10 +12,12 @@ import { ForecastYearService } from "./forecast-year.service";
 import { OneOffsService } from "./one-offs.service";
 import { ProjectionService } from "./projection.service";
 import { RecurringRowsService } from "./recurring-rows.service";
+import { RemittancesController } from "./remittances.controller";
+import { RemittancesService } from "./remittances.service";
 
 @Module({
 	imports: [AccountsModule, CategoriesModule, FxModule, SettingsModule],
-	controllers: [ForecastController],
+	controllers: [ForecastController, RemittancesController],
 	providers: [
 		ForecastSectionsService,
 		ForecastRowsService,
@@ -25,6 +27,7 @@ import { RecurringRowsService } from "./recurring-rows.service";
 		ForecastViewsService,
 		DebtPlanService,
 		RecurringRowsService,
+		RemittancesService,
 	],
 	exports: [OneOffsService, ProjectionService, DebtPlanService],
 })

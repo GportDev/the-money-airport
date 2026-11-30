@@ -12,6 +12,8 @@ export type SettingsPatch = {
 	safetyBuffer?: number;
 	/** Merged into the stored buffers by ISO code. */
 	safetyBuffers?: Record<string, number>;
+	remittanceFixedFee?: number;
+	remittanceFeeBps?: number;
 	paybackDay?: number | null;
 	debtStrategy?: DebtStrategy;
 };

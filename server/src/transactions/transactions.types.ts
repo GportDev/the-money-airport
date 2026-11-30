@@ -50,6 +50,13 @@ export type TransactionDetail = TransactionListItem & {
 	fundEntry: { id: string; goalId: string; goalName: string } | null;
 	similar: TransactionListItem[];
 	split: TransactionSplit | null;
+	/** The other side of a transfer between currencies; the rate is received per unit sent. */
+	linkedTransfer: {
+		id: string;
+		amount: number;
+		isoCurrencyCode: string;
+		effectiveRate: number;
+	} | null;
 	/** The expense this refund pays back, and the refunds that pay this expense back. */
 	refund: { of: TransactionListItem | null; refundedBy: TransactionListItem[] };
 };

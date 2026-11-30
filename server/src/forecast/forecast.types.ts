@@ -2,6 +2,7 @@ import type { BankAccountDto } from "../accounts/accounts.types";
 import type { DebtStrategy } from "../debt/debt-order";
 import type { Installments, InstallmentsDto } from "./installments";
 import type { PlanItemKind, SectionType } from "./projection";
+import type { RemittanceEstimate } from "./remittance";
 
 export type OneOffStatus = "expected" | "done" | "cancelled";
 
@@ -126,6 +127,8 @@ export type ForecastMonth = {
 	days: ForecastMonthDay[];
 	cardsMissingDueDate: { bankAccountId: string; name: string }[];
 	omittedCurrencies: string[];
+	/** Another currency's ledger that drops below its buffer: what to send from Base to cover it. */
+	remittance: RemittanceEstimate | null;
 };
 
 export type RowInput = {

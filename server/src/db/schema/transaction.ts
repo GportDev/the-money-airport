@@ -54,6 +54,10 @@ export const transaction = pgTable(
 		// True once the User renames it or picks its merchant; sync keeps the User's text.
 		nameLocked: boolean("name_locked").notNull().default(false),
 		merchantLocked: boolean("merchant_locked").notNull().default(false),
+		// One side of a transfer between currencies: the Transaction on the other side.
+		linkedTransferId: uuid("linked_transfer_id").references((): AnyPgColumn => transaction.id, {
+			onDelete: "set null",
+		}),
 		// On a refund: the expense it gives Money back for.
 		refundOfId: uuid("refund_of_id").references((): AnyPgColumn => transaction.id, {
 			onDelete: "set null",

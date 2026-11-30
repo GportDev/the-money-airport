@@ -66,6 +66,7 @@ export function buildMonth(input: MonthInput): ForecastMonth {
 		days,
 		cardsMissingDueDate: missingDueDates(run),
 		omittedCurrencies: run.omittedCurrencies,
+		remittance: null,
 	};
 }
 
