@@ -56,6 +56,10 @@ export type PlanRun = {
 	liabilities: PlanLiability[];
 	/** In-plan liability ids, Payback order. */
 	debtOrder: string[];
+	/** Operating cash BankAccounts and their latest rate into Base. */
+	cashAccounts: { id: string; name: string; rate: number }[];
+	/** Currencies of plan accounts with no rate into Base; their accounts are left out. */
+	omittedCurrencies: string[];
 	/** Card ids that owe Money with no due date, so the plan projects no payment for them. */
 	cardsMissingDueDate: string[];
 	projection: Projection;
@@ -75,7 +79,7 @@ export class ProjectionService {
 	async run(userId: string, through: string): Promise<PlanRun> {
 		const today = todayIso();
 		const settings = await this.settings.get(userId);
-		const accounts = await this.ratedAccounts(userId, settings.currency);
+		const { accounts, omittedCurrencies } = await this.ratedAccounts(userId, settings.currency);
 		const current = currentTotals(accounts);
 		const fundHosts = await this.fundHosts(userId);
 		const cards = await this.cards(userId, accounts, today);
@@ -118,6 +122,12 @@ export class ProjectionService {
 			current,
 			liabilities,
 			debtOrder: order,
+			cashAccounts: byRole(accounts, "cash").map((rated) => ({
+				id: rated.account.id,
+				name: rated.account.name,
+				rate: rated.rate,
+			})),
+			omittedCurrencies,
 			cardsMissingDueDate: cardsMissingDueDate(cards),
 			projection,
 			historyOn,
@@ -125,15 +135,18 @@ export class ProjectionService {
 	}
 
 	/** Visible BankAccounts with a plan role and a known rate into Base. */
-	private async ratedAccounts(userId: string, base: string): Promise<RatedAccount[]> {
+	private async ratedAccounts(userId: string, base: string) {
 		const rows = await this.db.select().from(bankAccount).where(eq(bankAccount.userId, userId));
-		const rated: RatedAccount[] = [];
+		const accounts: RatedAccount[] = [];
+		const omitted = new Set<string>();
 		for (const account of rows) {
 			const role = roleOf(account);
-			const rate = role ? await this.fx.rateFor(account.isoCurrencyCode, base) : null;
-			if (role && rate !== null) rated.push({ account, role, rate });
+			if (!role) continue;
+			const rate = await this.fx.rateFor(account.isoCurrencyCode, base);
+			if (rate === null) omitted.add(account.isoCurrencyCode);
+			else accounts.push({ account, role, rate });
 		}
-		return rated;
+		return { accounts, omittedCurrencies: [...omitted].sort() };
 	}
 
 	/** Card terms and the latest Statement, converted to Base at the latest rate. */

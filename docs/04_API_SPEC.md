@@ -824,26 +824,35 @@ interface ForecastSummary {
 
 ```typescript
 interface ForecastMonth {
+  baseCurrency: string;
   safetyBuffer: number;
-  openingBalance: number;
-  series: { date: string; value: number; projected: boolean }[]; // one point per day
+  openingBalance: number;               // Operating cash at the end of the day before the month
+  closingBalance: number;               // equals the next month's openingBalance
+  series: { date: string; value: number; projected: boolean }[]; // one end-of-day point per day
   lowPoint: { date: string; value: number };
   shortfalls: { date: string; short: number }[];
-  days: {
+  totals: { inActual: number; inPlanned: number; outActual: number; outPlanned: number };
+  days: {                               // only dates with at least one line
     date: string;
+    in: number;
+    out: number;
     net: number;
     balanceAfter: number;
-    items: {
-      kind: "revenue" | "fixed" | "variable" | "savings" | "one_off" | "card_payment" | "loan_payment" | "payback";
-      name: string;
-      amount: number;                   // Base cents, signed
-      sourceId: string | null;          // forecast_row / one_off / bank_account id
-      split?: { bankAccountId: string; name: string; amount: number }[]; // payback spillover
-    }[];
+    isProjected: boolean;               // after today
+    lines: (                            // display order; balanceAfter = previous line's + amount
+      | { source: "transaction"; transactionId: string; name: string; amount: number;
+          bankAccountId: string; isPending: boolean; categoryId: string; balanceAfter: number }
+      | { source: "plan"; kind: "revenue" | "fixed" | "variable" | "savings" | "one_off" | "card_payment" | "loan_payment" | "payback";
+          name: string; amount: number; sourceId: string | null;
+          split?: { bankAccountId: string; name: string; amount: number }[]; balanceAfter: number }
+    )[];
   }[];
   cardsMissingDueDate: { bankAccountId: string; name: string }[]; // owe Money, no due day or Statement due date
+  omittedCurrencies: string[];
 }
 ```
+
+Operating cash only. Through today the lines are posted and pending Transactions on Operating cash BankAccounts (split parts folded into their Transaction, latest rate into Base); Transfers count because they move Operating cash, except a Transfer whose two sides both sit on Operating cash, which is left out. After today the lines are projection items that move Operating cash (card-paid items and zero amounts left out). Past balances walk back from today's Operating cash, so `openingBalance + Σ net = closingBalance`.
 
 A card's projected payment lands on its due date and is reduced by the payments into the card (Transfers) dated after the latest Statement closed and on or before today. A card that owes Money with no due day and no Statement due date projects no payment and is listed in `cardsMissingDueDate`.
 

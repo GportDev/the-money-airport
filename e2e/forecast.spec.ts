@@ -40,7 +40,7 @@ type ForecastMonth = {
 	openingBalance: number;
 	lowPoint: { date: string; value: number };
 	shortfalls: { date: string; short: number }[];
-	days: { date: string; net: number; balanceAfter: number; items: MonthItem[] }[];
+	days: { date: string; net: number; balanceAfter: number; lines: MonthItem[] }[];
 };
 type Summary = {
 	operatingCash: Record<string, number>;
@@ -192,8 +192,15 @@ test("the Month projection lands plan items on their days with the balance after
 	signedExpect(data.openingBalance).toBe(500_000);
 	const payday = data.days.find((day) => day.date === NEXT.day(15));
 	signedExpect(payday?.balanceAfter).toBe(800_000);
-	signedExpect(payday?.items).toEqual([
-		{ kind: "revenue", name: "Salary", amount: 300_000, sourceId: salary },
+	signedExpect(payday?.lines).toEqual([
+		{
+			source: "plan",
+			kind: "revenue",
+			name: "Salary",
+			amount: 300_000,
+			sourceId: salary,
+			balanceAfter: 800_000,
+		},
 	]);
 	signedExpect(data.days.find((day) => day.date === NEXT.day(20))?.balanceAfter).toBe(700_000);
 	signedExpect(data.lowPoint.value).toBe(500_000);
@@ -228,7 +235,7 @@ test("a row paid from a card adds to the card total, not Operating cash", async 
 	signedExpect(data.operatingCash[String(NEXT.month)]).toBe(500_000);
 	signedExpect(data.creditCardTotal[String(NEXT.month)]).toBe(25_000);
 	const month = await forecastMonth(page, NEXT);
-	signedExpect(month.days.flatMap((day) => day.items)).toEqual([]);
+	signedExpect(month.days.flatMap((day) => day.lines)).toEqual([]);
 });
 
 test("a card's projected payment is net of payments already made and named after the card", async ({
@@ -272,7 +279,7 @@ test("a card's projected payment is net of payments already made and named after
 	const at = { year: Number(dueDate.slice(0, 4)), month: Number(dueDate.slice(5, 7)) };
 	const items = (await forecastMonth(page, at)).days
 		.filter((day) => day.date === dueDate)
-		.flatMap((day) => day.items);
+		.flatMap((day) => day.lines);
 	signedExpect(items).toEqual([
 		signedExpect.objectContaining({ kind: "card_payment", name: "Amex payment", amount: -30_000 }),
 	]);
@@ -352,7 +359,7 @@ test("a savings row into a Fund moves Operating cash into savings", async ({ pag
 	signedExpect(data.operatingCash[String(NEXT.month)]).toBe(480_000);
 	signedExpect(data.savingsTotal[String(NEXT.month)]).toBe(120_000);
 	const month = await forecastMonth(page, NEXT);
-	signedExpect(month.days.find((day) => day.date === NEXT.day(1))?.items[0]?.kind).toBe("savings");
+	signedExpect(month.days.find((day) => day.date === NEXT.day(1))?.lines[0]?.kind).toBe("savings");
 });
 
 test("a savings row only points at a Fund", async ({ page }) => {
@@ -388,7 +395,7 @@ test("expected One-offs project and cancelled ones do not", async ({ page }) => 
 	});
 	signedExpect(cancelled.status()).toBe(200);
 	const after = await forecastMonth(page, NEXT);
-	signedExpect(after.days.flatMap((day) => day.items)).toEqual([]);
+	signedExpect(after.days.flatMap((day) => day.lines)).toEqual([]);
 });
 
 test("a matching Transaction marks an expected One-off done after sync", async ({ page }) => {

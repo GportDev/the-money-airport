@@ -24,14 +24,18 @@ export function MonthDayGroup({ day, currency, isShort }: Props) {
 				</span>
 			</header>
 			<ul className="divide-y divide-border">
-				{day.items.map((item) => (
+				{day.lines.map((item) => (
 					<li
-						key={`${item.kind}-${item.sourceId ?? item.name}`}
+						key={
+							item.source === "transaction"
+								? item.transactionId
+								: `${item.kind}-${item.sourceId ?? item.name}`
+						}
 						className="flex items-center justify-between px-3 py-2 text-sm"
 					>
 						<span>
 							{item.name}
-							{item.split && item.split.length > 0 ? (
+							{item.source === "plan" && item.split && item.split.length > 0 ? (
 								<span className="text-muted-foreground">
 									{" "}
 									(

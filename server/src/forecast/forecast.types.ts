@@ -82,6 +82,30 @@ export type ForecastMonthItem = {
 	split?: { bankAccountId: string; name: string; amount: number }[];
 };
 
+export type ForecastMonthLine =
+	| {
+			source: "transaction";
+			transactionId: string;
+			name: string;
+			amount: number;
+			bankAccountId: string;
+			isPending: boolean;
+			categoryId: string;
+			balanceAfter: number;
+	  }
+	| (ForecastMonthItem & { source: "plan"; balanceAfter: number });
+
+export type ForecastMonthDay = {
+	date: string;
+	in: number;
+	out: number;
+	net: number;
+	balanceAfter: number;
+	/** After today: plan lines only. Through today: Transactions only. */
+	isProjected: boolean;
+	lines: ForecastMonthLine[];
+};
+
 export type ForecastMonth = {
 	baseCurrency: string;
 	safetyBuffer: number;
@@ -90,8 +114,10 @@ export type ForecastMonth = {
 	series: { date: string; value: number; projected: boolean }[];
 	lowPoint: { date: string; value: number };
 	shortfalls: { date: string; short: number }[];
-	days: { date: string; net: number; balanceAfter: number; items: ForecastMonthItem[] }[];
+	totals: { inActual: number; inPlanned: number; outActual: number; outPlanned: number };
+	days: ForecastMonthDay[];
 	cardsMissingDueDate: { bankAccountId: string; name: string }[];
+	omittedCurrencies: string[];
 };
 
 export type RowInput = {

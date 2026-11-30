@@ -1,14 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { DATABASE } from "../db/db.module";
 import type { RoleTotals } from "./balance-history";
-import { addDays, monthEndOf, monthKey, monthStartOf } from "./dates";
-import type {
-	ForecastMonth,
-	ForecastMonthItem,
-	ForecastSectionFull,
-	ForecastSummary,
-} from "./forecast.types";
+import { monthEndOf, monthKey, monthStartOf } from "./dates";
+import type { ForecastMonth, ForecastSectionFull, ForecastSummary } from "./forecast.types";
+import { buildMonth } from "./forecast-month";
 import { ForecastYearService } from "./forecast-year.service";
-import type { PlanItem, SectionType } from "./projection";
+import { actualLines, netBetween } from "./month-actuals";
+import type { SectionType } from "./projection";
 import { type PlanRun, ProjectionService } from "./projection.service";
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -19,6 +18,7 @@ type Balances = { cash: number; cards: number; savings: number; loans: number };
 @Injectable()
 export class ForecastViewsService {
 	constructor(
+		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly projection: ProjectionService,
 		private readonly year: ForecastYearService,
 	) {}
@@ -70,46 +70,13 @@ export class ForecastViewsService {
 		const start = monthStartOf(year, month);
 		const end = monthEndOf(year, month);
 		const run = await this.projection.run(userId, end);
-		const series: ForecastMonth["series"] = [];
-		for (let date = start; date <= end; date = addDays(date, 1)) {
-			const value = cashOn(run, date);
-			if (value !== null) series.push({ date, value, projected: date > run.today });
-		}
-		const openingBalance = cashOn(run, addDays(start, -1)) ?? series[0]?.value ?? run.current.cash;
-		const lowest = series.reduce<{ date: string; value: number } | null>(
-			(low, point) => (!low || point.value < low.value ? point : low),
-			null,
-		);
-		return {
-			baseCurrency: run.baseCurrency,
-			safetyBuffer: run.safetyBuffer,
-			openingBalance,
-			closingBalance: series.at(-1)?.value ?? openingBalance,
-			series,
-			lowPoint: lowest
-				? { date: lowest.date, value: lowest.value }
-				: { date: start, value: openingBalance },
-			shortfalls: run.projection.shortfalls.filter((entry) =>
-				entry.date.startsWith(start.slice(0, 7)),
-			),
-			days: cashDays(run, start.slice(0, 7)),
-			cardsMissingDueDate: missingDueDates(run),
-		};
+		const actualsThrough = end < run.today ? end : run.today;
+		const [actuals, netAfterMonth] = await Promise.all([
+			actualLines(this.db, userId, run.cashAccounts, start, actualsThrough),
+			end < run.today ? netBetween(this.db, userId, run.cashAccounts, end, run.today) : 0,
+		]);
+		return buildMonth({ run, start, end, actuals, netAfterMonth });
 	}
-}
-
-function missingDueDates(run: PlanRun) {
-	const missing = new Set(run.cardsMissingDueDate);
-	return run.liabilities
-		.filter((entry) => missing.has(entry.account.id))
-		.map((entry) => ({ bankAccountId: entry.account.id, name: entry.account.name }));
-}
-
-/** Operating cash at the end of a day: snapshots before today, live today, projected after. */
-function cashOn(run: PlanRun, date: string) {
-	if (date < run.today) return run.historyOn(date)?.cash ?? null;
-	if (date === run.today) return run.current.cash;
-	return run.projection.days.find((day) => day.date === date)?.cash ?? null;
 }
 
 function monthEndBalances(run: PlanRun, year: number, month: number): Balances | null {
@@ -147,43 +114,6 @@ function debtPaymentsIn(run: PlanRun, month: string) {
 		payback += entry.payback;
 	}
 	return { scheduled, payback };
-}
-
-/** Card and loan payments read as "<BankAccount> payment"; Payback lists its split by name. */
-function monthItem(item: PlanItem, names: Map<string, string>): ForecastMonthItem {
-	const accountName = item.sourceId ? names.get(item.sourceId) : undefined;
-	const isDebtPayment = item.kind === "card_payment" || item.kind === "loan_payment";
-	return {
-		kind: item.kind,
-		name: isDebtPayment && accountName ? `${accountName} payment` : item.name,
-		amount: item.amount,
-		sourceId: item.sourceId,
-		...(item.split
-			? {
-					split: item.split.map((part) => ({
-						bankAccountId: part.id,
-						name: names.get(part.id) ?? "",
-						amount: part.amount,
-					})),
-				}
-			: {}),
-	};
-}
-
-/** Projected days in the month with Money in or out of Operating cash; card spend is left out. */
-function cashDays(run: PlanRun, month: string): ForecastMonth["days"] {
-	const names = new Map(run.liabilities.map((entry) => [entry.account.id, entry.account.name]));
-	const days: ForecastMonth["days"] = [];
-	for (const day of run.projection.days) {
-		if (!day.date.startsWith(month)) continue;
-		const items: ForecastMonthItem[] = day.items
-			.filter((item) => !item.cardId)
-			.map((item) => monthItem(item, names));
-		if (items.length === 0) continue;
-		const net = items.reduce((sum, item) => sum + item.amount, 0);
-		days.push({ date: day.date, net, balanceAfter: day.cash, items });
-	}
-	return days;
 }
 
 /** Plan totals per section type and month, One-offs that are not cancelled included. */
