@@ -2,18 +2,22 @@ import { Skeleton, SkeletonCard, SkeletonGroup, SkeletonRows } from "@/component
 
 export function MonthSkeleton() {
 	return (
-		<SkeletonGroup label="Loading forecast month" className="flex flex-col gap-4">
-			<div className="grid gap-3 sm:grid-cols-3">
-				{["opening", "low", "closing"].map((stat) => (
+		<SkeletonGroup label="Loading month" className="flex flex-col gap-4">
+			<div className="grid gap-3 sm:grid-cols-5">
+				{["opening", "in", "out", "closing", "lowest"].map((stat) => (
 					<SkeletonCard key={stat}>
 						<Skeleton className="h-7 w-28" />
 					</SkeletonCard>
 				))}
 			</div>
 			<SkeletonCard>
-				<Skeleton className="h-48 w-full" />
+				<Skeleton className="h-64 w-full" />
 			</SkeletonCard>
-			<SkeletonRows count={4} />
+			{["first", "second", "third"].map((group) => (
+				<SkeletonCard key={group}>
+					<SkeletonRows count={2} />
+				</SkeletonCard>
+			))}
 		</SkeletonGroup>
 	);
 }

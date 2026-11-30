@@ -603,11 +603,12 @@ test("a shortfall in the Year callout opens that Month", async ({ page }) => {
 	await signedExpect(page).toHaveURL(
 		new RegExp(`tab=month.*month=${NEXT.ym}|month=${NEXT.ym}.*tab=month`),
 	);
-	await signedExpect(page.getByText("Low point")).toBeVisible();
+	await signedExpect(page.getByRole("region", { name: "Lowest" })).toContainText("$100.00");
 	const label = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
 		new Date(`${NEXT.day(5)}T00:00:00Z`),
 	);
 	const day = page.getByRole("region", { name: label });
-	await signedExpect(day.getByText("Phone")).toBeVisible();
-	await signedExpect(day.getByText("balance $100.00")).toBeVisible();
+	await signedExpect(
+		day.getByRole("button", { name: /Phone, Planned Bill, .*balance after \$100\.00/ }),
+	).toBeVisible();
 });

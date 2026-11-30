@@ -269,7 +269,7 @@ Forward-looking plan visualized as charts and monthly cards — not a 12-column 
 
 | ID | Requirement |
 |----|-------------|
-| F12.20 | Month navigator. Area chart of daily Operating cash (past days from snapshots solid, future projected dashed) with a horizontal Safety buffer line and a **low point** callout (date + amount). Below: plan items grouped by date (income, bills, card payments, loan payments, savings deposits, One-offs, Payback with its spillover split); each date header shows the day's net and the projected balance after it. Date-grouped list, not a running-balance table column. Row click opens the item's drawer. |
+| F12.20 | The Month tab is the merged Cash Flow and Forecast month, opened by default. KPI strip: Opening, Money in, Money out (actual · planned when the month spans today), Closing (projected after today), Lowest. Chart: daily (or weekly) in bars above zero and out bars below, planned bars lighter after today, with the Operating cash balance line over them (solid through today, dashed after), the Safety buffer line, a Today marker, and shortfall dots. Shortfall callout under the chart. Ledger like the spreadsheet: Opening balance, then each date with its lines (Transactions through today, plan items after) and **the balance after every line**, then Closing balance. Transaction lines open the transaction drawer; plan lines open their row or One-off drawer; card, loan, and Payback lines open the Debt tab. |
 
 **Debt**
 

@@ -1,5 +1,5 @@
 import { todayIso } from "@/lib/format";
-import type { ForecastSectionType, OneOffStatus } from "@/types";
+import type { ForecastItemKind, ForecastSection, ForecastSectionType, OneOffStatus } from "@/types";
 
 export const FORECAST_TABS = [
 	{ value: "year", label: "Year" },
@@ -53,4 +53,23 @@ export function shortDate(isoDate: string) {
 		day: "numeric",
 		timeZone: "UTC",
 	}).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+const DEBT_KINDS: readonly ForecastItemKind[] = ["card_payment", "loan_payment", "payback"];
+
+/** Card and loan payments and Payback come from the Debt plan, not from a plan row. */
+export function isDebtKind(kind: ForecastItemKind) {
+	return DEBT_KINDS.includes(kind);
+}
+
+/** The plan row or One-off a Month plan line came from, with its section. */
+export function findPlanSource(sections: ForecastSection[], sourceId: string | null) {
+	if (!sourceId) return null;
+	for (const section of sections) {
+		const row = section.rows.find((entry) => entry.id === sourceId);
+		if (row) return { section, row, oneOff: null };
+		const oneOff = section.oneOffs.find((entry) => entry.id === sourceId);
+		if (oneOff) return { section, row: null, oneOff };
+	}
+	return null;
 }

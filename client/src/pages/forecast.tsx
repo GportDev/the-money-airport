@@ -1,22 +1,33 @@
+import { Plus } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { ForecastRowDrawer } from "@/components/drawers/forecast-row-drawer";
 import { OneOffDrawer } from "@/components/drawers/one-off-drawer";
 import { DebtView } from "@/components/forecast/debt-view";
+import { MonthTransactionDrawer } from "@/components/forecast/month-transaction-drawer";
 import { MonthView } from "@/components/forecast/month-view";
 import { PlanSeedButtons } from "@/components/forecast/plan-seed-buttons";
 import { YearView } from "@/components/forecast/year-view";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
 import { YearNavigator } from "@/components/layout/year-navigator";
-import { FORECAST_TABS, parseForecastTab, parseYear } from "@/lib/forecast";
+import { Button } from "@/components/ui/button";
+import { useForecastSections } from "@/hooks/use-forecast";
+import {
+	FORECAST_TABS,
+	findPlanSource,
+	isDebtKind,
+	parseForecastTab,
+	parseYear,
+} from "@/lib/forecast";
 import { parseMonth, shiftMonth } from "@/lib/month";
 import { parseGranularity } from "@/lib/month-chart";
-import type { ForecastRow, ForecastSection, OneOff } from "@/types";
+import type { ForecastMonthLine, ForecastRow, ForecastSection, OneOff } from "@/types";
 
 /** A drawer is open on one section: an existing item, or null for a new one. */
-type RowDrawer = { section: ForecastSection; row: ForecastRow | null } | null;
+type RowDrawer = { section: ForecastSection; row: ForecastRow | null; year: number } | null;
 type OneOffDrawerState = { section: ForecastSection; oneOff: OneOff | null } | null;
 
 export function ForecastPage() {
@@ -26,6 +37,8 @@ export function ForecastPage() {
 	const month = parseMonth(searchParams.get("month"));
 	const [rowDrawer, setRowDrawer] = useState<RowDrawer>(null);
 	const [oneOffDrawer, setOneOffDrawer] = useState<OneOffDrawerState>(null);
+	const [transactionDrawer, setTransactionDrawer] = useState<string | null>(null);
+	const monthSections = useForecastSections(month.year);
 
 	function patchParams(mutate: (next: URLSearchParams) => void) {
 		setSearchParams((current) => {
@@ -33,6 +46,25 @@ export function ForecastPage() {
 			mutate(next);
 			return next;
 		});
+	}
+
+	function openMonthLine(line: ForecastMonthLine) {
+		if (line.source === "transaction") {
+			setTransactionDrawer(line.transactionId);
+			return;
+		}
+		if (isDebtKind(line.kind)) {
+			patchParams((next) => next.set("tab", "debt"));
+			return;
+		}
+		const found = findPlanSource(monthSections.data ?? [], line.sourceId);
+		if (!found) {
+			toast.error("Could not open this plan item. Try again in a moment.");
+		} else if (found.row) {
+			setRowDrawer({ section: found.section, row: found.row, year: month.year });
+		} else {
+			setOneOffDrawer({ section: found.section, oneOff: found.oneOff });
+		}
 	}
 
 	function openMonthOf(date: string) {
@@ -54,13 +86,19 @@ export function ForecastPage() {
 						<PlanSeedButtons year={year} />
 					</>
 				) : tab === "month" ? (
-					<MonthNavigator
-						year={month.year}
-						month={month.month}
-						onShift={(delta) =>
-							patchParams((next) => next.set("month", shiftMonth(month.year, month.month, delta)))
-						}
-					/>
+					<>
+						<MonthNavigator
+							year={month.year}
+							month={month.month}
+							onShift={(delta) =>
+								patchParams((next) => next.set("month", shiftMonth(month.year, month.month, delta)))
+							}
+						/>
+						<Button type="button" onClick={() => setTransactionDrawer("add")}>
+							<Plus aria-hidden className="size-4" />
+							Add
+						</Button>
+					</>
 				) : null}
 			</PageHeader>
 
@@ -90,8 +128,8 @@ export function ForecastPage() {
 				<Tabs.Content value="year">
 					<YearView
 						year={year}
-						onAddRow={(section) => setRowDrawer({ section, row: null })}
-						onOpenRow={(section, row) => setRowDrawer({ section, row })}
+						onAddRow={(section) => setRowDrawer({ section, row: null, year })}
+						onOpenRow={(section, row) => setRowDrawer({ section, row, year })}
 						onAddOneOff={(section) => setOneOffDrawer({ section, oneOff: null })}
 						onOpenOneOff={(section, oneOff) => setOneOffDrawer({ section, oneOff })}
 						onSelectShortfall={openMonthOf}
@@ -109,6 +147,8 @@ export function ForecastPage() {
 								else next.delete("view");
 							})
 						}
+						onOpenLine={openMonthLine}
+						onAddTransaction={() => setTransactionDrawer("add")}
 					/>
 				</Tabs.Content>
 				<Tabs.Content value="debt">
@@ -121,8 +161,15 @@ export function ForecastPage() {
 					key={rowDrawer.row?.id ?? `new-${rowDrawer.section.id}`}
 					section={rowDrawer.section}
 					row={rowDrawer.row}
-					year={year}
+					year={rowDrawer.year}
 					onClose={() => setRowDrawer(null)}
+				/>
+			) : null}
+			{transactionDrawer ? (
+				<MonthTransactionDrawer
+					transactionId={transactionDrawer}
+					onClose={() => setTransactionDrawer(null)}
+					onOpenOther={setTransactionDrawer}
 				/>
 			) : null}
 			{oneOffDrawer ? (

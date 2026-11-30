@@ -387,9 +387,11 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 ### Month — Behavior
 
-- Daily chart: past days from snapshots (solid), future projected (dashed), Safety buffer line, low point dot, red fill on shortfall days.
-- Date-grouped list of plan items; header shows day net and balance after. Not a table with a running-balance column.
-- Payback rows expand to show the spillover split. Clicking an item opens its source drawer (forecast item, One-off, account).
+- KPI strip: Opening · Money in · Money out · Closing · Lowest. In and Out show "actual · planned" when the month spans today.
+- "Month at a glance" chart: in bars above zero, out bars below, planned bars lighter after today; Operating cash line solid through today and dashed after; Safety buffer line, Today marker, shortfall dots; Daily / Weekly toggle (`view=weekly`). Clicking a day scrolls the ledger to it.
+- Shortfall callout: first day below the buffer, how far below, how many days; "Show" scrolls to it.
+- "Every in and out" ledger: Opening balance row, date groups (header: date and net), each line with its kind tag and **the balance after it**, a Today divider, Closing balance row. Transaction lines open the transaction drawer; plan lines open their row or One-off drawer; card, loan, and Payback lines open the Debt tab. "Jump to today" in the current month.
+- Notices for cards that owe Money with no due date. Empty states: no Operating cash accounts (link to Accounts), nothing in or out (Add a transaction).
 
 ### Debt — Layout
 

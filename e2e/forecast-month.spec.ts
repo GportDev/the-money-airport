@@ -365,3 +365,181 @@ test("Month tab chart marks days below the Safety buffer and future days as plan
 	await expect(first).toHaveAttribute("data-projected", "true");
 	await expect(first).toContainText("Planned, Below Safety buffer");
 });
+
+function monthParam(at: { year: number; month: number }) {
+	return `${at.year}-${String(at.month).padStart(2, "0")}`;
+}
+
+async function planRow(
+	page: Page,
+	at: { year: number; month: number },
+	input: { type: string; name: string; dayOfMonth: number; amount: number },
+) {
+	const sections = (
+		(await (await page.request.get(`${API}/forecast/sections?year=${at.year}`)).json()) as {
+			data: { id: string; type: string }[];
+		}
+	).data;
+	const section = sections.find((entry) => entry.type === input.type);
+	const created = await page.request.post(`${API}/forecast/rows`, {
+		data: { sectionId: section?.id, name: input.name, dayOfMonth: input.dayOfMonth },
+	});
+	expect(created.status()).toBe(201);
+	const rowId = ((await created.json()) as { data: { id: string } }).data.id;
+	await page.request.put(`${API}/forecast/rows/${rowId}/amounts`, {
+		data: { year: at.year, amounts: { [at.month]: input.amount } },
+	});
+	return rowId;
+}
+
+test("Month ledger reads like the spreadsheet: opening, each line with its balance, closing", async ({
+	page,
+}) => {
+	const { checking } = await seedMarch(page);
+	await addTransaction(page, {
+		name: "Pharmacy",
+		amount: -2_000,
+		date: "2025-03-05",
+		bankAccountId: checking,
+	});
+	await page.goto("/forecast?tab=month&month=2025-03");
+
+	await expect(page.getByRole("region", { name: "Opening" })).toContainText("-$1,300.00");
+	await expect(page.getByRole("region", { name: "Money in" })).toContainText("$2,500.00");
+	await expect(page.getByRole("region", { name: "Money out" })).toContainText("$190.00");
+	await expect(page.getByRole("region", { name: "Closing", exact: true })).toContainText(
+		"$1,010.00",
+	);
+	await expect(page.getByRole("region", { name: "Lowest" })).toContainText("on Mar 10");
+
+	const ledger = page.getByRole("region", { name: "Every in and out" });
+	await expect(ledger.getByText("Opening balance")).toBeVisible();
+	await expect(ledger.getByText("Closing balance")).toBeVisible();
+	const fifth = ledger.getByRole("region", { name: "March 5, 2025" });
+	await expect(fifth.getByRole("button")).toHaveText([
+		/Groceries.*-\$120\.00.*\$1,080\.00/,
+		/Pharmacy.*-\$20\.00.*\$1,060\.00/,
+	]);
+	await expect(ledger.getByRole("button", { name: /Dinner/ })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Jump to today" })).toHaveCount(0);
+
+	await fifth.getByRole("button", { name: /Pharmacy/ }).click();
+	const drawer = page.getByRole("dialog");
+	await drawer.getByRole("button", { name: "More actions" }).click();
+	await page.getByRole("menuitem", { name: "Delete transaction" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+	await expect(page.getByRole("region", { name: "Money out" })).toContainText("$170.00");
+	await expect(fifth.getByRole("button")).toHaveCount(1);
+});
+
+test("Month ledger: planned lines open their drawer or the Debt tab", async ({ page }) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const next = monthAt(1);
+	await planRow(page, next, {
+		type: "fixed_expense",
+		name: "Rent",
+		dayOfMonth: 10,
+		amount: 150_000,
+	});
+	await page.goto(`/forecast?tab=month&month=${monthParam(next)}`);
+
+	const ledger = page.getByRole("region", { name: "Every in and out" });
+	await ledger.getByRole("button", { name: /Rent, Planned Bill, -\$1,500\.00/ }).click();
+	await expect(page.getByRole("dialog", { name: "Rent" })).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	await expect(page.getByRole("region", { name: "Closing (projected)" })).toContainText(
+		"$3,500.00",
+	);
+});
+
+test("Month ledger: a planned card payment shows the card and opens the Debt tab", async ({
+	page,
+}) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const card = await createAccount(page, {
+		name: "Amex",
+		type: "credit",
+		displayGroup: "credit",
+		currentBalance: 40_000,
+	});
+	await page.request.patch(`${API}/accounts/${card}`, {
+		data: { inDebtPlan: false, statementCloseDay: 5, paymentDueDay: 28 },
+	});
+	const next = monthAt(1);
+	await page.goto(`/forecast?tab=month&month=${monthParam(next)}`);
+	const payment = page
+		.getByRole("region", { name: "Every in and out" })
+		.getByRole("button", { name: /Amex payment, Planned Card payment/ });
+	await payment.click();
+	await expect(page).toHaveURL(/tab=debt/);
+});
+
+test("Month: shortfall callout scrolls to the day; a card with no due date asks for one", async ({
+	page,
+}) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 20_000,
+	});
+	await createAccount(page, {
+		name: "Store card",
+		type: "credit",
+		displayGroup: "credit",
+		currentBalance: 9_000,
+	});
+	const next = monthAt(1);
+	await planRow(page, next, {
+		type: "fixed_expense",
+		name: "Phone",
+		dayOfMonth: 5,
+		amount: 10_000,
+	});
+	await page.goto(`/forecast?tab=month&month=${monthParam(next)}`);
+
+	const callout = page.getByRole("region", { name: "Shortfall" });
+	await expect(callout).toContainText("Below the Safety buffer");
+	await callout.getByRole("button", { name: /^Show/ }).click();
+	await expect(page.locator(`#ledger-day-${monthParam(next)}-05`)).toHaveAttribute(
+		"data-highlighted",
+		"true",
+	);
+	await expect(
+		page.getByRole("link", { name: "Set a due date for Store card to see its payment" }),
+	).toBeVisible();
+});
+
+test("Month: empty states and a failed load", async ({ page }) => {
+	await page.goto("/forecast?tab=month&month=2025-03");
+	await expect(
+		page.getByRole("region", { name: "Choose the accounts you pay bills from" }),
+	).toBeVisible();
+
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 50_000,
+	});
+	await page.reload();
+	const empty = page.getByRole("region", { name: "Nothing in or out this month." });
+	await empty.getByRole("button", { name: "Add a transaction" }).click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	await page.route("**/api/forecast/month**", (route) => route.fulfill({ status: 500 }));
+	await page.reload();
+	await expect(page.getByText("Could not load this month.")).toBeVisible();
+});
