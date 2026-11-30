@@ -203,6 +203,7 @@ export type UserSettings = {
 	dashboardWidgets: DashboardWidget[];
 	budgetCopyForward: boolean;
 	safetyBuffer: number;
+	safetyBuffers: Record<string, number>;
 	paybackDay: number | null;
 	debtStrategy: DebtStrategy;
 };
@@ -481,6 +482,8 @@ export type ForecastMonthDay = {
 
 export type ForecastMonth = {
 	baseCurrency: string;
+	currency: string;
+	operatingCurrencies: string[];
 	safetyBuffer: number;
 	openingBalance: number;
 	closingBalance: number;

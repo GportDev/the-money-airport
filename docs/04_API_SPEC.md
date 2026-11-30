@@ -809,11 +809,13 @@ interface ForecastSummary {
 
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
-| GET | `/forecast/month` | `?year&month` | `{ data: ForecastMonth }` |
+| GET | `/forecast/month` | `?year&month&currency?` (ISO code; default the first Operating cash currency, Base first) | `{ data: ForecastMonth }` |
 
 ```typescript
 interface ForecastMonth {
   baseCurrency: string;
+  currency: string;                     // the ledger's Money: every amount below is in it, unconverted
+  operatingCurrencies: string[];        // currencies with Operating cash; more than one = a switch
   safetyBuffer: number;
   openingBalance: number;               // Operating cash at the end of the day before the month
   closingBalance: number;               // equals the next month's openingBalance
@@ -893,9 +895,9 @@ Engine rules are PRD F12.14–F12.19. One service (`ProjectionService`) computes
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/settings` | — | `{ data: UserSettings }` |
-| PATCH | `/settings` | `{ currency?, dashboardWidgets?, budgetCopyForward?, safetyBuffer?, paybackDay?, debtStrategy? }` | `{ data: UserSettings }` |
+| PATCH | `/settings` | `{ currency?, dashboardWidgets?, budgetCopyForward?, safetyBuffer?, safetyBuffers?, paybackDay?, debtStrategy? }` | `{ data: UserSettings }` |
 
-- `currency` (official ISO code, uppercase), `dashboardWidgets`, `budgetCopyForward`, `safetyBuffer` (Base cents, 0 or more), `paybackDay` (1-31, null = last day), `debtStrategy`. Unknown keys return 400.
+- `currency` (official ISO code, uppercase), `dashboardWidgets`, `budgetCopyForward`, `safetyBuffer` (Base cents, 0 or more), `safetyBuffers` (`{ [ISO code]: cents }`, merged into the stored ones), `paybackDay` (1-31, null = last day), `debtStrategy`. Unknown keys return 400.
 - `dashboardWidgets` is normalized on save and read: unknown ids and duplicates are rejected or dropped, missing widgets are appended visible, and `order` is renumbered from 0.
 
 ---

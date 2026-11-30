@@ -36,10 +36,11 @@ export function useForecastSummary(year: number) {
 	});
 }
 
-export function useForecastMonth(year: number, month: number) {
+/** `currency` picks one Operating cash ledger; null is the first one (Base first). */
+export function useForecastMonth(year: number, month: number, currency: string | null) {
 	return useQuery({
-		queryKey: ["forecast", "month", year, month],
-		queryFn: () => getForecastMonth(year, month),
+		queryKey: ["forecast", "month", year, month, currency],
+		queryFn: () => getForecastMonth(year, month, currency),
 		staleTime: STALE_TIME,
 	});
 }

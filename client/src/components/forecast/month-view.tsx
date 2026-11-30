@@ -22,6 +22,9 @@ type Props = {
 	month: number;
 	granularity: MonthGranularity;
 	onGranularityChange: (granularity: MonthGranularity) => void;
+	/** The Operating cash ledger to show; null is the first one. */
+	currency: string | null;
+	onCurrencyChange: (currency: string) => void;
 	onOpenLine: (line: ForecastMonthLine) => void;
 	onAddTransaction: () => void;
 };
@@ -38,10 +41,12 @@ export function MonthView({
 	month,
 	granularity,
 	onGranularityChange,
+	currency,
+	onCurrencyChange,
 	onOpenLine,
 	onAddTransaction,
 }: Props) {
-	const forecast = useForecastMonth(year, month);
+	const forecast = useForecastMonth(year, month, currency);
 	const accounts = useAccounts();
 	const [highlightDate, setHighlightDate] = useState<string | null>(null);
 
@@ -83,6 +88,15 @@ export function MonthView({
 
 	return (
 		<div className="flex flex-col gap-4">
+			{data.operatingCurrencies.length > 1 ? (
+				<Segmented
+					aria-label="Ledger currency"
+					className="self-start"
+					value={data.currency}
+					options={data.operatingCurrencies.map((code) => ({ value: code, label: code }))}
+					onValueChange={onCurrencyChange}
+				/>
+			) : null}
 			<MonthKpis month={data} monthStart={monthStart} monthEnd={monthEnd} />
 			<section
 				aria-labelledby="month-chart-heading"

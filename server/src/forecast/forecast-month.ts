@@ -52,6 +52,8 @@ export function buildMonth(input: MonthInput): ForecastMonth {
 
 	return {
 		baseCurrency: run.baseCurrency,
+		currency: run.currency,
+		operatingCurrencies: run.operatingCurrencies,
 		safetyBuffer: run.safetyBuffer,
 		openingBalance: opening,
 		closingBalance: balance,

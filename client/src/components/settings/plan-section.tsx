@@ -1,3 +1,4 @@
+import { CurrencyBuffers } from "@/components/debt/currency-buffers";
 import { PlanControls } from "@/components/debt/plan-controls";
 import { SettingsSection } from "@/components/settings/settings-section";
 import type { UserSettings } from "@/types";
@@ -11,7 +12,13 @@ export function PlanSection({ settings }: Props) {
 			title="Plan"
 			description="Payback sends spare Operating cash to debt without going below the Safety buffer."
 		>
-			<PlanControls key={`${settings.safetyBuffer}-${settings.debtStrategy}`} settings={settings} />
+			<div className="flex flex-col gap-4">
+				<PlanControls
+					key={`${settings.safetyBuffer}-${settings.debtStrategy}`}
+					settings={settings}
+				/>
+				<CurrencyBuffers settings={settings} />
+			</div>
 		</SettingsSection>
 	);
 }

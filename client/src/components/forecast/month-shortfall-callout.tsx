@@ -22,8 +22,7 @@ export function MonthShortfallCallout({ month, onSelect }: Props) {
 		>
 			<TriangleAlert aria-hidden className="size-4 text-negative" />
 			<p className="text-negative">
-				Below the Safety buffer on {shortDate(first.date)} by{" "}
-				{formatMoney(below, month.baseCurrency)}
+				Below the Safety buffer on {shortDate(first.date)} by {formatMoney(below, month.currency)}
 				{shortDays.length > 1 ? ` · ${shortDays.length} days this month` : ""}
 			</p>
 			<Button

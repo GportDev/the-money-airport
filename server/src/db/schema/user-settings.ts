@@ -12,6 +12,8 @@ export const userSettings = pgTable("user_settings", {
 	budgetCopyForward: boolean("budget_copy_forward").notNull().default(false),
 	// Base cents; the lowest Operating cash the plan allows on any day.
 	safetyBuffer: integer("safety_buffer").notNull().default(15000),
+	// Other Operating cash currencies' Safety buffers, native cents by ISO code; missing = 0.
+	safetyBuffers: jsonb("safety_buffers").$type<Record<string, number>>().notNull().default({}),
 	// 1-31; null = last day of the month.
 	paybackDay: integer("payback_day"),
 	// avalanche | snowball | custom

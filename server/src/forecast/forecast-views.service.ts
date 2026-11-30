@@ -6,6 +6,7 @@ import { monthEndOf, monthKey, monthStartOf } from "./dates";
 import type { ForecastMonth, ForecastSectionFull, ForecastSummary } from "./forecast.types";
 import { buildMonth } from "./forecast-month";
 import { ForecastYearService } from "./forecast-year.service";
+import { FIRST_LEDGER } from "./ledger-scope";
 import { actualLines, netBetween } from "./month-actuals";
 import type { SectionType } from "./projection";
 import { type PlanRun, ProjectionService } from "./projection.service";
@@ -66,10 +67,16 @@ export class ForecastViewsService {
 		return summary;
 	}
 
-	async month(userId: string, year: number, month: number): Promise<ForecastMonth> {
+	/** One Operating cash currency's month; without `currency`, the first one (Base first). */
+	async month(
+		userId: string,
+		year: number,
+		month: number,
+		currency?: string,
+	): Promise<ForecastMonth> {
 		const start = monthStartOf(year, month);
 		const end = monthEndOf(year, month);
-		const run = await this.projection.run(userId, end);
+		const run = await this.projection.run(userId, end, currency ?? FIRST_LEDGER);
 		const actualsThrough = end < run.today ? end : run.today;
 		const [actuals, netAfterMonth] = await Promise.all([
 			actualLines(this.db, userId, run.cashAccounts, start, actualsThrough),

@@ -147,6 +147,8 @@ export function ForecastPage() {
 								else next.delete("view");
 							})
 						}
+						currency={searchParams.get("currency")}
+						onCurrencyChange={(currency) => patchParams((next) => next.set("currency", currency))}
 						onOpenLine={openMonthLine}
 						onAddTransaction={() => setTransactionDrawer("add")}
 					/>

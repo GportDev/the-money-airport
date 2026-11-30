@@ -20,7 +20,7 @@ import {
 	debtQuery,
 	fromCategoriesBody,
 	fromRecurringBody,
-	monthQuery,
+	monthViewQuery,
 	oneOffBody,
 	oneOffPatch,
 	oneOffQuery,
@@ -179,7 +179,7 @@ export class ForecastController {
 
 	@Get("month")
 	async month(@CurrentUser() user: User, @Query() query: unknown) {
-		const { year, month } = parse(monthQuery, query);
-		return { data: await this.views.month(user.id, year, month) };
+		const { year, month, currency } = parse(monthViewQuery, query);
+		return { data: await this.views.month(user.id, year, month, currency) };
 	}
 }

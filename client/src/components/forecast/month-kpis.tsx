@@ -11,7 +11,7 @@ type Props = {
 
 /** Opening, in, out, closing, and the month's lowest Operating cash. */
 export function MonthKpis({ month, monthStart, monthEnd }: Props) {
-	const currency = month.baseCurrency;
+	const currency = month.currency;
 	const today = todayIso();
 	const spansToday = monthStart <= today && today < monthEnd;
 	const { inActual, inPlanned, outActual, outPlanned } = month.totals;

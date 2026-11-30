@@ -24,6 +24,7 @@ import { type AccountRole, historyReader, type RoleTotals } from "./balance-hist
 import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthKey, todayIso } from "./dates";
 import { installmentsOf } from "./installments";
+import { type LedgerScope, ledgerScope } from "./ledger-scope";
 import {
 	type CardInput,
 	type CardInstallments,
@@ -52,6 +53,9 @@ export type PlanLiability = {
 export type PlanRun = {
 	today: string;
 	baseCurrency: string;
+	/** The run's Money: Base, or the ledger currency when the run is scoped to one. */
+	currency: string;
+	operatingCurrencies: string[];
 	safetyBuffer: number;
 	paybackDay: number | null;
 	strategy: DebtStrategy;
@@ -80,10 +84,17 @@ export class ProjectionService {
 		private readonly fx: FxService,
 	) {}
 
-	async run(userId: string, through: string): Promise<PlanRun> {
+	/** `ledger` scopes the run to one Operating cash currency, in that currency's own Money. */
+	async run(userId: string, through: string, ledger?: string): Promise<PlanRun> {
 		const today = todayIso();
 		const settings = await this.settings.get(userId);
-		const { accounts, omittedCurrencies } = await this.ratedAccounts(userId, settings.currency);
+		const rows = await this.db.select().from(bankAccount).where(eq(bankAccount.userId, userId));
+		const scope = ledgerScope(rows, settings, ledger);
+		const { accounts, omittedCurrencies } = await this.ratedAccounts(
+			rows.filter(scope.includesAccount),
+			settings.currency,
+			scope.isLedger,
+		);
 		const current = currentTotals(accounts);
 		const fundHosts = await this.fundHosts(userId);
 		const cards = await this.cards(userId, accounts, today);
@@ -91,8 +102,12 @@ export class ProjectionService {
 		const cardIds = new Set(cards.map((card) => card.id));
 		const end = through > today ? through : today;
 		const items = [
-			...planItemsFor(await this.planRows(userId, today, end, cardIds, fundHosts), today, end),
-			...(await this.oneOffItems(userId, today, end, cardIds, fundHosts)),
+			...planItemsFor(
+				await this.planRows(userId, today, end, cardIds, fundHosts, scope),
+				today,
+				end,
+			),
+			...(await this.oneOffItems(userId, today, end, cardIds, fundHosts, scope)),
 		].sort((a, b) => a.date.localeCompare(b.date));
 		const liabilities = liabilitiesOf(accounts);
 		const order = orderOf(liabilities, settings.debtStrategy);
@@ -101,7 +116,7 @@ export class ProjectionService {
 			today,
 			through: end,
 			openingCash: current.cash,
-			safetyBuffer: settings.safetyBuffer,
+			safetyBuffer: scope.safetyBuffer,
 			cards,
 			loans,
 			savings: byRole(accounts, "savings").map((a) => ({
@@ -120,7 +135,9 @@ export class ProjectionService {
 		return {
 			today,
 			baseCurrency: settings.currency,
-			safetyBuffer: settings.safetyBuffer,
+			currency: scope.currency,
+			operatingCurrencies: scope.operatingCurrencies,
+			safetyBuffer: scope.safetyBuffer,
 			paybackDay: settings.paybackDay,
 			strategy: settings.debtStrategy,
 			current,
@@ -138,15 +155,14 @@ export class ProjectionService {
 		};
 	}
 
-	/** Visible BankAccounts with a plan role and a known rate into Base. */
-	private async ratedAccounts(userId: string, base: string) {
-		const rows = await this.db.select().from(bankAccount).where(eq(bankAccount.userId, userId));
+	/** BankAccounts with a plan role and a known rate into Base; 1 inside one currency's ledger. */
+	private async ratedAccounts(rows: Account[], base: string, isLedger: boolean) {
 		const accounts: RatedAccount[] = [];
 		const omitted = new Set<string>();
 		for (const account of rows) {
 			const role = roleOf(account);
 			if (!role) continue;
-			const rate = await this.fx.rateFor(account.isoCurrencyCode, base);
+			const rate = isLedger ? 1 : await this.fx.rateFor(account.isoCurrencyCode, base);
 			if (rate === null) omitted.add(account.isoCurrencyCode);
 			else accounts.push({ account, role, rate });
 		}
@@ -229,6 +245,7 @@ export class ProjectionService {
 		through: string,
 		cardIds: Set<string>,
 		fundHosts: Map<string, string>,
+		scope: LedgerScope,
 	): Promise<PlanRow[]> {
 		const rows = await this.db
 			.select({ row: forecastRow, type: forecastSection.type })
@@ -259,7 +276,7 @@ export class ProjectionService {
 		}
 		const countedInDebt = await countedInDebtRowIds(this.db, userId);
 		return rows
-			.filter(({ row }) => !countedInDebt.has(row.id))
+			.filter(({ row }) => !countedInDebt.has(row.id) && scope.includesPayFrom(row.bankAccountId))
 			.map(({ row, type }) => ({
 				id: row.id,
 				name: row.name,
@@ -280,6 +297,7 @@ export class ProjectionService {
 		through: string,
 		cardIds: Set<string>,
 		fundHosts: Map<string, string>,
+		scope: LedgerScope,
 	): Promise<PlanItem[]> {
 		const rows = await this.db
 			.select()
@@ -292,15 +310,17 @@ export class ProjectionService {
 					lte(forecastOneOff.date, through),
 				),
 			);
-		return rows.map((row) => ({
-			kind: "one_off",
-			sourceId: row.id,
-			name: row.name,
-			date: row.date,
-			amount: row.amount,
-			cardId: row.bankAccountId && cardIds.has(row.bankAccountId) ? row.bankAccountId : null,
-			savingsAccountId: row.goalId ? (fundHosts.get(row.goalId) ?? null) : null,
-		}));
+		return rows
+			.filter((row) => scope.includesPayFrom(row.bankAccountId))
+			.map((row) => ({
+				kind: "one_off",
+				sourceId: row.id,
+				name: row.name,
+				date: row.date,
+				amount: row.amount,
+				cardId: row.bankAccountId && cardIds.has(row.bankAccountId) ? row.bankAccountId : null,
+				savingsAccountId: row.goalId ? (fundHosts.get(row.goalId) ?? null) : null,
+			}));
 	}
 
 	/** Fund id → host BankAccount id. */

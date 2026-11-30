@@ -20,7 +20,7 @@ export function MonthLedger({
 	onOpenLine,
 	onJumpToToday,
 }: Props) {
-	const currency = month.baseCurrency;
+	const currency = month.currency;
 	const firstProjected = month.days.findIndex((day) => day.isProjected);
 	const hasPast = firstProjected !== 0 && month.days.length > 0;
 	return (

@@ -43,7 +43,7 @@ A Plaid-linked or manual account (cash, credit, investment, loan, vehicle, prope
 _Avoid_: account (alone), Shared account, goal account as a global flag
 
 **Operating cash**:
-The BankAccounts the plan pays bills from and receives income into. Defaults to visible `checking` BankAccounts; each cash BankAccount has an "in cash plan" toggle. The Forecast's projected balance and the Safety buffer apply to Operating cash only, not to savings that host Funds.
+The BankAccounts the plan pays bills from and receives income into. Defaults to visible `checking` BankAccounts; each cash BankAccount has an "in cash plan" toggle. The Forecast's projected balance and the Safety buffer apply to Operating cash only, not to savings that host Funds. Operating cash in more than one currency splits into one **ledger** per currency: the Forecast Month shows each currency in its own Money (no conversion), with the plan items paid from that currency's accounts. Plan items paid from Operating cash (no account) belong to the first ledger (Base first).
 _Avoid_: checking balance as a fixed single account, Cash group (when you mean the plan's cash)
 
 **Card terms**:
@@ -192,7 +192,7 @@ A single dated plan item (expected reimbursement, planned withdrawal, a one-time
 _Avoid_: receivable, extra (as a section name)
 
 **Safety buffer**:
-The lowest Operating cash balance the plan will allow on any day. Base cents, default $150, set by the User. Payback never pushes the projected balance below it.
+The lowest Operating cash balance the plan will allow on any day. Base cents, default $150, set by the User. Payback never pushes the projected balance below it. Operating cash in another currency (a Reais checking) has its own Safety buffer in that currency, default 0.
 _Avoid_: minimum balance (the bank's rule), cushion
 
 **Debt plan**:

@@ -563,6 +563,7 @@ Plan amounts only. One cell per row per month. The UI edits these in a **drawer*
 | `dashboard_widgets` | `jsonb` | Widget id + order + visible. Default: budget, net_worth, spending, transactions, recurring |
 | `budget_copy_forward` | `boolean` | default `false` |
 | `safety_buffer` | `integer` | Base cents, default `15000` |
+| `safety_buffers` | `jsonb` | `{ [ISO code]: cents }`, default `{}`. Safety buffers for Operating cash in other currencies; missing = 0 |
 | `payback_day` | `integer` | 1-31, nullable — null = last day of month |
 | `debt_strategy` | `text` | `avalanche` \| `snowball` \| `custom`, default `avalanche` |
 | `created_at` | `timestamptz` | default `now()` |

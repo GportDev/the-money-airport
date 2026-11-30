@@ -112,6 +112,10 @@ export type ForecastMonthDay = {
 
 export type ForecastMonth = {
 	baseCurrency: string;
+	/** The ledger's Money: every amount in this month is in it. */
+	currency: string;
+	/** Currencies with Operating cash; more than one shows a currency switch. */
+	operatingCurrencies: string[];
 	safetyBuffer: number;
 	openingBalance: number;
 	closingBalance: number;

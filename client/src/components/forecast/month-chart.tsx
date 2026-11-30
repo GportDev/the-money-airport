@@ -46,7 +46,7 @@ const SERIES_NAMES: Record<string, string> = {
 
 /** Daily (or weekly) money in and out of Operating cash, with the balance line over it. */
 export function MonthChart({ month, granularity, onSelectDate }: Props) {
-	const currency = month.baseCurrency;
+	const currency = month.currency;
 	const today = todayIso();
 	const points = monthChartPoints(month, granularity, today);
 	const todayPoint = points.find((point) => point.firstDate <= today && today <= point.lastDate);

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { signUp } from "./helpers/auth";
 import { databaseName } from "./helpers/db";
+import { seedFxRate } from "./helpers/fx";
 
 const API = "http://localhost:3000/api";
 
@@ -542,4 +543,139 @@ test("Month: empty states and a failed load", async ({ page }) => {
 	await page.route("**/api/forecast/month**", (route) => route.fulfill({ status: 500 }));
 	await page.reload();
 	await expect(page.getByText("Could not load this month.")).toBeVisible();
+});
+
+type CurrencyMonth = ForecastMonth & {
+	currency: string;
+	operatingCurrencies: string[];
+	safetyBuffer: number;
+	shortfalls: { date: string; short: number }[];
+};
+
+async function currencyMonth(page: Page, at: { year: number; month: number }, currency?: string) {
+	const query = `year=${at.year}&month=${at.month}${currency ? `&currency=${currency}` : ""}`;
+	const res = await page.request.get(`${API}/forecast/month?${query}`);
+	expect(res.status()).toBe(200);
+	return ((await res.json()) as { data: CurrencyMonth }).data;
+}
+
+/** A USD checking and a Reais checking, both in the cash plan; March 2025 in Reais. */
+async function seedReais(page: Page) {
+	seedFxRate("BRL", "USD", "0.18");
+	const usd = await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	const brl = await page.request.post(`${API}/accounts`, {
+		data: {
+			name: "Nubank",
+			type: "checking",
+			displayGroup: "cash",
+			currentBalance: 172_765,
+			isoCurrencyCode: "BRL",
+		},
+	});
+	expect(brl.status()).toBe(201);
+	const reais = ((await brl.json()) as { data: { id: string } }).data.id;
+	await addTransaction(page, {
+		name: "Andre",
+		amount: 120_000,
+		date: "2025-03-01",
+		bankAccountId: reais,
+	});
+	await addTransaction(page, {
+		name: "Italian Citizenship",
+		amount: -70_900,
+		date: "2025-03-05",
+		bankAccountId: reais,
+	});
+	return { usd, reais };
+}
+
+test("each Operating cash currency has its own month, in its own Money", async ({ page }) => {
+	await seedReais(page);
+	const reais = await currencyMonth(page, MARCH, "BRL");
+	expect(reais.currency).toBe("BRL");
+	expect(reais.operatingCurrencies).toEqual(["USD", "BRL"]);
+	expect(reais.openingBalance).toBe(123_665);
+	expect(
+		reais.days.flatMap((day) => day.lines.map((line) => [line.name, line.balanceAfter])),
+	).toEqual([
+		["Andre", 243_665],
+		["Italian Citizenship", 172_765],
+	]);
+	expect(reais.safetyBuffer).toBe(0);
+
+	const dollars = await currencyMonth(page, MARCH);
+	expect(dollars.currency).toBe("USD");
+	expect(dollars.days).toEqual([]);
+	expect(dollars.closingBalance).toBe(500_000);
+});
+
+test("a plan row paid from the Reais account plans in Reais, and Reais has its own buffer", async ({
+	page,
+}) => {
+	const { reais } = await seedReais(page);
+	const next = monthAt(1);
+	const rowId = await planRow(page, next, {
+		type: "fixed_expense",
+		name: "Car 32/33",
+		dayOfMonth: 5,
+		amount: 362_000,
+	});
+	await page.request.patch(`${API}/forecast/rows/${rowId}`, { data: { bankAccountId: reais } });
+	const settings = await page.request.patch(`${API}/settings`, {
+		data: { safetyBuffers: { BRL: 50_000 } },
+	});
+	expect(settings.status()).toBe(200);
+
+	const inReais = await currencyMonth(page, next, "BRL");
+	expect(inReais.days.flatMap((day) => day.lines.map((line) => [line.name, line.amount]))).toEqual([
+		["Car 32/33", -362_000],
+	]);
+	expect(inReais.safetyBuffer).toBe(50_000);
+	expect(inReais.shortfalls.length).toBeGreaterThan(0);
+
+	const inDollars = await currencyMonth(page, next);
+	expect(inDollars.days).toEqual([]);
+	expect(inDollars.shortfalls).toEqual([]);
+
+	expect(
+		(
+			await page.request.patch(`${API}/settings`, { data: { safetyBuffers: { BRL: -1 } } })
+		).status(),
+	).toBe(400);
+	expect(
+		(await page.request.get(`${API}/forecast/month?year=2025&month=3&currency=reais`)).status(),
+	).toBe(400);
+});
+
+test("Month tab: a currency switch appears only with Operating cash in two currencies", async ({
+	page,
+}) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 500_000,
+	});
+	await page.goto("/forecast?tab=month&month=2025-03");
+	await expect(page.getByRole("region", { name: "Opening" })).toBeVisible();
+	await expect(page.getByRole("radio", { name: "USD" })).toHaveCount(0);
+
+	const context = await page.context().browser()?.newContext();
+	if (!context) throw new Error("No browser");
+	const other = await context.newPage();
+	await signUp(other);
+	await seedReais(other);
+	await other.goto("/forecast?tab=month&month=2025-03");
+	await other.getByRole("radio", { name: "BRL" }).click();
+	await expect(other).toHaveURL(/currency=BRL/);
+	await expect(other.getByRole("region", { name: "Opening" })).toContainText("R$1,236.65");
+	await expect(
+		other.getByRole("button", { name: /Italian Citizenship.*balance after R\$1,727\.65/ }),
+	).toBeVisible();
+	await context.close();
 });

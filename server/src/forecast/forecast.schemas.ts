@@ -12,6 +12,13 @@ export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(
 
 export const monthQuery = yearQuery.extend({ month: z.coerce.number().int().min(1).max(12) });
 
+export const monthViewQuery = monthQuery.extend({
+	currency: z
+		.string()
+		.regex(/^[A-Z]{3}$/)
+		.optional(),
+});
+
 export const oneOffQuery = yearQuery.extend({
 	status: z.enum(["expected", "done", "cancelled"]).optional(),
 });

@@ -12,6 +12,8 @@ export type UserSettingsDto = {
 	dashboardWidgets: DashboardWidget[];
 	budgetCopyForward: boolean;
 	safetyBuffer: number;
+	/** Safety buffers for Operating cash in other currencies, native cents by ISO code. */
+	safetyBuffers: Record<string, number>;
 	paybackDay: number | null;
 	debtStrategy: DebtStrategy;
 };
@@ -21,6 +23,8 @@ export type UserSettingsPatch = {
 	dashboardWidgets?: { id: string; visible: boolean; order: number }[];
 	budgetCopyForward?: boolean;
 	safetyBuffer?: number;
+	/** Merged into the stored buffers; one currency at a time is enough. */
+	safetyBuffers?: Record<string, number>;
 	paybackDay?: number | null;
 	debtStrategy?: DebtStrategy;
 };
@@ -36,6 +40,7 @@ export class SettingsService {
 			dashboardWidgets: normalizeWidgets(row.dashboardWidgets),
 			budgetCopyForward: row.budgetCopyForward,
 			safetyBuffer: row.safetyBuffer,
+			safetyBuffers: row.safetyBuffers,
 			paybackDay: row.paybackDay,
 			// Narrowed on write by the controller's enum.
 			debtStrategy: row.debtStrategy as DebtStrategy,
@@ -43,7 +48,7 @@ export class SettingsService {
 	}
 
 	async update(userId: string, patch: UserSettingsPatch): Promise<UserSettingsDto> {
-		await this.row(userId);
+		const existing = await this.row(userId);
 		await this.db
 			.update(userSettings)
 			.set({
@@ -55,6 +60,9 @@ export class SettingsService {
 					? {}
 					: { budgetCopyForward: patch.budgetCopyForward }),
 				...(patch.safetyBuffer === undefined ? {} : { safetyBuffer: patch.safetyBuffer }),
+				...(patch.safetyBuffers
+					? { safetyBuffers: { ...existing.safetyBuffers, ...patch.safetyBuffers } }
+					: {}),
 				...(patch.paybackDay === undefined ? {} : { paybackDay: patch.paybackDay }),
 				...(patch.debtStrategy ? { debtStrategy: patch.debtStrategy } : {}),
 				updatedAt: new Date(),

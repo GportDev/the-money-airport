@@ -24,6 +24,7 @@ export function PayFromSelect({ id, label, value, onChange }: Props) {
 		(account) =>
 			!account.isHidden && (account.displayGroup === "cash" || account.displayGroup === "credit"),
 	);
+	const isMixedCurrency = new Set(options.map((account) => account.isoCurrencyCode)).size > 1;
 	return (
 		<div className="flex flex-col gap-1 text-sm">
 			<label htmlFor={id}>{label}</label>
@@ -39,6 +40,7 @@ export function PayFromSelect({ id, label, value, onChange }: Props) {
 					{options.map((account) => (
 						<SelectItem key={account.id} value={account.id}>
 							{account.name}
+							{isMixedCurrency ? ` (${account.isoCurrencyCode})` : ""}
 						</SelectItem>
 					))}
 				</SelectContent>

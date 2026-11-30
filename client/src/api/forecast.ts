@@ -34,8 +34,10 @@ export function getForecastSummary(year: number) {
 	return api<ForecastSummary>(`/forecast/summary?year=${year}`);
 }
 
-export function getForecastMonth(year: number, month: number) {
-	return api<ForecastMonth>(`/forecast/month?year=${year}&month=${month}`);
+export function getForecastMonth(year: number, month: number, currency: string | null) {
+	const params = new URLSearchParams({ year: String(year), month: String(month) });
+	if (currency) params.set("currency", currency);
+	return api<ForecastMonth>(`/forecast/month?${params.toString()}`);
 }
 
 export function createForecastRow(body: ForecastRowInput & { sectionId: string }) {

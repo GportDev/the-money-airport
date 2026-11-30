@@ -10,6 +10,8 @@ export type SettingsPatch = {
 	dashboardWidgets?: DashboardWidget[];
 	budgetCopyForward?: boolean;
 	safetyBuffer?: number;
+	/** Merged into the stored buffers by ISO code. */
+	safetyBuffers?: Record<string, number>;
 	paybackDay?: number | null;
 	debtStrategy?: DebtStrategy;
 };
