@@ -43,7 +43,7 @@ const WIDGET_INFO: Record<DashboardWidgetId, string> = {
 const WIDGET_LINKS: Record<DashboardWidgetId, string> = {
 	budget: "/budget",
 	net_worth: "/accounts",
-	spending: "/cash-flow",
+	spending: "/forecast?tab=month",
 	transactions: "/transactions",
 	recurring: "/recurring",
 };

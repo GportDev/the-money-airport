@@ -1,11 +1,10 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, redirect } from "react-router";
 import { GuestOnly } from "@/auth/guest-only";
 import { RequireSession } from "@/auth/require-session";
 import { PageLayout } from "@/components/layout/page-layout";
 import { RouteError } from "@/components/route-error";
 import { AccountsPage } from "@/pages/accounts";
 import { BudgetPage } from "@/pages/budget";
-import { CashFlowPage } from "@/pages/cash-flow";
 import { CreditCardsPage } from "@/pages/credit-cards";
 import { DashboardPage } from "@/pages/dashboard";
 import { ForecastPage } from "@/pages/forecast";
@@ -19,6 +18,12 @@ import { ReportsPage } from "@/pages/reports";
 import { SettingsPage } from "@/pages/settings";
 import { SignupPage } from "@/pages/signup";
 import { TransactionsPage } from "@/pages/transactions";
+
+/** The Cash Flow page merged into the Forecast Month; old links keep their month. */
+function cashFlowTarget(url: string) {
+	const month = new URL(url).searchParams.get("month");
+	return month ? `/forecast?tab=month&month=${month}` : "/forecast?tab=month";
+}
 
 export const router = createBrowserRouter([
 	{
@@ -46,7 +51,10 @@ export const router = createBrowserRouter([
 								errorElement: <RouteError />,
 								children: [
 									{ path: "/", element: <DashboardPage /> },
-									{ path: "/cash-flow", element: <CashFlowPage /> },
+									{
+										path: "/cash-flow",
+										loader: ({ request }) => redirect(cashFlowTarget(request.url)),
+									},
 									{ path: "/accounts", element: <AccountsPage /> },
 									{ path: "/credit-cards", element: <CreditCardsPage /> },
 									{ path: "/transactions", element: <TransactionsPage /> },

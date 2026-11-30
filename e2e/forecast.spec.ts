@@ -571,7 +571,7 @@ test("another User cannot read or change this plan", async ({ page }) => {
 });
 
 test("Year tab: add an item and set its amounts in the drawer", async ({ page }) => {
-	await page.goto(`/forecast?year=${NEXT.year}`);
+	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
 	const fixed = page.getByRole("region", { name: "Fixed expenses" });
 	await fixed.getByRole("button", { name: "Add item to Fixed expenses" }).click();
 
@@ -596,7 +596,7 @@ test("a shortfall in the Year callout opens that Month", async ({ page }) => {
 	});
 	await nextMonthRow(page, "fixed_expense", { name: "Phone", dayOfMonth: 5, amount: 10_000 });
 
-	await page.goto(`/forecast?year=${NEXT.year}`);
+	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
 	const callout = page.getByRole("region", { name: /shortfall/ });
 	await callout.getByRole("button", { name: /-\$50\.00/ }).click();
 

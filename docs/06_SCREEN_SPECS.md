@@ -14,8 +14,8 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 │  Logo      ├─────────────────────────────────────────────┤  Optional    │
 │            │                                             │  right       │
 │  Dashboard │           Main: cards / lists / charts      │  summary     │
-│  Cash Flow │                                             │  (Accounts,  │
-│  Accounts  │                                             │   Budget,    │
+│  Accounts  │                                             │  (Accounts,  │
+│  Cr. Cards │                                             │   Budget,    │
 │  Transact. │                                             │   Goals)     │
 │  Reports   │                                             │              │
 │  Budget    │                                             │              │
@@ -31,7 +31,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 - Sidebar: 168px. Collapses to icon-only (64px). Active item: tinted background + accent border.
 - Top chrome: search, notifications, settings gear, sidebar toggle. Settings is **not** a primary nav item.
-- Right panel: ~320px. Present on Accounts, Budget, Goals. Hidden on Dashboard, Credit Cards, Transactions, Cash Flow, Reports, Recurring, Investments, Forecasting.
+- Right panel: ~320px. Present on Accounts, Budget, Goals. Hidden on Dashboard, Credit Cards, Transactions, Reports, Recurring, Investments, Forecasting.
 - Drawers: ~400–480px Sheet from the right. Do not cover the left nav. One at a time.
 - No dense cell grids, click-to-edit cells, or column-letter headers.
 
@@ -73,36 +73,9 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 ---
 
-## S2 — Cash Flow
+## S2 — Cash Flow (merged into Forecasting → Month)
 
-**Route:** `/cash-flow`
-
-### Layout
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  Cash Flow     [All accounts ▾]           ◀ August 2026 ▶    │
-├──────────────────────────────────────────────────────────────┤
-│  [Income $X]     [Expenses $X]     [Net $X]                  │
-│  [daily income vs expenses chart; optional running-balance]  │
-│                                                              │
-│  August 13, 2026                                  $241.73    │
-│  logo  Merchant     cat     account              -$12.00  >  │
-│  …                                                           │
-└──────────────────────────────────────────────────────────────┘
-```
-
-### Behavior
-
-- Account scope: all accounts or one. Month navigator. Both live in the URL: `?month=YYYY-MM&account=<id>`.
-- Daily / Weekly toggle (`?view=weekly`; weeks are days 1–7, 8–14, …). Running balance checkbox shows or hides the overlay: net worth for all accounts, balance for one asset account, amount owed for one card or loan.
-- Three KPI cards (income green, expenses, net semantic).
-- Chart is the primary view. Running balance is an area overlay, never a table column.
-- Below: same date-grouped `transaction-feed` as S4, scoped to month/account.
-- Tagged rows (e.g. savings transfers) get a subtle background.
-- Row click → transaction drawer. **+ Add** in header → add-transaction drawer.
-
----
+`/cash-flow` redirects to `/forecast?tab=month` and keeps `?month=YYYY-MM`. The Month tab (see Forecasting) holds the in/out chart, the running balance, and every Transaction of the month.
 
 ## S3 — Accounts
 

@@ -3,7 +3,6 @@ import { expect, test } from "./fixtures";
 const withPanel = ["/accounts", "/budget", "/goals"];
 const withoutPanel = [
 	"/",
-	"/cash-flow",
 	"/transactions",
 	"/reports",
 	"/recurring",

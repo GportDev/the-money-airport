@@ -3,7 +3,6 @@ import { openProfileMenu } from "./helpers/auth";
 
 const navItems = [
 	{ name: "Dashboard", path: "/" },
-	{ name: "Cash Flow", path: "/cash-flow" },
 	{ name: "Accounts", path: "/accounts" },
 	{ name: "Credit Cards", path: "/credit-cards" },
 	{ name: "Transactions", path: "/transactions" },
@@ -29,6 +28,26 @@ test("each sidebar item changes the path and page title", async ({ page }) => {
 		await expect(page).toHaveURL(item.path);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(item.name);
 	}
+});
+
+test("old Cash Flow links land on the Forecast Month", async ({ page }) => {
+	await page.goto("/cash-flow?month=2026-10");
+	await expect(page).toHaveURL(/\/forecast\?tab=month&month=2026-10$/);
+	await expect(page.getByRole("tab", { name: "Month", selected: true })).toBeVisible();
+	await page.goto("/cash-flow");
+	await expect(page).toHaveURL(/\/forecast\?tab=month$/);
+});
+
+test("Forecasting opens on the Month tab, Month first", async ({ page }) => {
+	await page.goto("/forecast");
+	await expect(page.getByRole("tablist", { name: "Forecast view" }).getByRole("tab")).toHaveText([
+		"Month",
+		"Year",
+		"Debt",
+	]);
+	await expect(page.getByRole("tab", { name: "Month", selected: true })).toBeVisible();
+	await page.getByRole("tab", { name: "Year" }).click();
+	await expect(page).toHaveURL(/tab=year/);
 });
 
 test("settings opens from the profile menu, not a sidebar row or the header", async ({ page }) => {

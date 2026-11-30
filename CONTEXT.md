@@ -137,7 +137,7 @@ A positive Transaction linked to the expense it pays back. It takes the expense'
 _Avoid_: reversal, chargeback (the bank's process)
 
 **Transaction**:
-A dated movement of Money on a BankAccount (or a manual entry). Pending Transactions count in Budget, Spending, Cash Flow, and Reports. Amount sign: positive = income, negative = expense.
+A dated movement of Money on a BankAccount (or a manual entry). Pending Transactions count in Budget, Spending, Reports, and the Forecast Month. Amount sign: positive = income, negative = expense.
 _Avoid_: row, cell, ledger line, transfer (unless it is a Transfer)
 
 **Split**:
@@ -145,7 +145,7 @@ A Transaction divided into parts, each with its own Category and amount, that ad
 _Avoid_: sub-transaction, child transaction (in User-facing copy)
 
 **Transfer**:
-A pair of Transactions that moved Money between two of the User’s BankAccounts in the same currency (including a card or loan payment when both sides exist). Tagged `transfer` or `savings_transfer`. Excluded from Budget actuals, Spending, Reports income/expense, and Cash Flow totals. Still visible in the feed. Not a Zelle/Venmo to someone else.
+A pair of Transactions that moved Money between two of the User’s BankAccounts in the same currency (including a card or loan payment when both sides exist). Tagged `transfer` or `savings_transfer`. Excluded from Budget actuals, Spending, and Reports income/expense. The Forecast Month counts one that moves Operating cash (to savings, a card, a loan) and leaves out one whose two sides both sit on Operating cash. Still visible in the feed. Not a Zelle/Venmo to someone else.
 _Avoid_: all Plaid TRANSFER_* as Transfers; cross-currency auto-pairs in V1
 
 ### Planning

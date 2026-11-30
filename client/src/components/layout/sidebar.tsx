@@ -1,5 +1,4 @@
 import {
-	ArrowLeftRight,
 	CreditCard,
 	Landmark,
 	LayoutDashboard,
@@ -20,7 +19,6 @@ import { DESK_QUERY, NAV_ITEMS } from "@/lib/constants";
 
 const NAV_ICONS = {
 	Dashboard: LayoutDashboard,
-	"Cash Flow": ArrowLeftRight,
 	Accounts: Landmark,
 	"Credit Cards": CreditCard,
 	Transactions: List,

@@ -2,8 +2,8 @@ import { todayIso } from "@/lib/format";
 import type { ForecastItemKind, ForecastSection, ForecastSectionType, OneOffStatus } from "@/types";
 
 export const FORECAST_TABS = [
-	{ value: "year", label: "Year" },
 	{ value: "month", label: "Month" },
+	{ value: "year", label: "Year" },
 	{ value: "debt", label: "Debt" },
 ] as const;
 
@@ -23,7 +23,7 @@ export function isInflowSection(type: ForecastSectionType) {
 }
 
 export function parseForecastTab(value: string | null): ForecastTab {
-	return value === "month" || value === "debt" ? value : "year";
+	return value === "year" || value === "debt" ? value : "month";
 }
 
 /** `?year=YYYY`, falling back to the current year. */

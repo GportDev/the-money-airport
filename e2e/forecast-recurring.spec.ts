@@ -230,7 +230,7 @@ test("a row whose RecurringItem pays a card is counted in Debt and left out of t
 	const fixed = list.find((section) => section.type === "fixed_expense");
 	expect(fixed?.totals[String(NEXT.month)]).toBe(150_000);
 
-	await page.goto(`/forecast?year=${NEXT.year}`);
+	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
 	await expect(page.getByRole("button", { name: /Citi Card/ })).toContainText("Counted in Debt");
 });
 
@@ -270,7 +270,7 @@ test("Add from recurring on the Year tab adds rows, and the drawer links a recur
 		cadence: "monthly",
 		nextDate: NEXT.day(20),
 	});
-	await page.goto(`/forecast?year=${NEXT.year}`);
+	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
 	await page.getByRole("button", { name: "Add from recurring" }).click();
 	await expect(page.getByText("Added 2 items")).toBeVisible();
 	await page.getByRole("button", { name: "Add from recurring" }).click();

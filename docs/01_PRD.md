@@ -44,15 +44,14 @@ Single-user app with authentication (future multi-user household support possibl
 ### Navigation (sidebar, top to bottom)
 
 1. **Dashboard** (default/home)
-2. **Cash Flow**
-3. **Accounts**
-4. **Transactions**
-5. **Reports**
-6. **Budget**
-7. **Recurring**
-8. **Goals**
-9. **Investments**
-10. **Forecasting**
+2. **Accounts**
+3. **Transactions**
+4. **Reports**
+5. **Budget**
+6. **Recurring**
+7. **Goals**
+8. **Investments**
+9. **Forecasting**
 
 **Sidebar footer:** user profile and a **Free** chip (not Trial).
 
@@ -142,7 +141,7 @@ Date-grouped feed, not a spreadsheet ledger.
 | F5.12 | **+ Add** opens a right drawer: date, amount, merchant/description, category, account. |
 | F5.13 | On Plaid ingest, if Category is Uncategorized, best-effort map Plaid’s primary category onto a seeded Category **name**. Never overwrite a User-set Category on later syncs. |
 | F5.14 | After each sync, auto-tag **Transfers**: two Transactions, same User, different BankAccounts, opposite signs, equal absolute native amount, same currency, dates within 3 days, Plaid PFC primary `TRANSFER` or `LOAN_PAYMENTS`. Tag both. No auto-pair across currencies. Unpaired Plaid transfers stay spend. User can override via F5.8. |
-| F5.15 | Transactions tagged `transfer` or `savings_transfer` are excluded from Budget actuals, Spending, Reports income/expense, and Cash Flow totals. They remain in the feed with highlight treatment. Pending Transactions **count** in those totals. |
+| F5.15 | Transactions tagged `transfer` or `savings_transfer` are excluded from Budget actuals, Spending, Reports income/expense. The Forecast Month counts those that move Operating cash (F12.20). They remain in the feed with highlight treatment. Pending Transactions **count** in those totals. |
 
 ### F6 — Budget
 
@@ -160,17 +159,9 @@ Collapsible category groups with progress bars and a live summary panel. Month i
 | F6.8 | **Right summary panel:** large "Left to budget" (or over) callout; tabs Summary / Income / Expenses; Fixed / Flexible / Non-Monthly progress bars matching the Dashboard widget. |
 | F6.9 | Income remaining is surplus (Actual − Planned when income); expense remaining is Planned − Actual. |
 
-### F7 — Cash Flow
+### F7 — Cash Flow (merged into F12 Month)
 
-Visual month cash-flow, not a running-balance spreadsheet.
-
-| ID | Requirement |
-|----|-------------|
-| F7.1 | Account scope (all or one account) and month navigator. |
-| F7.2 | Summary cards: total income, total expenses, net cash flow. Totals exclude Transfers (F5.15). Amounts in Base currency. |
-| F7.3 | Chart: daily or weekly income vs expenses for the month; optional running balance as an area overlay (not a table column). |
-| F7.4 | Below the chart: the same date-grouped transaction list as F5, scoped to the selected month/account. |
-| F7.5 | Highlight tagged activity (e.g. savings transfers) with a subtle row treatment. |
+The Cash Flow page merged into the Forecasting Month tab (F12.20): its in/out chart, running balance, and month transaction list now sit on one timeline with the plan. `/cash-flow` redirects to `/forecast?tab=month`. The account scope and the net-worth / owed running balance are gone; the Month tracks Operating cash.
 
 ### F8 — Reports
 

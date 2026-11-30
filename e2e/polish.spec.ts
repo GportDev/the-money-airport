@@ -5,7 +5,7 @@ const API = "http://localhost:3000/api";
 
 const PAGES = [
 	{ path: "/", name: "dashboard", api: /\/api\/dashboard\?/ },
-	{ path: "/cash-flow", name: "cash flow", api: /\/api\/cash-flow\?/ },
+	{ path: "/forecast", name: "month", api: /\/api\/forecast\/month\?/ },
 	{ path: "/accounts", name: "accounts", api: /\/api\/accounts(\?|$)/ },
 	{ path: "/transactions", name: "transactions", api: /\/api\/transactions\?/ },
 	{ path: "/reports", name: "reports", api: /\/api\/accounts(\?|$)/ },
@@ -16,7 +16,7 @@ const PAGES = [
 	{ path: "/settings", name: "settings", api: /\/api\/settings$/ },
 ] as const;
 
-const ALL_PATHS = [...PAGES.map((page) => page.path), "/forecast"];
+const ALL_PATHS = PAGES.map((page) => page.path);
 
 /** Holds matching requests until the returned release() is called. */
 async function holdRequests(page: Page, pattern: RegExp) {
@@ -73,7 +73,7 @@ unsigned(
 
 const MONTH_PAGES = [
 	{ path: "/budget", name: "budget", api: /\/api\/budgets\?/ },
-	{ path: "/cash-flow", name: "cash flow", api: /\/api\/cash-flow\?/ },
+	{ path: "/forecast", name: "month", api: /\/api\/forecast\/month\?/ },
 ] as const;
 
 test("a slow month change swaps the old month for the skeleton", async ({ page }) => {
@@ -134,14 +134,6 @@ test("Refresh all reports progress and result in a toast", async ({ page }) => {
 	await page.goto("/accounts");
 	await page.getByRole("button", { name: "Refresh all" }).click();
 	await expect(page.getByText("Accounts refreshed")).toBeVisible();
-});
-
-test("Cash Flow empty month offers Add transaction", async ({ page }) => {
-	await page.goto("/cash-flow?month=2025-03");
-	const main = page.getByRole("main");
-	await expect(main.getByRole("heading", { name: "No transactions in March 2025." })).toBeVisible();
-	await main.getByRole("button", { name: "Add transaction" }).click();
-	await expect(page.getByRole("dialog")).toBeVisible();
 });
 
 test("Accounts empty state opens the add-account chooser", async ({ page }) => {
@@ -234,14 +226,14 @@ test("at 375px the sidebar is an icon rail and no page scrolls sideways", async 
 
 const FORECAST_TABS = [
 	{
-		path: "/forecast",
+		path: "/forecast?tab=year",
 		name: "forecast",
 		api: /\/api\/forecast\/summary\?/,
 		error: "Could not load the plan.",
 	},
 	{
 		path: "/forecast?tab=month",
-		name: "forecast month",
+		name: "month",
 		api: /\/api\/forecast\/month\?/,
 		error: "Could not load this month.",
 	},

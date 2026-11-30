@@ -106,7 +106,7 @@ export function ForecastPage() {
 				value={tab}
 				onValueChange={(next) =>
 					patchParams((params) => {
-						if (next === "year") params.delete("tab");
+						if (next === "month") params.delete("tab");
 						else params.set("tab", next);
 					})
 				}

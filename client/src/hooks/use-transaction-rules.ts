@@ -22,7 +22,7 @@ function useRuleMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) 
 			void client.invalidateQueries({ queryKey: ["transaction-rules"] });
 			// Saving a rule recategorizes matching Transactions, which moves every rollup.
 			void client.invalidateQueries({ queryKey: ["transactions"] });
-			void client.invalidateQueries({ queryKey: ["cash-flow"] });
+			void client.invalidateQueries({ queryKey: ["forecast"] });
 			void client.invalidateQueries({ queryKey: ["dashboard"] });
 			void client.invalidateQueries({ queryKey: ["budgets"] });
 			void client.invalidateQueries({ queryKey: ["reports"] });
