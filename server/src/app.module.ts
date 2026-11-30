@@ -15,6 +15,7 @@ import { ForecastModule } from "./forecast/forecast.module";
 import { FxModule } from "./fx/fx.module";
 import { GoalsModule } from "./goals/goals.module";
 import { HealthModule } from "./health/health.module";
+import { InstallmentsModule } from "./installments/installments.module";
 import { InvestmentsModule } from "./investments/investments.module";
 import { LiabilitiesModule } from "./liabilities/liabilities.module";
 import { PlaidModule } from "./plaid/plaid.module";
@@ -39,6 +40,7 @@ import { TransactionsModule } from "./transactions/transactions.module";
 		PlaidModule,
 		CategoriesModule,
 		TransactionsModule,
+		InstallmentsModule,
 		CashFlowModule,
 		BudgetsModule,
 		GoalsModule,

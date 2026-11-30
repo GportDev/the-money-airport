@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CardInstallments } from "@/components/accounts/card-installments";
 import { CardTermsForm } from "@/components/accounts/card-terms-form";
 import { ImportStatementButton } from "@/components/accounts/import-statement-button";
 import { LastStatement } from "@/components/accounts/last-statement";
@@ -47,6 +48,7 @@ export function CreditSection({ account, card }: Props) {
 					</dd>
 				</div>
 			</dl>
+			<CardInstallments bankAccountId={account.id} />
 			<CardTermsForm key={account.aprBps ?? "none"} account={account} card={card} />
 			<Collapsible
 				open={isStatementFormOpen}

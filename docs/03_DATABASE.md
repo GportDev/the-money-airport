@@ -469,6 +469,21 @@ Defines a section in the forecast (Revenue, Savings, Fixed Expenses, Variable Ex
 
 ---
 
+### `installment_plan`
+
+A card purchase billed in monthly installments (CONTEXT: Installment plan).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | PK |
+| `user_id` | `text` | FK → user.id, ON DELETE CASCADE |
+| `transaction_id` | `uuid` | FK → transaction.id, ON DELETE CASCADE. Unique: one plan per purchase |
+| `bank_account_id` | `uuid` | FK → bank_account.id, ON DELETE CASCADE. The credit card |
+| `count` | `integer` | 2-60 installments |
+| `first_month` | `text` | `YYYY-MM` of the Statement close that bills installment 1 |
+| `installment_amount` | `integer` | Native cents per installment, positive; the last one takes what is left |
+| `created_at`, `updated_at` | `timestamp` | |
+
 ### `forecast_row`
 
 A line item within a forecast section (e.g., "Rent", "Salary").

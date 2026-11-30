@@ -6,10 +6,14 @@ import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { category } from "../db/schema/category";
+import { installmentPlan } from "../db/schema/installment-plan";
 import { plaidItem } from "../db/schema/plaid-item";
 import { transaction } from "../db/schema/transaction";
 import { userSettings } from "../db/schema/user-settings";
+import { todayIso } from "../forecast/dates";
+import { lastInstallmentMonth } from "../forecast/installments";
 import { FundEntriesService } from "../goals/fund-entries.service";
+import { currentNumber } from "../installments/installment-schedule";
 import { tagsAfterRecategorize, tagsAfterRecategorizeSql } from "./category-tags";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
 import { TransactionRefundsService } from "./transaction-refunds.service";
@@ -313,12 +317,18 @@ export class TransactionsService {
 					mask: bankAccount.mask,
 				},
 				institutionLogo: plaidItem.institutionLogo,
+				plan: {
+					count: installmentPlan.count,
+					firstMonth: installmentPlan.firstMonth,
+					installmentAmount: installmentPlan.installmentAmount,
+				},
 				hasSplitParts: sql<boolean>`exists (select 1 from ${transaction} as split_part where split_part.split_parent_id = ${transaction.id})`,
 			})
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
 			.leftJoin(bankAccount, eq(transaction.bankAccountId, bankAccount.id))
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
+			.leftJoin(installmentPlan, eq(installmentPlan.transactionId, transaction.id))
 			.$dynamic();
 	}
 
@@ -361,6 +371,7 @@ type ItemRow = {
 	category: { id: string; name: string; icon: string; color: string } | null;
 	account: { id: string; name: string; mask: string | null } | null;
 	institutionLogo: string | null;
+	plan: { count: number; firstMonth: string; installmentAmount: number } | null;
 	hasSplitParts: boolean;
 };
 
@@ -383,6 +394,20 @@ function toListItem(row: ItemRow, betterCard: BetterCardFinder): TransactionList
 		isRefund: row.tx.refundOfId !== null,
 		isStatementConfirmed: row.tx.statementConfirmed,
 		isNotOnStatement: row.tx.notOnStatement === true,
+		installment: row.plan ? installmentOf(row.plan, Math.abs(row.tx.amount)) : null,
+	};
+}
+
+function installmentOf(
+	plan: { count: number; firstMonth: string; installmentAmount: number },
+	total: number,
+) {
+	return {
+		number: currentNumber({ ...plan, total }, todayIso().slice(0, 7)),
+		count: plan.count,
+		installmentAmount: plan.installmentAmount,
+		firstMonth: plan.firstMonth,
+		lastMonth: lastInstallmentMonth(plan),
 	};
 }
 

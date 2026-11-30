@@ -440,3 +440,70 @@ test("an installment row counts n/N in its name and stops after the last one", (
 		["2027-03-12", "Car installment · 33/33"],
 	]);
 });
+
+const DECK_SCHEDULE = Array.from({ length: 24 }, (_, index) => {
+	const date = new Date(Date.UTC(2027, 1 + index, 1));
+	return {
+		month: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`,
+		amount: 13_929,
+	};
+});
+
+test("a card purchase in installments bills one installment per Statement", () => {
+	const paymentsFor = (rule: "statement_balance" | "new_charges") => {
+		const result = project({
+			...BASE,
+			openingCash: 1_000_000,
+			through: "2027-04-30",
+			cards: [
+				{
+					...CARD_TERMS,
+					balance: 334_296,
+					rule,
+					currentPeriodSpend: 334_296,
+					installments: { schedule: DECK_SCHEDULE, totalInOpenPeriod: 334_296 },
+				},
+			],
+			items: [],
+		});
+		return result.days.flatMap((day) =>
+			day.items
+				.filter((entry) => entry.kind === "card_payment")
+				.map((entry) => [day.date, entry.amount]),
+		);
+	};
+	expect(paymentsFor("statement_balance")).toEqual([
+		["2027-03-05", -13_929],
+		["2027-04-05", -13_929],
+	]);
+	expect(paymentsFor("new_charges")).toEqual([
+		["2027-03-05", -13_929],
+		["2027-04-05", -13_929],
+	]);
+});
+
+test("a real Statement already due wins over the installment schedule", () => {
+	const result = project({
+		...BASE,
+		cards: [
+			{
+				...CARD_TERMS,
+				balance: 334_296,
+				rule: "statement_balance",
+				latestStatement: {
+					periodEnd: "2027-01-10",
+					balance: 50_000,
+					minimum: 2_500,
+					dueDate: "2027-02-05",
+				},
+				installments: {
+					schedule: [{ month: "2027-01", amount: 13_929 }, ...DECK_SCHEDULE],
+					totalInOpenPeriod: 0,
+				},
+			},
+		],
+		items: [],
+	});
+	const february = result.days.find((day) => day.date === "2027-02-05");
+	expect(february?.items.find((entry) => entry.kind === "card_payment")?.amount).toBe(-50_000);
+});

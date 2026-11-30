@@ -211,6 +211,7 @@ function FeedRow({
 		item.pending ? "Pending" : null,
 		item.isSplit ? "Split" : null,
 		item.isRefund ? "Refund" : null,
+		item.installment ? `Installment ${item.installment.number} of ${item.installment.count}` : null,
 		item.isNotOnStatement ? "Not on statement" : null,
 		isTransfer(item) ? "Transfer" : null,
 		item.betterCard ? `Better with ${item.betterCard.name}` : null,
@@ -254,6 +255,11 @@ function FeedRow({
 				{item.pending ? <Badge>Pending</Badge> : null}
 				{item.isSplit ? <Badge>Split</Badge> : null}
 				{item.isRefund ? <Badge>Refund</Badge> : null}
+				{item.installment ? (
+					<Badge>
+						{item.installment.number}/{item.installment.count}
+					</Badge>
+				) : null}
 				{item.isNotOnStatement ? <Badge tone="warning">Not on statement</Badge> : null}
 				{isTransfer(item) ? (
 					<ArrowLeftRight

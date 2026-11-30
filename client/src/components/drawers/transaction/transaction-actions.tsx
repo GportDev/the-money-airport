@@ -1,11 +1,12 @@
 import { ListChecks, Split, Undo2 } from "lucide-react";
 import { AssignToFund } from "@/components/transactions/assign-to-fund";
 import { CreateRule } from "@/components/transactions/create-rule";
+import { InstallmentPlanForm } from "@/components/transactions/installment-plan-form";
 import { canMarkAsRefund, RefundPicker } from "@/components/transactions/transaction-refund";
 import { Button } from "@/components/ui/button";
 import type { TransactionDetail } from "@/types";
 
-export type ActionPanel = "refund" | "rule" | "fund" | null;
+export type ActionPanel = "refund" | "rule" | "fund" | "installments" | null;
 
 type Props = {
 	transaction: TransactionDetail;
@@ -51,6 +52,9 @@ export function TransactionActions({ transaction, panel, onPanelChange, onSplit 
 				{panel === "refund" ? <RefundPicker transaction={transaction} onClose={close} /> : null}
 				{panel === "rule" ? <CreateRule transaction={transaction} onClose={close} /> : null}
 				{panel === "fund" ? <AssignToFund transaction={transaction} onClose={close} /> : null}
+				{panel === "installments" ? (
+					<InstallmentPlanForm transaction={transaction} onClose={close} />
+				) : null}
 			</div>
 		</div>
 	);

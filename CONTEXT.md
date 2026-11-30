@@ -50,6 +50,9 @@ _Avoid_: checking balance as a fixed single account, Cash group (when you mean t
 The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it; the User can enter or override them. A User override wins over Plaid on later syncs.
 _Avoid_: card settings, card config
 
+**Installment plan**:
+A card purchase the bank bills over N monthly Statements ("Deck 5/24"): a count, the Statement month of the first installment, and the amount per installment (purchase ÷ N unless the User enters one; the last absorbs rounding). Each future projected Statement bills that month's installment, so the card payment includes it. Budget, Spending, and Reports still count the full purchase on its date, and the card balance stays the full amount owed. A real Statement's balance wins for its own month.
+
 **Pay ahead**:
 How many days (0–10) before a card's due date the User pays it. User-set, default 0; Plaid never fills it.
 

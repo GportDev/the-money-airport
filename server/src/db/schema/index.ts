@@ -9,6 +9,7 @@ export * from "./category";
 export * from "./forecast";
 export * from "./fx-rate";
 export * from "./goal";
+export * from "./installment-plan";
 export * from "./loan-terms";
 export * from "./plaid-item";
 export * from "./recurring-item";

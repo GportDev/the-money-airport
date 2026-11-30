@@ -437,6 +437,29 @@ There is no `/api/cash-flow` route. The month view of every in and out lives in 
 
 ---
 
+## Installment plans
+
+| Method | Path | Body | Response | Notes |
+|--------|------|------|----------|-------|
+| PUT | `/transactions/:id/installments` | `{ count (2–60), firstMonth: "YYYY-MM", installmentAmount? }` | `{ data: InstallmentPlan }` | Card purchases only (credit BankAccount, negative amount), else 400. Upserts. 404 for another User's Transaction |
+| DELETE | `/transactions/:id/installments` | — | `{ data: { success: true } }` | 404 when there is no plan |
+| GET | `/accounts/:id/installments` | — | `{ data: InstallmentPlan[] }` | The card's open plans |
+
+```typescript
+interface InstallmentPlan {
+  transactionId: string; bankAccountId: string; name: string;
+  count: number; firstMonth: string; lastMonth: string;
+  installmentAmount: number; total: number;  // native cents
+  number: number;                            // the installment this month's Statement bills
+  left: number;                              // native cents not yet billed after this month
+  isoCurrencyCode: string;
+}
+```
+
+Transaction list items carry `installment: { number, count, installmentAmount, firstMonth, lastMonth } | null`. The Forecast projection bills each future Statement its installments and leaves the rest of the purchase for later Statements.
+
+---
+
 ## Categories — `/api/categories`
 
 | Method | Path | Body | Response |

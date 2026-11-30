@@ -11,6 +11,8 @@ import { loanTerms } from "../db/schema/loan-terms";
 import type { PaymentRule } from "../debt/card-payment";
 import { type DebtStrategy, debtOrder } from "../debt/debt-order";
 import { FxService } from "../fx/fx.service";
+import { installmentPlans } from "../installments/installment-plans";
+import { scheduleOf } from "../installments/installment-schedule";
 import {
 	latestStatement,
 	loanTermsDto,
@@ -24,6 +26,7 @@ import { monthKey, todayIso } from "./dates";
 import { installmentsOf } from "./installments";
 import {
 	type CardInput,
+	type CardInstallments,
 	cardsMissingDueDate,
 	type LoanInput,
 	type PlanItem,
@@ -157,6 +160,7 @@ export class ProjectionService {
 		today: string,
 	): Promise<CardInput[]> {
 		const cards: CardInput[] = [];
+		const plans = await installmentPlans(this.db, userId);
 		for (const rated of byRole(accounts, "card")) {
 			const { account, rate } = rated;
 			const latest = await latestStatement(this.db, userId, account.id);
@@ -186,6 +190,11 @@ export class ProjectionService {
 					? toBase(await spendSince(this.db, userId, account.id, latest.periodEnd))
 					: 0,
 				inDebtPlan: account.inDebtPlan,
+				installments: cardInstallments(
+					plans.filter((row) => row.plan.bankAccountId === account.id),
+					latest?.periodEnd ?? null,
+					rate,
+				),
 			});
 		}
 		return cards;
@@ -363,6 +372,32 @@ function orderOf(liabilities: PlanLiability[], strategy: DebtStrategy) {
 			})),
 		strategy,
 	);
+}
+
+/**
+ * Each future Statement's share of the card's installment purchases, in Base. Purchases after the
+ * latest close sit in the current period spend at their full amount until the next close.
+ */
+function cardInstallments(
+	plans: Awaited<ReturnType<typeof installmentPlans>>,
+	latestClose: string | null,
+	rate: number,
+): CardInstallments | undefined {
+	if (plans.length === 0) return undefined;
+	const toBase = (cents: number) => Math.round(cents * rate);
+	return {
+		schedule: plans.flatMap(({ plan, tx }) =>
+			scheduleOf({ ...plan, total: Math.abs(tx.amount) }).map((entry) => ({
+				month: entry.month,
+				amount: toBase(entry.amount),
+			})),
+		),
+		totalInOpenPeriod: latestClose
+			? plans
+					.filter(({ tx }) => tx.date > latestClose)
+					.reduce((sum, { tx }) => sum + toBase(Math.abs(tx.amount)), 0)
+			: 0,
+	};
 }
 
 function currentTotals(accounts: RatedAccount[]): RoleTotals {

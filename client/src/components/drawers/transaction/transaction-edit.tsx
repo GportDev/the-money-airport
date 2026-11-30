@@ -8,10 +8,12 @@ import { TransactionProperties } from "@/components/drawers/transaction/transact
 import { TransactionSimilar } from "@/components/drawers/transaction/transaction-similar";
 import { useAssignableFunds } from "@/components/transactions/assign-to-fund";
 import { SplitDialog } from "@/components/transactions/split/split-dialog";
+import { TransactionInstallment } from "@/components/transactions/transaction-installment";
 import { TransactionRefund } from "@/components/transactions/transaction-refund";
 import { Amount } from "@/components/ui/amount";
 import { InlineNote } from "@/components/ui/inline-note";
 import { InlineText } from "@/components/ui/inline-text";
+import { useAccounts } from "@/hooks/use-accounts";
 import { useSaveTransaction } from "@/hooks/use-save-transaction";
 import { cn } from "@/lib/cn";
 import { centsToMajorUnits, formatSignedMoney, majorUnitsToCents } from "@/lib/format";
@@ -32,8 +34,17 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 	const [panel, setPanel] = useState<ActionPanel>(null);
 	const [isSplitOpen, setSplitOpen] = useState(false);
 	const funds = useAssignableFunds(transaction);
+	const isCardPurchase = useIsCardPurchase(transaction);
 	const menu = [
 		...(funds.length > 0 ? [{ label: "Assign to Fund", onSelect: () => setPanel("fund") }] : []),
+		...(isCardPurchase
+			? [
+					{
+						label: transaction.installment ? "Edit installments" : "Pay in installments",
+						onSelect: () => setPanel("installments"),
+					},
+				]
+			: []),
 		...(transaction.isManual && onDelete
 			? [{ label: "Delete transaction", onSelect: () => onDelete(transaction), isDanger: true }]
 			: []),
@@ -55,6 +66,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 					className="-mx-2 w-[calc(100%+1rem)]"
 				/>
 			</div>
+			<TransactionInstallment transaction={transaction} />
 			<TransactionProperties transaction={transaction} onSaved={onSaved} />
 			<TransactionRefund transaction={transaction} onOpen={onOpenSimilar} />
 			<TransactionActions
@@ -71,6 +83,13 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 			/>
 		</>
 	);
+}
+
+/** Only a purchase on a credit card can be paid in installments. */
+function useIsCardPurchase(transaction: TransactionDetail) {
+	const accounts = useAccounts();
+	const account = accounts.data?.find((entry) => entry.id === transaction.account?.id);
+	return transaction.amount < 0 && account?.displayGroup === "credit";
 }
 
 /** Bank amounts are read-only; a manual, unsplit Transaction's amount is edited in place. */

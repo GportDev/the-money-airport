@@ -79,6 +79,35 @@ export type TransferTag = "transfer" | "savings_transfer";
 
 type TransactionCategory = { id: string; name: string; icon: string; color: string };
 
+/** A card purchase the bank bills in monthly installments; months are `YYYY-MM`. */
+export type TransactionInstallment = {
+	number: number;
+	count: number;
+	installmentAmount: number;
+	firstMonth: string;
+	lastMonth: string;
+};
+
+export type InstallmentPlanInput = {
+	count: number;
+	firstMonth: string;
+	installmentAmount?: number;
+};
+
+export type InstallmentPlan = {
+	transactionId: string;
+	bankAccountId: string;
+	name: string;
+	count: number;
+	firstMonth: string;
+	lastMonth: string;
+	installmentAmount: number;
+	total: number;
+	number: number;
+	left: number;
+	isoCurrencyCode: string;
+};
+
 export type TransactionListItem = {
 	id: string;
 	date: string;
@@ -107,6 +136,7 @@ export type TransactionListItem = {
 	isStatementConfirmed: boolean;
 	/** True when a Statement import found no line for this hand-entered row. */
 	isNotOnStatement: boolean;
+	installment: TransactionInstallment | null;
 };
 
 export type TransactionDetail = TransactionListItem & {

@@ -33,6 +33,14 @@ export type TransactionListItem = {
 	isStatementConfirmed: boolean;
 	/** True when a Statement import found no line for this hand-entered row. */
 	isNotOnStatement: boolean;
+	/** A card purchase the bank bills in installments; `number` is this month's Statement's. */
+	installment: {
+		number: number;
+		count: number;
+		installmentAmount: number;
+		firstMonth: string;
+		lastMonth: string;
+	} | null;
 };
 
 export type TransactionDetail = TransactionListItem & {

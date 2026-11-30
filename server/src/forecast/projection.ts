@@ -67,7 +67,16 @@ export type CardInput = {
 	} | null;
 	/** Charges since the latest Statement closed. */
 	currentPeriodSpend?: number;
+	/** Purchases paid in installments: what each future Statement bills, by close month. */
+	installments?: CardInstallments;
 	inDebtPlan?: boolean;
+};
+
+export type CardInstallments = {
+	/** Base cents billed on the Statement that closes in `month` (YYYY-MM). */
+	schedule: { month: string; amount: number }[];
+	/** Full amounts of installment purchases already in `currentPeriodSpend`. */
+	totalInOpenPeriod: number;
 };
 
 export type LoanInput = {
@@ -145,6 +154,8 @@ type CardState = {
 	pending: PendingStatement | null;
 	/** Statement balance left unpaid after the due date; it draws interest at the next close. */
 	unpaid: number;
+	/** Installment purchases in `periodSpend` at their full amount, until the next close. */
+	installmentSpendToDefer: number;
 	tally: Tally;
 };
 
@@ -288,6 +299,7 @@ function initialCard(card: CardInput, today: string): CardState {
 					}
 				: null,
 		unpaid: 0,
+		installmentSpendToDefer: card.installments?.totalInOpenPeriod ?? 0,
 		tally: zero(),
 	};
 }
@@ -370,18 +382,34 @@ function closeCard(card: CardState, date: string) {
 	const interest = monthlyInterest(card.unpaid, card.input.aprBps ?? null);
 	card.balance += interest;
 	card.tally.interest += interest;
-	const statement = Math.max(0, card.balance);
+	const month = date.slice(0, 7);
+	const statement = Math.max(0, card.balance - installmentsAfter(card, month));
 	const dueDate = nextDueDate(date, card.dueDay);
 	card.pending = {
 		dueDate,
 		payDate: payDateFor(dueDate, card.input.payAheadDays ?? 0, date),
 		statement,
 		minimum: projectedMinimum(statement, interest),
-		periodSpend: card.periodSpend,
+		periodSpend: card.periodSpend - card.installmentSpendToDefer + installmentsIn(card, month),
 		paid: 0,
 	};
+	card.installmentSpendToDefer = 0;
 	card.periodSpend = 0;
 	card.unpaid = 0;
+}
+
+/** Installments billed on the Statement that closes in `month`. */
+function installmentsIn(card: CardState, month: string) {
+	return (card.input.installments?.schedule ?? [])
+		.filter((entry) => entry.month === month)
+		.reduce((sum, entry) => sum + entry.amount, 0);
+}
+
+/** Installments still owed after the Statement that closes in `month`; the bank bills them later. */
+function installmentsAfter(card: CardState, month: string) {
+	return (card.input.installments?.schedule ?? [])
+		.filter((entry) => entry.month > month)
+		.reduce((sum, entry) => sum + entry.amount, 0);
 }
 
 /** A pay date already past (the User was due to pay by now) lands on the first projected day. */
