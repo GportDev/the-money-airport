@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { YearNavigator } from "@/components/layout/year-navigator";
 import { FORECAST_TABS, parseForecastTab, parseYear } from "@/lib/forecast";
 import { parseMonth, shiftMonth } from "@/lib/month";
+import { parseGranularity } from "@/lib/month-chart";
 import type { ForecastRow, ForecastSection, OneOff } from "@/types";
 
 /** A drawer is open on one section: an existing item, or null for a new one. */
@@ -98,7 +99,17 @@ export function ForecastPage() {
 					/>
 				</Tabs.Content>
 				<Tabs.Content value="month">
-					<MonthView year={month.year} month={month.month} />
+					<MonthView
+						year={month.year}
+						month={month.month}
+						granularity={parseGranularity(searchParams.get("view"))}
+						onGranularityChange={(granularity) =>
+							patchParams((next) => {
+								if (granularity === "weekly") next.set("view", "weekly");
+								else next.delete("view");
+							})
+						}
+					/>
 				</Tabs.Content>
 				<Tabs.Content value="debt">
 					<DebtView />

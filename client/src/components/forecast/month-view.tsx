@@ -1,17 +1,26 @@
-import { DailyBalanceChart } from "@/components/forecast/daily-balance-chart";
+import { MonthChart } from "@/components/forecast/month-chart";
 import { MonthDayGroup } from "@/components/forecast/month-day-group";
 import { MonthSkeleton } from "@/components/forecast/month-skeleton";
 import { SummaryStat } from "@/components/forecast/summary-stat";
 import { QueryError } from "@/components/ui/query-error";
+import { Segmented } from "@/components/ui/segmented";
 import { useForecastMonth } from "@/hooks/use-forecast";
 import { shortDate } from "@/lib/forecast";
+import type { MonthGranularity } from "@/lib/month-chart";
 
 type Props = {
 	year: number;
 	month: number;
+	granularity: MonthGranularity;
+	onGranularityChange: (granularity: MonthGranularity) => void;
 };
 
-export function MonthView({ year, month }: Props) {
+const INTERVAL_OPTIONS = [
+	{ value: "daily", label: "Daily" },
+	{ value: "weekly", label: "Weekly" },
+] as const;
+
+export function MonthView({ year, month, granularity, onGranularityChange }: Props) {
 	const forecast = useForecastMonth(year, month);
 	if (forecast.isError) {
 		return (
@@ -37,9 +46,24 @@ export function MonthView({ year, month }: Props) {
 				/>
 				<SummaryStat label="Closing" cents={data.closingBalance} currency={currency} />
 			</dl>
-			<div className="rounded-xl border border-border bg-card p-4">
-				<DailyBalanceChart month={data} />
-			</div>
+			<section
+				aria-labelledby="month-chart-heading"
+				className="rounded-xl border border-border bg-card p-5"
+			>
+				<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+					<h2 id="month-chart-heading" className="text-[15px] font-semibold">
+						Month at a glance
+					</h2>
+					<Segmented
+						aria-label="Chart interval"
+						size="sm"
+						value={granularity}
+						options={INTERVAL_OPTIONS}
+						onValueChange={onGranularityChange}
+					/>
+				</div>
+				<MonthChart month={data} granularity={granularity} />
+			</section>
 			{data.days.length === 0 ? (
 				<p className="py-6 text-center text-sm text-muted-foreground">
 					Nothing planned for the rest of this month.

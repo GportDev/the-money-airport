@@ -324,3 +324,44 @@ test("the month refuses bad input and shows only the signed-in User's Money", as
 	expect(theirs.totals.inActual).toBe(0);
 	await context.close();
 });
+
+test("Month tab chart: bars and balance per day, a weekly view that survives reload", async ({
+	page,
+}) => {
+	await seedMarch(page);
+	await page.goto("/forecast?tab=month&month=2025-03");
+	const chart = page.getByRole("figure", {
+		name: "Money in and out with the Operating cash balance",
+	});
+	await expect(chart).toBeAttached();
+	const fifth = chart.locator('tr[data-date="2025-03-05"]');
+	await expect(fifth).toContainText("Mar 5$0.00$120.00$1,060.00");
+	await expect(chart.locator('tr[data-projected="true"]')).toHaveCount(0);
+
+	await page.getByRole("radio", { name: "Weekly" }).click();
+	await expect(page).toHaveURL(/view=weekly/);
+	await page.reload();
+	await expect(chart.locator("tbody tr")).toHaveCount(5);
+	await expect(chart.locator('tr[data-date="2025-03-01"]')).toContainText("Mar 1 – Mar 7");
+	await expect(chart.locator('tr[data-date="2025-03-01"]')).toContainText("$2,500.00");
+});
+
+test("Month tab chart marks days below the Safety buffer and future days as planned", async ({
+	page,
+}) => {
+	await createAccount(page, {
+		name: "Checking",
+		type: "checking",
+		displayGroup: "cash",
+		currentBalance: 10_000,
+	});
+	const next = monthAt(1);
+	await page.goto(`/forecast?tab=month&month=${next.year}-${String(next.month).padStart(2, "0")}`);
+	const chart = page.getByRole("figure", {
+		name: "Money in and out with the Operating cash balance",
+	});
+	const first = chart.locator("tbody tr").first();
+	await expect(first).toHaveAttribute("data-short", "true");
+	await expect(first).toHaveAttribute("data-projected", "true");
+	await expect(first).toContainText("Planned, Below Safety buffer");
+});
