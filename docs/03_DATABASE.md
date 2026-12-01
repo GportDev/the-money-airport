@@ -337,7 +337,7 @@ All transactions from all accounts + manual entries.
 
 ### `budget`
 
-Monthly budget per category.
+**Legacy (CAP-97).** Read only by `pnpm db:migrate-plan`, which moves each row into a plan line (`forecast_row` + `forecast_cell`) and records it in `plan_line_id`. Budget reads and writes plan lines; drop this table once the migration has run everywhere.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -346,6 +346,7 @@ Monthly budget per category.
 | `category_id` | `uuid` | FK → category.id, NOT NULL |
 | `month` | `date` | First day of month (e.g., 2026-08-01) |
 | `amount` | `integer` | Planned amount in **Base** cents |
+| `plan_line_id` | `uuid` | Nullable. The plan line this row moved into; null until migrated |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
@@ -355,7 +356,7 @@ Monthly budget per category.
 
 ### `recurring_item`
 
-Detected or manually added bills and subscriptions.
+**Legacy (CAP-97).** Recurring bills are plan lines with Recurring fields (`forecast_row.cadence` set). `pnpm db:migrate-plan` moves each row into one and records it in `plan_line_id`; drop this table once the migration has run everywhere.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -371,6 +372,7 @@ Detected or manually added bills and subscriptions.
 | `is_manual` | `boolean` | default `false` |
 | `is_active` | `boolean` | default `true` |
 | `last_paid_on` | `date` | nullable |
+| `plan_line_id` | `uuid` | Nullable. The plan line this row moved into; null until migrated |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
@@ -487,7 +489,7 @@ A card purchase billed in monthly installments (CONTEXT: Installment plan).
 
 ### `forecast_row`
 
-A line item within a forecast section (e.g., "Rent", "Salary").
+A **plan line** (CAP-97): one model behind Budget, Recurring, and the Forecast Year tab (e.g., "Rent", "Salary", "Groceries"). A line with `cadence` set is Recurring and fills months with no stored `forecast_cell` from its cadence.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -496,16 +498,43 @@ A line item within a forecast section (e.g., "Rent", "Salary").
 | `user_id` | `text` | FK → user.id, NOT NULL |
 | `name` | `text` | NOT NULL |
 | `category_id` | `uuid` | FK → category.id, nullable |
-| `recurring_item_id` | `uuid` | FK → recurring_item.id, nullable |
+| `recurring_item_id` | `uuid` | Legacy FK → recurring_item.id, read only by the migration |
+| `recurring_line_id` | `uuid` | FK → forecast_row.id, ON DELETE SET NULL, nullable — reads Actuals from that Recurring line's merchant |
 | `day_of_month` | `integer` | Due date / pay day (1-31), nullable |
 | `bank_account_id` | `uuid` | FK → bank_account.id, ON DELETE SET NULL, nullable — pay-from / receive-into. Null = Operating cash. A credit BankAccount puts the spend on that card |
 | `goal_id` | `uuid` | FK → goal.id, ON DELETE SET NULL, nullable — savings rows only; a Fund the deposits grow |
 | `installment_count` | `integer` | Nullable. Set on a row paid in installments: how many months it lasts |
 | `first_installment_month` | `text` | Nullable `YYYY-MM`, set with `installment_count`. The row plans only those months, named "n/N" |
+| `merchant_name` | `text` | Recurring only. Actuals and Paid match this merchant |
+| `merchant_logo_url` | `text` | Recurring only |
+| `cadence` | `text` | `weekly` \| `monthly` \| `yearly`; null = not Recurring |
+| `next_date` | `date` | Recurring only. The schedule runs back and forward from it |
+| `recurring_amount` | `integer` | Recurring only. Absolute cents per occurrence in the pay-from BankAccount's currency (Base when none) |
+| `is_active` | `boolean` | default `true`. An inactive Recurring line fills no months |
+| `is_manual` | `boolean` | default `true`; false when added from detection |
+| `last_paid_on` | `date` | Recurring only, nullable |
 | `sort_order` | `integer` | Display order within section |
 | `created_at` | `timestamptz` | default `now()` |
 
-**Actuals** are not stored. RecurringItem wins if `recurring_item_id` is set (match `merchant_name` + optional `bank_account_id` for the month); else Category. Neither → plan only.
+**Actuals** are not stored. A Recurring line (or one whose `recurring_line_id` is set) matches that line's `merchant_name` + optional `bank_account_id`; else Category. Neither → plan only.
+
+---
+
+### `plan_line_payment`
+
+Mark paid (CAP-98): a plan line's month counts as Paid without a Transaction.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `id` | `uuid` | PK, default `gen_random_uuid()` |
+| `user_id` | `text` | FK → user.id, NOT NULL, ON DELETE CASCADE |
+| `forecast_row_id` | `uuid` | FK → forecast_row.id, NOT NULL, ON DELETE CASCADE |
+| `year` | `integer` | NOT NULL |
+| `month` | `integer` | NOT NULL, 1-12 |
+| `paid_on` | `date` | NOT NULL |
+| `created_at` | `timestamptz` | default `now()` |
+
+**Unique:** `(forecast_row_id, year, month)`
 
 ---
 

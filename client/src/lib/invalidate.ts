@@ -14,3 +14,13 @@ export function invalidateLedger(client: QueryClient) {
 		client.invalidateQueries({ queryKey: ["forecast"] }),
 	]);
 }
+
+/** Budget, Forecasting, and Recurring all read the same plan lines (CAP-57). */
+export function invalidatePlan(client: QueryClient) {
+	return Promise.all([
+		client.invalidateQueries({ queryKey: ["budgets"] }),
+		client.invalidateQueries({ queryKey: ["forecast"] }),
+		client.invalidateQueries({ queryKey: ["recurring"] }),
+		client.invalidateQueries({ queryKey: ["dashboard"] }),
+	]);
+}

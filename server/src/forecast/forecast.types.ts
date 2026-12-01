@@ -1,6 +1,7 @@
 import type { BankAccountDto } from "../accounts/accounts.types";
 import type { DebtStrategy } from "../debt/debt-order";
 import type { Installments, InstallmentsDto } from "./installments";
+import type { PlanGroup } from "./line-status.query";
 import type { PlanItemKind, SectionType } from "./projection";
 import type { RemittanceEstimate } from "./remittance";
 
@@ -51,6 +52,8 @@ export type ForecastRowFull = ForecastRowDto & {
 };
 
 export type ForecastSectionFull = ForecastSectionDto & {
+	/** The Budget group the Year tab files these lines under (CAP-101). */
+	key: PlanGroup;
 	rows: ForecastRowFull[];
 	oneOffs: OneOffDto[];
 	/** Month (1-12) → sum of Plan amounts. */
@@ -85,6 +88,8 @@ export type ForecastMonthItem = {
 	split?: { bankAccountId: string; name: string; amount: number }[];
 	/** Card payments paid ahead: the Statement's due date. */
 	dueDate?: string;
+	/** A plan line past its day and unpaid, moved to tomorrow. */
+	isLate?: boolean;
 };
 
 export type ForecastMonthLine =

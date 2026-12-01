@@ -63,10 +63,6 @@ export const debtQuery = z.object({ months: z.coerce.number().int().min(1).max(1
 
 export const debtOrderBody = z.object({ bankAccountIds: z.array(uuid).min(1).max(100) }).strict();
 
-export const fromCategoriesBody = z.object({ year: yearQuery.shape.year });
-
-export const fromRecurringBody = fromCategoriesBody;
-
 const oneOffLinks = {
 	bankAccountId: uuid.nullable().optional(),
 	categoryId: uuid.nullable().optional(),

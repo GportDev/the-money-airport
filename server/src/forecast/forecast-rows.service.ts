@@ -1,7 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { CategoriesService } from "../categories/categories.service";
 import { SAVINGS_TRANSFER } from "../categories/category-defaults";
 import { DATABASE } from "../db/db.module";
 import { forecastCell, forecastRow } from "../db/schema/forecast";
@@ -10,6 +9,7 @@ import { ForecastSectionsService } from "./forecast-sections.service";
 import { type Installments, installmentsOf, monthIndex } from "./installments";
 import { assertPlanLinks } from "./plan-links";
 import type { SectionType } from "./projection";
+import { recurringLinkOf } from "./recurring-line";
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -18,7 +18,6 @@ export class ForecastRowsService {
 	constructor(
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly sections: ForecastSectionsService,
-		private readonly categories: CategoriesService,
 	) {}
 
 	async create(userId: string, input: RowInput): Promise<ForecastRowDto> {
@@ -33,7 +32,7 @@ export class ForecastRowsService {
 				name: input.name,
 				dayOfMonth: input.dayOfMonth ?? null,
 				categoryId: input.categoryId ?? null,
-				recurringItemId: input.recurringItemId ?? null,
+				recurringLineId: input.recurringItemId ?? null,
 				bankAccountId: input.bankAccountId ?? null,
 				goalId: input.goalId ?? null,
 				...installmentColumns(input.installments),
@@ -49,10 +48,14 @@ export class ForecastRowsService {
 		const section = await this.sections.owned(userId, existing.sectionId);
 		assertFundOnlyOnSavings(section.type, patch.goalId);
 		await assertPlanLinks(this.db, userId, patch);
-		const { installments, ...fields } = patch;
+		const { installments, recurringItemId, ...fields } = patch;
 		const [row] = await this.db
 			.update(forecastRow)
-			.set({ ...fields, ...installmentColumns(installments) })
+			.set({
+				...fields,
+				...installmentColumns(installments),
+				...recurringLinkColumn(id, recurringItemId),
+			})
 			.where(and(eq(forecastRow.id, id), eq(forecastRow.userId, userId)))
 			.returning();
 		if (!row) throw new NotFoundException();
@@ -96,31 +99,6 @@ export class ForecastRowsService {
 			.delete(forecastRow)
 			.where(and(eq(forecastRow.id, id), eq(forecastRow.userId, userId)));
 		return { success: true };
-	}
-
-	/** One-shot seed: one row per Category not yet on the plan, Uncategorized left out. */
-	async fromCategories(userId: string): Promise<ForecastRowDto[]> {
-		const [sections, categories, linked] = await Promise.all([
-			this.sections.list(userId),
-			this.categories.list(userId),
-			this.db
-				.select({ categoryId: forecastRow.categoryId })
-				.from(forecastRow)
-				.where(and(eq(forecastRow.userId, userId), isNotNull(forecastRow.categoryId))),
-		]);
-		const linkedIds = new Set(linked.map((row) => row.categoryId));
-		const sectionByType = new Map(sections.map((section) => [section.type, section.id]));
-		const values = categories
-			.filter((item) => !item.isUncategorized && !linkedIds.has(item.id))
-			.flatMap((item) => {
-				const sectionId = sectionByType.get(sectionTypeFor(item));
-				return sectionId ? [{ userId, sectionId, name: item.name, categoryId: item.id }] : [];
-			});
-		if (values.length === 0) {
-			return [];
-		}
-		const created = await this.db.insert(forecastRow).values(values).returning();
-		return created.map(toDto);
 	}
 
 	async owned(userId: string, id: string): Promise<ForecastRowDto> {
@@ -185,12 +163,18 @@ export function toDto(row: typeof forecastRow.$inferSelect): ForecastRowDto {
 		name: row.name,
 		dayOfMonth: row.dayOfMonth,
 		categoryId: row.categoryId,
-		recurringItemId: row.recurringItemId,
+		recurringItemId: recurringLinkOf(row),
 		bankAccountId: row.bankAccountId,
 		goalId: row.goalId,
 		sortOrder: row.sortOrder,
 		installments: installmentsOf(row),
 	};
+}
+
+/** A Recurring line's link to itself means no link: it already reads its own merchant. */
+function recurringLinkColumn(rowId: string, recurringItemId: string | null | undefined) {
+	if (recurringItemId === undefined) return {};
+	return { recurringLineId: recurringItemId === rowId ? null : recurringItemId };
 }
 
 /** `undefined` leaves the columns alone; null clears them. */

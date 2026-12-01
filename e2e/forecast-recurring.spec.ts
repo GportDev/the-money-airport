@@ -66,12 +66,6 @@ async function sections(page: Page, year: number) {
 	return ((await res.json()) as { data: Section[] }).data;
 }
 
-async function fromRecurring(page: Page, year: number) {
-	const res = await page.request.post(`${API}/forecast/rows/from-recurring`, { data: { year } });
-	expect(res.status()).toBe(201);
-	return ((await res.json()) as { data: Row[] }).data;
-}
-
 async function categoryId(page: Page, name: string) {
 	const res = await page.request.get(`${API}/categories`);
 	const list = ((await res.json()) as { data: { id: string; name: string }[] }).data;
@@ -86,7 +80,7 @@ function rowNamed(list: Section[], name: string) {
 	return row;
 }
 
-test("Add from recurring seeds one linked row per active item with Plan amounts by cadence", async ({
+test("each Recurring bill is a plan line with amounts from its cadence, filed by its Category", async ({
 	page,
 }) => {
 	const groceries = await categoryId(page, "Groceries");
@@ -117,17 +111,15 @@ test("Add from recurring seeds one linked row per active item with Plan amounts 
 		isActive: false,
 	});
 
-	const created = await fromRecurring(page, NEXT.year);
-	expect(created.map((row) => row.name).sort()).toEqual(["Costco membership", "Gym", "Netflix"]);
-
 	const list = await sections(page, NEXT.year);
 	const fixed = list.find((section) => section.type === "fixed_expense");
-	const variable = list.find((section) => section.type === "variable_expense");
-	expect(fixed?.rows.map((row) => row.name).sort()).toEqual(["Gym", "Netflix"]);
-	expect(variable?.rows.map((row) => row.name)).toEqual(["Costco membership"]);
+	const flexible = list.find((section) => section.type === "variable_expense");
+	expect(fixed?.rows.map((row) => row.name).sort()).toEqual(["Gym", "Netflix", "Old plan"]);
+	expect(flexible?.rows.map((row) => row.name)).toEqual(["Costco membership"]);
 
 	const netflixRow = rowNamed(list, "Netflix");
 	expect(netflixRow).toMatchObject({
+		id: netflix,
 		recurringItemId: netflix,
 		dayOfMonth: 15,
 		countedInDebt: false,
@@ -141,11 +133,10 @@ test("Add from recurring seeds one linked row per active item with Plan amounts 
 
 	const weeks = rowNamed(list, "Gym").sparkline.reduce((sum, amount) => sum + amount, 0) / 1_000;
 	expect([52, 53]).toContain(weeks);
-
-	expect(await fromRecurring(page, NEXT.year)).toEqual([]);
+	expect(rowNamed(list, "Old plan").sparkline).toEqual(Array(12).fill(0));
 });
 
-test("a row linked to a RecurringItem reads Actuals from that merchant, not its Category", async ({
+test("a line linked to a Recurring line reads Actuals from that merchant, not its Category", async ({
 	page,
 }) => {
 	const checking = await createAccount(page, {
@@ -186,7 +177,7 @@ test("a row linked to a RecurringItem reads Actuals from that merchant, not its 
 	expect(row.cells[String(LAST.month)]).toEqual({ plan: 0, actual: 1_549 });
 });
 
-test("a row whose RecurringItem pays a card is counted in Debt and left out of totals", async ({
+test("a Recurring line that pays a card is counted in Debt and left out of totals", async ({
 	page,
 }) => {
 	const checking = await createAccount(page, {
@@ -222,7 +213,6 @@ test("a row whose RecurringItem pays a card is counted in Debt and left out of t
 		cadence: "monthly",
 		nextDate: NEXT.day(1),
 	});
-	await fromRecurring(page, NEXT.year);
 
 	const list = await sections(page, NEXT.year);
 	expect(rowNamed(list, "Citi Card").countedInDebt).toBe(true);
@@ -234,7 +224,7 @@ test("a row whose RecurringItem pays a card is counted in Debt and left out of t
 	await expect(page.getByRole("button", { name: /Citi Card/ })).toContainText("Counted in Debt");
 });
 
-test("forecast rows cannot link another User's RecurringItem", async ({ page, browser }) => {
+test("plan lines cannot link another User's Recurring line", async ({ page, browser }) => {
 	const context = await browser.newContext();
 	const other = await context.newPage();
 	await signUp(other);
@@ -251,11 +241,11 @@ test("forecast rows cannot link another User's RecurringItem", async ({ page, br
 		data: { sectionId: fixed?.id, name: "Rent", recurringItemId: theirs },
 	});
 	expect(create.status()).toBe(404);
-	expect(await fromRecurring(page, NEXT.year)).toEqual([]);
+	expect((await sections(page, NEXT.year)).flatMap((section) => section.rows)).toEqual([]);
 	await context.close();
 });
 
-test("Add from recurring on the Year tab adds rows, and the drawer links a recurring bill", async ({
+test("the Year tab lists Recurring lines in their group, and a line's drawer names its bill", async ({
 	page,
 }) => {
 	await createItem(page, {
@@ -264,35 +254,10 @@ test("Add from recurring on the Year tab adds rows, and the drawer links a recur
 		cadence: "monthly",
 		nextDate: NEXT.day(15),
 	});
-	await createItem(page, {
-		merchantName: "Spotify",
-		amount: 1_199,
-		cadence: "monthly",
-		nextDate: NEXT.day(20),
-	});
 	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
-	await page.getByRole("button", { name: "Add from recurring" }).click();
-	await expect(page.getByText("Added 2 items")).toBeVisible();
-	await page.getByRole("button", { name: "Add from recurring" }).click();
-	await expect(page.getByText("Every recurring bill is already on the plan")).toBeVisible();
-
-	await page.getByRole("button", { name: /Netflix/ }).click();
+	await expect(page.getByRole("button", { name: "Add from recurring" })).toHaveCount(0);
+	const fixed = page.getByRole("region", { name: "Fixed" });
+	await fixed.getByRole("button", { name: /Netflix/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Netflix" });
 	await expect(drawer.getByLabel("Recurring bill")).toHaveText("Netflix");
-	await drawer.getByLabel("Recurring bill").click();
-	await page.getByRole("option", { name: "Spotify" }).click();
-	await drawer.getByRole("button", { name: "Save" }).click();
-	await expect(page.getByText("Item saved")).toBeVisible();
-
-	const spotify = (await page.request.get(`${API}/recurring`).then((res) => res.json())) as {
-		data: { items: { id: string; merchantName: string }[] };
-	};
-	const spotifyId = spotify.data.items.find((item) => item.merchantName === "Spotify")?.id;
-	const rows = (await sections(page, NEXT.year)).flatMap((section) => section.rows);
-	expect(
-		rows
-			.filter((row) => row.recurringItemId === spotifyId)
-			.map((row) => row.name)
-			.sort(),
-	).toEqual(["Netflix", "Spotify"]);
 });

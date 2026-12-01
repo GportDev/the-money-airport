@@ -24,10 +24,18 @@ type Props = {
 	monthName: string;
 	currency: string;
 	onClose: () => void;
+	onAddLine: () => void;
 };
 
 /** One Category's plan for the month; the planned amount saves as soon as it changes. */
-export function BudgetCategoryDrawer({ row, month, monthName, currency, onClose }: Props) {
+export function BudgetCategoryDrawer({
+	row,
+	month,
+	monthName,
+	currency,
+	onClose,
+	onAddLine,
+}: Props) {
 	const { sheet, close } = useSheetClose(onClose);
 	const save = useSaveBudget();
 	const remove = useDeleteBudget();
@@ -67,7 +75,7 @@ export function BudgetCategoryDrawer({ row, month, monthName, currency, onClose 
 							aria-label="Planned"
 							inputMode="decimal"
 							placeholder="0.00"
-							value={row.id ? centsToMajorUnits(row.planned) : ""}
+							value={row.id || row.planned > 0 ? centsToMajorUnits(row.planned) : ""}
 							onCommit={savePlanned}
 							className="amount -ml-2"
 						/>
@@ -76,8 +84,11 @@ export function BudgetCategoryDrawer({ row, month, monthName, currency, onClose 
 						<Amount>{formatMoney(row.actual, currency)}</Amount>
 					</PropertyRow>
 				</PropertyList>
-				{row.id ? (
-					<SheetFooter>
+				<SheetFooter>
+					<Button variant="outline" type="button" onClick={onAddLine}>
+						Add line to {row.categoryName}
+					</Button>
+					{row.id ? (
 						<Button
 							variant="danger-outline"
 							type="button"
@@ -86,8 +97,8 @@ export function BudgetCategoryDrawer({ row, month, monthName, currency, onClose 
 						>
 							{remove.isPending ? "Removing…" : "Remove plan"}
 						</Button>
-					</SheetFooter>
-				) : null}
+					) : null}
+				</SheetFooter>
 			</SheetContent>
 		</Sheet>
 	);

@@ -28,12 +28,14 @@ export function MonthLedgerLine({ line, currency, safetyBuffer, onOpen }: Props)
 	const isPlanned = line.source === "plan";
 	const dueNote = isPlanned && line.dueDate ? `due ${shortDate(line.dueDate)}` : null;
 	const tag = isPlanned ? KIND_LABELS[line.kind] : null;
+	const isLate = isPlanned && line.isLate === true;
 	const isShort = line.balanceAfter < safetyBuffer;
 	const amount = formatSignedMoney(line.amount, currency);
 	const balance = formatMoney(line.balanceAfter, currency);
 	const label = [
 		line.name,
 		isPlanned ? `Planned ${tag}` : null,
+		isLate ? "Late" : null,
 		dueNote,
 		!isPlanned && line.isPending ? "Pending" : null,
 		amount,
@@ -53,6 +55,7 @@ export function MonthLedgerLine({ line, currency, safetyBuffer, onOpen }: Props)
 				<span className="flex min-w-0 items-center gap-2">
 					<span className={cn("truncate", isPlanned && "text-muted-foreground")}>{line.name}</span>
 					{tag ? <Badge tone={line.amount > 0 ? "positive" : "neutral"}>{tag}</Badge> : null}
+					{isLate ? <Badge tone="negative">Late</Badge> : null}
 					{!isPlanned && line.isPending ? <Badge>Pending</Badge> : null}
 					{dueNote ? (
 						<span className="shrink-0 text-xs text-muted-foreground">{dueNote}</span>

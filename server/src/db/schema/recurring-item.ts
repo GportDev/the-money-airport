@@ -24,6 +24,8 @@ export const recurringItem = pgTable(
 		isManual: boolean("is_manual").notNull().default(false),
 		isActive: boolean("is_active").notNull().default(true),
 		lastPaidOn: date("last_paid_on"),
+		// The plan line this row moved into (CAP-97); null until the migration runs.
+		planLineId: uuid("plan_line_id"),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at").defaultNow().notNull(),
 	},

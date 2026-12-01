@@ -45,7 +45,7 @@ const WIDGET_LINKS: Record<DashboardWidgetId, string> = {
 	net_worth: "/accounts",
 	spending: "/forecast?tab=month",
 	transactions: "/transactions",
-	recurring: "/recurring",
+	recurring: "/budget?filter=recurring",
 };
 
 function WidgetCard({

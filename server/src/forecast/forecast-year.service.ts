@@ -1,20 +1,37 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
-import { forecastCell, forecastRow } from "../db/schema/forecast";
+import { category } from "../db/schema/category";
+import { forecastRow } from "../db/schema/forecast";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
 import { SettingsService } from "../settings/settings.service";
 import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthEndOf, monthKey, todayIso } from "./dates";
 import type { ForecastRowFull, ForecastSectionDto, ForecastSectionFull } from "./forecast.types";
-import { ForecastSectionsService } from "./forecast-sections.service";
+import { ForecastSectionsService, sectionIdFor } from "./forecast-sections.service";
 import { installmentsOf } from "./installments";
+import { type PlanGroup, planGroupOf } from "./line-status.query";
 import { OneOffsService } from "./one-offs.service";
+import { planAmounts } from "./plan-amounts";
+import type { SectionType } from "./projection";
 import { type ActualsByRow, recurringActuals } from "./recurring-actuals";
+import { type LineRow, recurringLinkOf } from "./recurring-line";
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+
+/**
+ * CAP-101: the Year tab groups plan lines like Budget does. One-offs only carry a direction, so
+ * they sit in the first group of their section's type (Non-monthly holds none).
+ */
+const PLAN_GROUPS: { key: PlanGroup; name: string; type: SectionType; holdsOneOffs: boolean }[] = [
+	{ key: "income", name: "Income", type: "revenue", holdsOneOffs: true },
+	{ key: "savings", name: "Savings", type: "savings", holdsOneOffs: true },
+	{ key: "fixed", name: "Fixed", type: "fixed_expense", holdsOneOffs: true },
+	{ key: "flexible", name: "Flexible", type: "variable_expense", holdsOneOffs: true },
+	{ key: "non_monthly", name: "Non-monthly", type: "variable_expense", holdsOneOffs: false },
+];
 
 const isTransfer = sql<boolean>`${transaction.tags} && array['transfer','savings_transfer']::text[]`;
 
@@ -46,10 +63,7 @@ export class ForecastYearService {
 			.from(forecastRow)
 			.where(eq(forecastRow.userId, userId))
 			.orderBy(asc(forecastRow.sortOrder), asc(forecastRow.createdAt));
-		const plans = await this.plans(
-			rows.map((row) => row.id),
-			year,
-		);
+		const plans = await this.plans(userId, rows, year);
 		const thisMonth = todayIso().slice(0, 7);
 		const pastMonths = MONTHS.filter((month) => monthKey(year, month) < thisMonth);
 		const context: RowContext = {
@@ -59,31 +73,63 @@ export class ForecastYearService {
 			countedInDebt: await countedInDebtRowIds(this.db, userId),
 		};
 		const oneOffs = await this.oneOffs.list(userId, year);
+		const sectionById = new Map(sections.map((section) => [section.id, section]));
+		const categories = await this.categoryRefs(userId);
+		const groupOf = (row: LineRow, section: ForecastSectionDto) =>
+			planGroupOf(row.categoryId ? (categories.get(row.categoryId) ?? null) : null, section.type);
 
-		return sections.map((section) => {
-			const sectionRows = rows
-				.filter((row) => row.sectionId === section.id)
-				.map((row) => fullRow(row, plans.get(row.id), section, context));
-			return {
-				...section,
-				rows: sectionRows,
-				oneOffs: oneOffs.filter((oneOff) => oneOff.sectionId === section.id),
-				totals: totalsOf(sectionRows),
-			};
-		});
+		const groups: ForecastSectionFull[] = [];
+		for (const [index, group] of PLAN_GROUPS.entries()) {
+			const groupRows = rows.flatMap((row) => {
+				const section = sectionById.get(row.sectionId);
+				if (!section || groupOf(row, section) !== group.key) return [];
+				return [fullRow(row, plans.get(row.id), section, context)];
+			});
+			groups.push({
+				id: await sectionIdFor(this.db, userId, group.type),
+				key: group.key,
+				name: group.name,
+				type: group.type,
+				sortOrder: index,
+				rows: groupRows,
+				oneOffs: oneOffs.filter(
+					(oneOff) => group.holdsOneOffs && sectionById.get(oneOff.sectionId)?.type === group.type,
+				),
+				totals: totalsOf(groupRows),
+			});
+		}
+		return groups;
 	}
 
-	private async plans(rowIds: string[], year: number) {
+	/** Category id → what its Budget group depends on. */
+	private async categoryRefs(userId: string) {
+		const rows = await this.db
+			.select({
+				id: category.id,
+				kind: category.kind,
+				name: category.name,
+				budgetGroup: category.budgetGroup,
+			})
+			.from(category)
+			.where(eq(category.userId, userId));
+		return new Map(rows.map((row) => [row.id, row]));
+	}
+
+	private async plans(userId: string, rows: LineRow[], year: number) {
+		const base = (await this.settings.get(userId)).currency;
+		const amounts = await planAmounts(this.db, this.fx, {
+			userId,
+			base,
+			fromYear: year,
+			toYear: year,
+			lines: rows,
+		});
 		const plans = new Map<string, Map<number, number>>();
-		if (rowIds.length === 0) return plans;
-		const cells = await this.db
-			.select()
-			.from(forecastCell)
-			.where(and(inArray(forecastCell.forecastRowId, rowIds), eq(forecastCell.year, year)));
-		for (const cell of cells) {
-			const byMonth = plans.get(cell.forecastRowId) ?? new Map<number, number>();
-			byMonth.set(cell.month, cell.amount);
-			plans.set(cell.forecastRowId, byMonth);
+		for (const [rowId, byKey] of amounts) {
+			plans.set(
+				rowId,
+				new Map([...byKey].map(([key, amount]) => [Number(key.slice(5, 7)), amount])),
+			);
 		}
 		return plans;
 	}
@@ -142,7 +188,7 @@ export class ForecastYearService {
 }
 
 function fullRow(
-	row: typeof forecastRow.$inferSelect,
+	row: LineRow,
 	plan: Map<number, number> | undefined,
 	section: ForecastSectionDto,
 	context: RowContext,
@@ -161,7 +207,7 @@ function fullRow(
 		name: row.name,
 		dayOfMonth: row.dayOfMonth,
 		categoryId: row.categoryId,
-		recurringItemId: row.recurringItemId,
+		recurringItemId: recurringLinkOf(row),
 		bankAccountId: row.bankAccountId,
 		goalId: row.goalId,
 		sortOrder: row.sortOrder,
@@ -173,14 +219,9 @@ function fullRow(
 	};
 }
 
-/** PRD F12.9: the RecurringItem's merchant wins over the Category; neither means no Actual. */
-function rowActual(
-	row: typeof forecastRow.$inferSelect,
-	section: ForecastSectionDto,
-	context: RowContext,
-	month: number,
-) {
-	if (row.recurringItemId) {
+/** PRD F12.9: the Recurring line's merchant wins over the Category; neither means no Actual. */
+function rowActual(row: LineRow, section: ForecastSectionDto, context: RowContext, month: number) {
+	if (recurringLinkOf(row)) {
 		const net = context.byRecurring.get(row.id)?.get(month) ?? 0;
 		return section.type === "revenue" ? Math.max(0, net) : Math.max(0, -net);
 	}

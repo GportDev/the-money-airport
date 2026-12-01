@@ -75,7 +75,7 @@ export function YearView({
 			/>
 			{sections.data.map((section) => (
 				<ForecastSectionCard
-					key={section.id}
+					key={section.key}
 					section={section}
 					currency={currency}
 					cardNames={cardNames}

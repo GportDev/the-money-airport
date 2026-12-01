@@ -31,6 +31,8 @@ export type PlanItem = {
 	savingsAccountId: string | null;
 	/** Payback only: how much each liability took, in Debt plan order. */
 	split?: { id: string; amount: number }[];
+	/** A plan line past its day and unpaid, moved to tomorrow (CAP-101). */
+	isLate?: boolean;
 };
 
 export type PlanRow = {
@@ -184,10 +186,17 @@ const GRACE_PERIOD_DAYS = 25;
 /**
  * Expands Plan amounts into dated items after `today`. A row lands on its day of month, clamped
  * to the month's last day; with no day, revenue lands on the 1st and everything else on the last.
+ * `skipMonth` (YYYY-MM) is left to `thisMonthItems`, which knows what is already paid.
  */
-export function planItemsFor(rows: PlanRow[], today: string, through: string): PlanItem[] {
+export function planItemsFor(
+	rows: PlanRow[],
+	today: string,
+	through: string,
+	skipMonth?: string,
+): PlanItem[] {
 	const items: PlanItem[] = [];
 	for (const month of monthsBetween(addDays(today, 1), through)) {
+		if (month === skipMonth) continue;
 		for (const row of rows) {
 			const amount = row.amounts.get(month) ?? 0;
 			const date = rowDate(row, month);
@@ -195,24 +204,33 @@ export function planItemsFor(rows: PlanRow[], today: string, through: string): P
 			if (amount === 0 || date <= today || date > through || number === null) {
 				continue;
 			}
-			items.push({
-				kind: KIND_BY_SECTION[row.sectionType],
-				sourceId: row.id,
-				name:
-					number && row.installments
-						? `${row.name} · ${number}/${row.installments.count}`
-						: row.name,
-				date,
-				amount: row.sectionType === "revenue" ? Math.abs(amount) : -Math.abs(amount),
-				cardId: row.cardId,
-				savingsAccountId: row.sectionType === "savings" ? row.savingsAccountId : null,
-			});
+			items.push(planRowItem(row, date, amount, installmentName(row, number)));
 		}
 	}
 	return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function rowDate(row: PlanRow, month: string) {
+/** "Name · n/N" for an installment row's month; the plain name otherwise. */
+export function installmentName(row: PlanRow, number: number | null | undefined) {
+	return number && row.installments
+		? `${row.name} · ${number}/${row.installments.count}`
+		: row.name;
+}
+
+/** One dated item for a plan row: signed from Operating cash's side, on its card or Fund. */
+export function planRowItem(row: PlanRow, date: string, amount: number, name: string): PlanItem {
+	return {
+		kind: KIND_BY_SECTION[row.sectionType],
+		sourceId: row.id,
+		name,
+		date,
+		amount: row.sectionType === "revenue" ? Math.abs(amount) : -Math.abs(amount),
+		cardId: row.cardId,
+		savingsAccountId: row.sectionType === "savings" ? row.savingsAccountId : null,
+	};
+}
+
+export function rowDate(row: PlanRow, month: string) {
 	const fallback = row.sectionType === "revenue" ? 1 : lastDayOf(month);
 	return dayIn(month, row.dayOfMonth ?? fallback);
 }

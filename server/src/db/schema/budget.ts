@@ -16,6 +16,8 @@ export const budget = pgTable(
 		month: date("month").notNull(),
 		// Planned Money in Base currency cents.
 		amount: integer("amount").notNull(),
+		// The plan line this row moved into (CAP-97); null until the migration runs.
+		planLineId: uuid("plan_line_id"),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at").defaultNow().notNull(),
 	},

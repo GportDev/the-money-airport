@@ -427,8 +427,34 @@ export type ForecastRow = {
 	cells: Record<number, { plan: number; actual: number | null }>;
 };
 
+/** A Budget group; the Year tab and Budget file plan lines the same way. */
+export type PlanGroup = "income" | "savings" | "fixed" | "flexible" | "non_monthly";
+
+export type PlanLineStatus = "paid" | "late" | "upcoming" | "spending";
+
+/** One plan line in one month: what was planned, what is done, and what is still to come. */
+export type PlanLineMonth = {
+	lineId: string;
+	name: string;
+	categoryId: string | null;
+	group: PlanGroup;
+	sectionType: ForecastSectionType;
+	dayOfMonth: number | null;
+	bankAccountId: string | null;
+	isRecurring: boolean;
+	cadence: Cadence | null;
+	planned: number;
+	status: PlanLineStatus;
+	actual: number;
+	remaining: number;
+	dueDate: string | null;
+	matchedTransactionIds: string[];
+	isMarkedPaid: boolean;
+};
+
 export type ForecastSection = {
 	id: string;
+	key: PlanGroup;
 	name: string;
 	type: ForecastSectionType;
 	sortOrder: number;
@@ -463,6 +489,8 @@ export type ForecastMonthItem = {
 	sourceId: string | null;
 	split?: { bankAccountId: string; name: string; amount: number }[];
 	dueDate?: string;
+	/** A plan line past its day and unpaid, moved to tomorrow. */
+	isLate?: boolean;
 };
 
 export type ForecastMonthLine =

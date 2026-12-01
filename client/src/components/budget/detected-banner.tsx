@@ -10,8 +10,8 @@ import type { RecurringCandidate } from "@/types";
 type Props = { candidates: RecurringCandidate[] };
 
 /**
- * Patterns found in history. Dismiss stores the item inactive so detection stops suggesting it,
- * and it can be switched back on from its drawer.
+ * Recurring charges found in history. Add makes each a Recurring plan line; Dismiss stores it
+ * inactive so detection stops suggesting it.
  */
 export function DetectedBanner({ candidates }: Props) {
 	const create = useCreateRecurring();
@@ -30,7 +30,9 @@ export function DetectedBanner({ candidates }: Props) {
 				isManual: false,
 			});
 			toast.success(
-				isActive ? `${candidate.merchantName} added` : `${candidate.merchantName} dismissed`,
+				isActive
+					? `${candidate.merchantName} added as Recurring`
+					: `${candidate.merchantName} dismissed`,
 			);
 		} catch (_error) {
 			toast.error(`Could not save ${candidate.merchantName}`);
@@ -79,9 +81,9 @@ export function DetectedBanner({ candidates }: Props) {
 								type="button"
 								disabled={create.isPending}
 								onClick={() => void onTrack(candidate, true)}
-								aria-label={`Add ${candidate.merchantName}`}
+								aria-label={`Add ${candidate.merchantName} as Recurring line`}
 							>
-								Add
+								Add as Recurring line
 							</Button>
 						</span>
 					</li>

@@ -1,11 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, gt, gte, lte } from "drizzle-orm";
+import { and, eq, gt, lte } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { isInCashPlan } from "../accounts/accounts.types";
 import { DATABASE } from "../db/db.module";
 import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
-import { forecastCell, forecastOneOff, forecastRow, forecastSection } from "../db/schema/forecast";
+import { forecastOneOff, forecastRow, forecastSection } from "../db/schema/forecast";
 import { goal } from "../db/schema/goal";
 import { loanTerms } from "../db/schema/loan-terms";
 import type { PaymentRule } from "../debt/card-payment";
@@ -22,9 +22,11 @@ import {
 import { SettingsService } from "../settings/settings.service";
 import { type AccountRole, historyReader, type RoleTotals } from "./balance-history";
 import { countedInDebtRowIds } from "./counted-in-debt";
-import { monthKey, todayIso } from "./dates";
+import { todayIso } from "./dates";
 import { installmentsOf } from "./installments";
 import { type LedgerScope, ledgerScope } from "./ledger-scope";
+import { planLineMonth } from "./line-status.query";
+import { planAmounts } from "./plan-amounts";
 import {
 	type CardInput,
 	type CardInstallments,
@@ -37,6 +39,7 @@ import {
 	project,
 	type SectionType,
 } from "./projection";
+import { type ThisMonthStatus, thisMonthItems } from "./this-month-items";
 
 type Account = typeof bankAccount.$inferSelect;
 
@@ -101,12 +104,11 @@ export class ProjectionService {
 		const loans = await this.loans(userId, accounts);
 		const cardIds = new Set(cards.map((card) => card.id));
 		const end = through > today ? through : today;
+		const planRows = await this.planRows(userId, today, end, cardIds, fundHosts, scope);
+		const thisMonth = await this.thisMonthStatuses(userId, scope.currency, today);
 		const items = [
-			...planItemsFor(
-				await this.planRows(userId, today, end, cardIds, fundHosts, scope),
-				today,
-				end,
-			),
+			...planItemsFor(planRows, today, end, today.slice(0, 7)),
+			...thisMonthItems(planRows, thisMonth, today, end),
 			...(await this.oneOffItems(userId, today, end, cardIds, fundHosts, scope)),
 		].sort((a, b) => a.date.localeCompare(b.date));
 		const liabilities = liabilitiesOf(accounts);
@@ -252,28 +254,13 @@ export class ProjectionService {
 			.from(forecastRow)
 			.innerJoin(forecastSection, eq(forecastRow.sectionId, forecastSection.id))
 			.where(eq(forecastRow.userId, userId));
-		const cells = await this.db
-			.select({
-				rowId: forecastCell.forecastRowId,
-				year: forecastCell.year,
-				month: forecastCell.month,
-				amount: forecastCell.amount,
-			})
-			.from(forecastCell)
-			.innerJoin(forecastRow, eq(forecastCell.forecastRowId, forecastRow.id))
-			.where(
-				and(
-					eq(forecastRow.userId, userId),
-					gte(forecastCell.year, Number(today.slice(0, 4))),
-					lte(forecastCell.year, Number(through.slice(0, 4))),
-				),
-			);
-		const amounts = new Map<string, Map<string, number>>();
-		for (const cell of cells) {
-			const byMonth = amounts.get(cell.rowId) ?? new Map<string, number>();
-			byMonth.set(monthKey(cell.year, cell.month), cell.amount);
-			amounts.set(cell.rowId, byMonth);
-		}
+		const amounts = await planAmounts(this.db, this.fx, {
+			userId,
+			base: scope.currency,
+			fromYear: Number(today.slice(0, 4)),
+			toYear: Number(through.slice(0, 4)),
+			lines: rows.map(({ row }) => row),
+		});
 		const countedInDebt = await countedInDebtRowIds(this.db, userId);
 		return rows
 			.filter(({ row }) => !countedInDebt.has(row.id) && scope.includesPayFrom(row.bankAccountId))
@@ -288,6 +275,17 @@ export class ProjectionService {
 				amounts: amounts.get(row.id) ?? new Map(),
 				installments: installmentsOf(row),
 			}));
+	}
+
+	/** Each plan line's status this month, so Paid lines stop projecting (CAP-101). */
+	private async thisMonthStatuses(userId: string, base: string, today: string) {
+		const lines = await planLineMonth(this.db, this.fx, {
+			userId,
+			base,
+			month: today.slice(0, 7),
+			today,
+		});
+		return new Map<string, ThisMonthStatus>(lines.map((line) => [line.lineId, line]));
 	}
 
 	/** Only expected One-offs project; done ones are already in balances. */

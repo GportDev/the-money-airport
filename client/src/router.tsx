@@ -13,11 +13,16 @@ import { GoalsPage } from "@/pages/goals";
 import { InvestmentsPage } from "@/pages/investments";
 import { LoginPage } from "@/pages/login";
 import { NotFoundPage } from "@/pages/not-found";
-import { RecurringPage } from "@/pages/recurring";
 import { ReportsPage } from "@/pages/reports";
 import { SettingsPage } from "@/pages/settings";
 import { SignupPage } from "@/pages/signup";
 import { TransactionsPage } from "@/pages/transactions";
+
+/** The Recurring page folded into Budget's Recurring filter (CAP-100); old links keep their month. */
+function recurringTarget(url: string) {
+	const month = new URL(url).searchParams.get("month");
+	return month ? `/budget?filter=recurring&month=${month}` : "/budget?filter=recurring";
+}
 
 /** The Cash Flow page merged into the Forecast Month; old links keep their month. */
 function cashFlowTarget(url: string) {
@@ -60,7 +65,10 @@ export const router = createBrowserRouter([
 									{ path: "/transactions", element: <TransactionsPage /> },
 									{ path: "/reports", element: <ReportsPage /> },
 									{ path: "/budget", element: <BudgetPage /> },
-									{ path: "/recurring", element: <RecurringPage /> },
+									{
+										path: "/recurring",
+										loader: ({ request }) => redirect(recurringTarget(request.url)),
+									},
 									{ path: "/goals", element: <GoalsPage /> },
 									{ path: "/investments", element: <InvestmentsPage /> },
 									{ path: "/forecast", element: <ForecastPage /> },

@@ -146,6 +146,7 @@ export function monthItem(item: PlanItem, names: Map<string, string>): ForecastM
 		amount: item.amount,
 		sourceId: item.sourceId,
 		...(item.dueDate ? { dueDate: item.dueDate } : {}),
+		...(item.isLate ? { isLate: true } : {}),
 		...(item.split
 			? {
 					split: item.split.map((part) => ({

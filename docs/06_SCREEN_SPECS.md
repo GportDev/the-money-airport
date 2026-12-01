@@ -209,31 +209,16 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Groups list planned Categories. **Show unbudgeted** (`?unbudgeted=show`) reveals every Category with no plan this month, ones with spend first, so any can be opened to set a first plan. Group header Actual counts unplanned spend too.
 - Saving or removing a plan, copying, and the copy-forward toggle each show a toast.
 - Right panel: large left-to-budget callout; tabs Summary / Income / Expenses; group progress bars (same as Dashboard widget).
+- **Plan lines** (CAP-57): under each Category row, its lines this month (list "{Category} lines"): name, day ("10th"), a Recurring badge with cadence, a status badge (Paid green, Late red, Upcoming grey, "$150 of $400 spent" for no-day lines), and planned. A Category's Planned is the sum of its lines.
+- **Add line** (header button, and "Add line to {Category}" in the Category drawer) → drawer: Name, Category, Amount, Day of month (optional), Paid from (Operating cash or a cash/credit account), Recurring checkbox → cadence, or "Every month of {year}" → toast "{name} added".
+- Line click → drawer: Status, Planned (edits this month), Paid so far, Still to come; **Mark paid** / **Undo mark paid**, **Skip this month** (amount 0 this month only), **Delete line** (confirm). Each shows a toast.
+- Toolbar: **All lines | Recurring** (`?filter=recurring`). Recurring shows only Recurring lines by day with the month's total, and a banner "Found N recurring charges" with **Add as Recurring line** (toast "{name} added as Recurring") or Dismiss. Empty: "No recurring bills this month" with Add line.
 
 ---
 
-## S7 — Recurring
+## S7 — Recurring (folded into Budget)
 
-**Route:** `/recurring`
-
-### Layout
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  Recurring     $702 remaining due this month         [+ Add] │
-│                                                              │
-│  logo  Citi Card     Every month    in 15 days      $200.00  │
-│  logo  Google        Every month    in 18 days       $13.99  │
-│  logo  Verizon       Every month    in 22 days       $80.00  │
-└──────────────────────────────────────────────────────────────┘
-```
-
-### Behavior
-
-- Timeline list sorted by `nextDate`. Summary: remaining due vs already paid this month.
-- Row click → drawer: edit amount/cadence, mark paid, skip, deactivate. Mark paid / skip do not insert a Transaction.
-- **+ Add** → manual recurring drawer.
-- Detection: banner when `/recurring/detect` finds candidates to confirm.
+**Route:** `/recurring` redirects to `/budget?filter=recurring` (keeps `?month`). Recurring is a label on Budget's plan lines (S6); the sidebar has no Recurring link. The Dashboard Recurring widget links to the filter.
 
 ---
 
@@ -332,8 +317,8 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Year navigator. Summary **cards** (not a summary spreadsheet row).
 - Projected balance chart (Operating cash, month-end). Current month highlighted; past actuals solid, projections dashed. Safety buffer as a thin horizontal line. Shortfall callout lists days below the buffer; clicking one opens that Month.
 - Collapsible card groups. Each item: name, typical monthly amount, sparkline or month chips — **not** an editable 12-column matrix. Items paid from a card show the card's logo; savings items pointing at a Fund show the Fund name.
-- One-offs sit under their section with date, amount, and an Expected / Done / Cancelled badge.
-- Click item → drawer: per-month Plan amounts + "copy to all months", day of month, pay-from account, Fund (savings). Add/delete item from section header / row action; **+ One-off** in each section header. **Add from categories** and **Add from recurring** are one-shot seeds.
+- One-offs sit under their group (Income, Savings, Fixed, or Flexible) with date, amount, and an Expected / Done / Cancelled badge.
+- Click item → drawer: per-month Plan amounts + "copy to all months", day of month, pay-from account, Fund (savings). Add/delete item from section header / row action; **+ One-off** in each section header. Lines are grouped like Budget: Income, Savings, Fixed, Flexible, Non-monthly (CAP-101); the Year tab and Budget edit the same amounts, so there are no seed buttons.
 - Debt section is read-only: card payments, loan payments, Payback per month. Row click → Debt tab focused on that liability.
 - Past months: chart draws Plan (dashed) and Actual (solid) when Actuals exist.
 - Confirm dialog for delete.
@@ -364,6 +349,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - "Month at a glance" chart: in bars above zero, out bars below, planned bars lighter after today; Operating cash line solid through today and dashed after; Safety buffer line, Today marker, shortfall dots; Daily / Weekly toggle (`view=weekly`). Clicking a day scrolls the ledger to it.
 - Shortfall callout: first day below the buffer, how far below, how many days; "Show" scrolls to it.
 - "Every in and out" ledger: Opening balance row, date groups (header: date and net), each line with its kind tag and **the balance after it**, a Today divider, Closing balance row. Transaction lines open the transaction drawer; plan lines open their row or One-off drawer; card, loan, and Payback lines open the Debt tab. "Jump to today" in the current month.
+- After today this month, plan lines follow their status (CAP-101): Paid lines are gone, a Late line sits on tomorrow with a red **Late** badge, and a no-day line's remainder shows once per remaining week as "{name} · week of Dec 8".
 - Notices for cards that owe Money with no due date. Empty states: no Operating cash accounts (link to Accounts), nothing in or out (Add a transaction).
 
 ### Debt — Layout

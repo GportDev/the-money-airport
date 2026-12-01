@@ -163,12 +163,20 @@ _Avoid_: all Plaid TRANSFER_* as Transfers; cross-currency auto-pairs in V1
 ### Planning
 
 **Budget**:
-Planned Money per Category per month, in Base currency. Left to budget = income planned − expense planned. Copy-forward copies planned amounts to the next month. There is no remaining/overage rollover in V1.
+The month's plan, read by Category: a Category's planned Money is the sum of its Plan lines that month, in Base currency. Groups: Income, Savings, Fixed, Flexible, Non-monthly (from the Category). Setting a Category's planned amount keeps its other lines and puts the rest on the Category's own line (the one named after it, with no day). Left to budget = income planned − expense planned. Copy-forward copies non-Recurring lines to the next month. There is no remaining/overage rollover in V1.
 _Avoid_: rollover, envelope carry, zero-based as a religion name
 
-**RecurringItem**:
-A detected or manual bill/subscription with a merchant, cadence, and next date. Mark paid and skip advance the schedule only; they do not insert a Transaction.
-_Avoid_: bill as a separate entity, paid Transaction created by the app
+**Recurring**:
+A label on a Plan line, not a separate thing: the line has a merchant, cadence (weekly, monthly, yearly), next date, and an active flag, and fills its months from the cadence (a month the User edited keeps the edit). Detection suggests charges that look recurring; adding one makes a Recurring line. Mark paid records the month paid without inserting a Transaction. Replaces the old RecurringItem.
+_Avoid_: RecurringItem, bill as a separate entity, paid Transaction created by the app
+
+**Paid**:
+A dated Plan line's month once a matching Transaction posts (Recurring: its merchant, and BankAccount when set; others: its Category, amount within 10%, date within 7 days) or the User marks it paid. One Transaction pays at most one line. A Paid line projects nothing.
+_Avoid_: settled, cleared
+
+**Late**:
+A dated Plan line whose day has passed this month without being Paid. The Forecast Month projects it tomorrow, tagged Late.
+_Avoid_: overdue (for plan lines), missed
 
 **Goal**:
 A save-up or pay-down target. Funding is either **accounts** (progress is the real balances of associated BankAccounts, converted to Base at the latest rate) or **fund** (see Fund). Pay-down Goals are always accounts-funded.
@@ -186,9 +194,9 @@ _Avoid_: envelope, virtual account, sub-account
 A dated deposit, withdrawal, or interest amount on a Fund, in the host's currency. It may point at the Transaction that moved the Money (usually a `savings_transfer`). Entered by the User, created from a Transaction, or created by the interest split.
 _Avoid_: allocation, contribution ledger
 
-**ForecastRow**:
-A named line in a year plan (revenue, savings, fixed expense, or variable expense). It may point at a Category, a RecurringItem, both, or neither. It has a **pay-from** BankAccount (default: Operating cash). A row paid from a credit card adds to that card's projected balance instead of Operating cash; the card's payment then leaves Operating cash on its due date. A savings row may point at a Fund, so its deposits grow that Fund. A row may be paid in **installments** (a count and the month of the first): it plans only those months, each named "n/N" ("Car installment · 32/33"), and ends after the last.
-_Avoid_: spreadsheet row, forecast cell as the plan’s identity
+**Plan line**:
+A named line in the plan, stored as a `forecast_row`: one model behind Budget, Recurring, and the Forecast Year tab. It has a Category (its Budget group follows from it), an optional day of month, an amount per month, and may be Recurring. A line with no day is spending: it shares its Category's actual for the month, and what is left of its plan spreads over the month's remaining weeks. A line may link a Recurring line to read that merchant's Actuals. It has a **pay-from** BankAccount (default: Operating cash). A row paid from a credit card adds to that card's projected balance instead of Operating cash; the card's payment then leaves Operating cash on its due date. A savings row may point at a Fund, so its deposits grow that Fund. A row may be paid in **installments** (a count and the month of the first): it plans only those months, each named "n/N" ("Car installment · 32/33"), and ends after the last.
+_Avoid_: ForecastRow (old name), spreadsheet row, forecast cell as the plan’s identity
 
 **One-off**:
 A single dated plan item (expected reimbursement, planned withdrawal, a one-time bill). Status `expected`, `done`, or `cancelled`. It becomes `done` when a matching Transaction arrives (same sign, amount within 5%, date within 7 days) or when the User marks it.
@@ -211,11 +219,11 @@ Interest the plan expects a liability to add next period: for a card, the unpaid
 _Avoid_: finance charge as stored data
 
 **Plan amount**:
-The User-entered Money on a ForecastRow for a given month. Stored. Always the plan, even for past months.
+The Money on a Plan line for a given month: the User's stored amount, or for a Recurring line with none stored, what its cadence gives. Always the plan, even for past months.
 _Avoid_: is_actual on the stored amount
 
 **Actual**:
-Money summed from matching Transactions at read time. If a RecurringItem is set on the ForecastRow, match that merchant (and BankAccount when set). Otherwise match the Category. A row with neither has no Actuals.
+Money summed from matching Transactions at read time. A Recurring line, or a line linked to one, matches that merchant (and BankAccount when set). Otherwise match the Category. A line with neither has no Actuals.
 _Avoid_: overwriting the Plan amount with Actuals
 
 ### Out of V1

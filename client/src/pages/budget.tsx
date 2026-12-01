@@ -1,40 +1,56 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { BudgetColumnLabels } from "@/components/budget/budget-column-labels";
-import { BudgetGroup } from "@/components/budget/budget-group";
+import { BudgetFilterToolbar, parseBudgetFilter } from "@/components/budget/budget-filter";
+import { BudgetGroups } from "@/components/budget/budget-groups";
 import { BudgetSettingsMenu } from "@/components/budget/budget-settings-menu";
 import { BudgetSkeleton } from "@/components/budget/budget-skeleton";
+import { DetectedBanner } from "@/components/budget/detected-banner";
 import { NoBudgetPlans } from "@/components/budget/no-budget-plans";
+import { RecurringLines } from "@/components/budget/recurring-lines";
 import { UnbudgetedList } from "@/components/budget/unbudgeted-list";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { AddPlanLineDrawer } from "@/components/drawers/add-plan-line-drawer";
 import { BudgetCategoryDrawer } from "@/components/drawers/budget-category-drawer";
+import { PlanLineDrawer } from "@/components/drawers/plan-line-drawer";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { QueryError } from "@/components/ui/query-error";
-import { useBudgetMonth, useCopyPreviousBudget } from "@/hooks/use-budgets";
+import { useBudgetLines, useBudgetMonth, useCopyPreviousBudget } from "@/hooks/use-budgets";
 import { useUpdateSettings } from "@/hooks/use-dashboard";
+import { useRecurringCandidates } from "@/hooks/use-recurring";
 import { useSettings } from "@/hooks/use-settings";
 import { hasNoPlans } from "@/lib/budget";
 import { monthLabel, monthStart, parseMonth, shiftMonth } from "@/lib/month";
 import type { BudgetCategoryRow } from "@/types";
 
+/** Closed, open with an optional Category picked, or open for a new line. */
+type AddLineState = { categoryId: string | null } | null;
+
 export function BudgetPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { year, month } = parseMonth(searchParams.get("month"));
 	const isUnbudgetedShown = searchParams.get("unbudgeted") === "show";
+	const filter = parseBudgetFilter(searchParams.get("filter"));
 	const budget = useBudgetMonth(year, month);
+	const lines = useBudgetLines(year, month);
 	const settings = useSettings();
 	const updateSettings = useUpdateSettings();
 	const copyPrevious = useCopyPreviousBudget();
 	const [openRow, setOpenRow] = useState<BudgetCategoryRow | null>(null);
+	const [openLineId, setOpenLineId] = useState<string | null>(null);
+	const [addLine, setAddLine] = useState<AddLineState>(null);
 	const [isCopyConfirmOpen, setCopyConfirmOpen] = useState(false);
 
 	const [previousYear, previousMonth] = shiftMonth(year, month, -1).split("-").map(Number);
 	const previousName = monthLabel(previousYear ?? year, previousMonth ?? month, "month");
 	const data = budget.data;
 	const currency = data?.baseCurrency ?? "USD";
+	const monthLines = lines.data ?? [];
+	const openLine = monthLines.find((line) => line.lineId === openLineId);
 
 	function patchParams(mutate: (next: URLSearchParams) => void) {
 		setSearchParams((current) => {
@@ -79,12 +95,25 @@ export function BudgetPage() {
 						patchParams((next) => next.set("month", shiftMonth(year, month, delta)))
 					}
 				/>
+				<Button type="button" onClick={() => setAddLine({ categoryId: null })}>
+					<Plus aria-hidden className="size-4" />
+					Add line
+				</Button>
 				<BudgetSettingsMenu
 					isCopyForward={settings.data?.budgetCopyForward ?? false}
 					onCopyPrevious={() => setCopyConfirmOpen(true)}
 					onCopyForwardChange={(next) => void onCopyForwardChange(next)}
 				/>
 			</PageHeader>
+			<BudgetFilterToolbar
+				value={filter}
+				onChange={(next) =>
+					patchParams((params) => {
+						if (next === "recurring") params.set("filter", "recurring");
+						else params.delete("filter");
+					})
+				}
+			/>
 
 			{budget.isError ? (
 				<QueryError
@@ -101,7 +130,17 @@ export function BudgetPage() {
 				</output>
 			) : null}
 
-			{data ? (
+			{data && filter === "recurring" ? (
+				<div className="flex flex-col gap-4">
+					<RecurringSuggestions />
+					<RecurringLines
+						lines={monthLines}
+						currency={currency}
+						onOpen={(line) => setOpenLineId(line.lineId)}
+						onAdd={() => setAddLine({ categoryId: null })}
+					/>
+				</div>
+			) : data ? (
 				<div className="flex flex-col gap-4">
 					{hasNoPlans(data) ? (
 						<NoBudgetPlans
@@ -111,26 +150,12 @@ export function BudgetPage() {
 						/>
 					) : null}
 					<BudgetColumnLabels />
-					{data.groups
-						.filter((group) => group.key === "income")
-						.map((group) => (
-							<BudgetGroup key={group.key} group={group} currency={currency} onOpen={setOpenRow} />
-						))}
-					<section aria-labelledby="budget-expenses-heading" className="flex flex-col gap-3">
-						<h2 id="budget-expenses-heading" className="text-sm font-medium text-muted-foreground">
-							Expenses
-						</h2>
-						{data.groups
-							.filter((group) => group.key !== "income")
-							.map((group) => (
-								<BudgetGroup
-									key={group.key}
-									group={group}
-									currency={currency}
-									onOpen={setOpenRow}
-								/>
-							))}
-					</section>
+					<BudgetGroups
+						budget={data}
+						lines={monthLines}
+						onOpen={setOpenRow}
+						onOpenLine={(line) => setOpenLineId(line.lineId)}
+					/>
 					<Button
 						variant="outline"
 						type="button"
@@ -153,6 +178,26 @@ export function BudgetPage() {
 				<BudgetSkeleton />
 			) : null}
 
+			{openLine ? (
+				<PlanLineDrawer
+					key={openLine.lineId}
+					line={openLine}
+					year={year}
+					month={month}
+					monthName={monthLabel(year, month)}
+					currency={currency}
+					onClose={() => setOpenLineId(null)}
+				/>
+			) : null}
+			{addLine ? (
+				<AddPlanLineDrawer
+					year={year}
+					month={month}
+					monthName={monthLabel(year, month)}
+					categoryId={addLine.categoryId}
+					onClose={() => setAddLine(null)}
+				/>
+			) : null}
 			{openRow ? (
 				<BudgetCategoryDrawer
 					key={openRow.categoryId}
@@ -161,6 +206,10 @@ export function BudgetPage() {
 					monthName={monthLabel(year, month)}
 					currency={currency}
 					onClose={() => setOpenRow(null)}
+					onAddLine={() => {
+						setOpenRow(null);
+						setAddLine({ categoryId: openRow.categoryId });
+					}}
 				/>
 			) : null}
 			{isCopyConfirmOpen ? (
@@ -173,4 +222,10 @@ export function BudgetPage() {
 			) : null}
 		</>
 	);
+}
+
+/** Recurring charges found in history that no line tracks yet. */
+function RecurringSuggestions() {
+	const candidates = useRecurringCandidates();
+	return <DetectedBanner candidates={candidates.data ?? []} />;
 }

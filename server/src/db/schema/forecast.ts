@@ -1,4 +1,6 @@
 import {
+	type AnyPgColumn,
+	boolean,
 	date,
 	index,
 	integer,
@@ -43,8 +45,12 @@ export const forecastRow = pgTable(
 			.references(() => user.id, { onDelete: "cascade" }),
 		name: text("name").notNull(),
 		categoryId: uuid("category_id").references(() => category.id, { onDelete: "set null" }),
-		// Actuals match this merchant instead of the Category when set (PRD F12.9).
+		// Legacy link read only by the plan-line migration (CAP-97); dropped with recurring_item.
 		recurringItemId: uuid("recurring_item_id").references(() => recurringItem.id, {
+			onDelete: "set null",
+		}),
+		// Actuals match this Recurring line's merchant instead of the Category (PRD F12.9).
+		recurringLineId: uuid("recurring_line_id").references((): AnyPgColumn => forecastRow.id, {
 			onDelete: "set null",
 		}),
 		dayOfMonth: integer("day_of_month"),
@@ -57,6 +63,17 @@ export const forecastRow = pgTable(
 		// Installments: how many months the row lasts, from `first_installment_month` (YYYY-MM).
 		installmentCount: integer("installment_count"),
 		firstInstallmentMonth: text("first_installment_month"),
+		// Recurring fields: a line with a cadence is Recurring and fills its months from it.
+		merchantName: text("merchant_name"),
+		merchantLogoUrl: text("merchant_logo_url"),
+		// weekly | monthly | yearly
+		cadence: text("cadence"),
+		nextDate: date("next_date"),
+		// Absolute cents per occurrence in the pay-from BankAccount's currency (Base when none).
+		recurringAmount: integer("recurring_amount"),
+		isActive: boolean("is_active").notNull().default(true),
+		isManual: boolean("is_manual").notNull().default(true),
+		lastPaidOn: date("last_paid_on"),
 		sortOrder: integer("sort_order").notNull().default(0),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 	},

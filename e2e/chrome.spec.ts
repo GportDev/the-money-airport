@@ -1,15 +1,7 @@
 import { expect, test } from "./fixtures";
 
 const withPanel = ["/accounts", "/budget", "/goals"];
-const withoutPanel = [
-	"/",
-	"/transactions",
-	"/reports",
-	"/recurring",
-	"/investments",
-	"/forecast",
-	"/settings",
-];
+const withoutPanel = ["/", "/transactions", "/reports", "/investments", "/forecast", "/settings"];
 
 test("footer shows the Free plan over the profile avatar, not Trial or assistant chrome", async ({
 	page,

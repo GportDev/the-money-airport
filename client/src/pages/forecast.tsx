@@ -8,7 +8,6 @@ import { OneOffDrawer } from "@/components/drawers/one-off-drawer";
 import { DebtView } from "@/components/forecast/debt-view";
 import { MonthTransactionDrawer } from "@/components/forecast/month-transaction-drawer";
 import { MonthView } from "@/components/forecast/month-view";
-import { PlanSeedButtons } from "@/components/forecast/plan-seed-buttons";
 import { YearView } from "@/components/forecast/year-view";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
@@ -78,13 +77,10 @@ export function ForecastPage() {
 		<>
 			<PageHeader title="Forecasting">
 				{tab === "year" ? (
-					<>
-						<YearNavigator
-							year={year}
-							onShift={(delta) => patchParams((next) => next.set("year", String(year + delta)))}
-						/>
-						<PlanSeedButtons year={year} />
-					</>
+					<YearNavigator
+						year={year}
+						onShift={(delta) => patchParams((next) => next.set("year", String(year + delta)))}
+					/>
 				) : tab === "month" ? (
 					<>
 						<MonthNavigator

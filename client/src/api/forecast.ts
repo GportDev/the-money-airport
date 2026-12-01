@@ -16,6 +16,7 @@ export type ForecastRowInput = {
 	bankAccountId: string | null;
 	goalId: string | null;
 	recurringItemId?: string | null;
+	categoryId?: string | null;
 };
 
 export type OneOffInput = {
@@ -68,6 +69,8 @@ export function setForecastAmounts({
 	id: string;
 	year: number;
 	amounts: Record<number, number>;
+	/** Spreads the first given amount to every month of the year. */
+	copyToAll?: boolean;
 }) {
 	return api<ForecastRow>(`/forecast/rows/${id}/amounts`, {
 		method: "PUT",
@@ -77,20 +80,6 @@ export function setForecastAmounts({
 
 export function deleteForecastRow(id: string) {
 	return api<{ success: true }>(`/forecast/rows/${id}`, { method: "DELETE" });
-}
-
-export function addRowsFromCategories(year: number) {
-	return api<ForecastRow[]>("/forecast/rows/from-categories", {
-		method: "POST",
-		body: JSON.stringify({ year }),
-	});
-}
-
-export function addRowsFromRecurring(year: number) {
-	return api<ForecastRow[]>("/forecast/rows/from-recurring", {
-		method: "POST",
-		body: JSON.stringify({ year }),
-	});
 }
 
 export function createOneOff(body: OneOffInput & { sectionId: string }) {

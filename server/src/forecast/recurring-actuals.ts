@@ -1,17 +1,17 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { forecastRow } from "../db/schema/forecast";
-import { recurringItem } from "../db/schema/recurring-item";
 import { transaction } from "../db/schema/transaction";
 import type { FxService } from "../fx/fx.service";
 import { monthEndOf } from "./dates";
 
-/** Forecast row id → month → net Base cents of the RecurringItem's merchant. */
+/** Plan line id → month → net Base cents of its Recurring line's merchant. */
 export type ActualsByRow = Map<string, Map<number, number>>;
 
 /**
- * PRD F12.9: a row linked to a RecurringItem reads its Actuals from Transactions with that
- * merchant (and BankAccount, when the item has one), Transfers included, so a card payment counts.
+ * PRD F12.9: a Recurring line, or a line linked to one, reads its Actuals from Transactions with that
+ * merchant (and BankAccount, when the line has one), Transfers included, so a card payment counts.
  */
 export async function recurringActuals(
 	db: PostgresJsDatabase,
@@ -19,6 +19,7 @@ export async function recurringActuals(
 	input: { userId: string; year: number; lastMonth: number; base: string },
 ): Promise<ActualsByRow> {
 	const { userId, year, lastMonth, base } = input;
+	const source = alias(forecastRow, "source");
 	const month = sql<number>`extract(month from ${transaction.date})::int`;
 	const rows = await db
 		.select({
@@ -28,13 +29,20 @@ export async function recurringActuals(
 			amount: sql<string>`sum(${transaction.amount})`,
 		})
 		.from(forecastRow)
-		.innerJoin(recurringItem, eq(recurringItem.id, forecastRow.recurringItemId))
+		.innerJoin(
+			source,
+			and(
+				sql`${source.id} = coalesce(${forecastRow.recurringLineId}, ${forecastRow.id})`,
+				sql`${source.merchantName} is not null`,
+				sql`${source.cadence} is not null`,
+			),
+		)
 		.innerJoin(
 			transaction,
 			and(
 				eq(transaction.userId, userId),
-				sql`lower(coalesce(${transaction.merchantName}, ${transaction.name})) = lower(${recurringItem.merchantName})`,
-				sql`(${recurringItem.bankAccountId} is null or ${transaction.bankAccountId} = ${recurringItem.bankAccountId})`,
+				sql`lower(coalesce(${transaction.merchantName}, ${transaction.name})) = lower(${source.merchantName})`,
+				sql`(${source.bankAccountId} is null or ${transaction.bankAccountId} = ${source.bankAccountId})`,
 				gte(transaction.date, `${year}-01-01`),
 				lte(transaction.date, monthEndOf(year, lastMonth)),
 			),

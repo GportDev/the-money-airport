@@ -24,12 +24,3 @@ export function countdownLabel(daysUntil: number) {
 	const overdue = -daysUntil;
 	return `${overdue} ${overdue === 1 ? "day" : "days"} overdue`;
 }
-
-export type RecurringDraft = { amount: string; cadence: Cadence; nextDate: string };
-
-/** Null when the draft is valid; otherwise the message to show. */
-export function draftError(draft: RecurringDraft, cents: number) {
-	if (!Number.isFinite(cents) || cents <= 0) return "Enter an amount above 0.";
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.nextDate)) return "Pick the next date.";
-	return null;
-}

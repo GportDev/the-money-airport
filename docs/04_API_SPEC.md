@@ -495,6 +495,9 @@ Category and Goal `icon` is a single emoji (skin tones, ZWJ sequences, and flags
 | PATCH | `/budgets/:id` | `{ amount }` | `{ data: Budget }` |
 | DELETE | `/budgets/:id` | — | `{ data: { success: true } }` |
 | POST | `/budgets/copy-previous` | `{ targetMonth (YYYY-MM-01) }` | `{ data: Budget[] }` (201) |
+| GET | `/budgets/lines` | `?year&month` (both required) | `{ data: PlanLineMonth[] }` |
+| POST | `/budgets/lines/:id/paid` | `{ year, month }` | `{ data: PlanLineMonth \| null }` (201) — Mark paid, no Transaction |
+| DELETE | `/budgets/lines/:id/paid` | `?year&month` | `{ data: PlanLineMonth \| null }` — undo Mark paid |
 
 ```typescript
 interface Budget {
@@ -519,8 +522,27 @@ interface BudgetMonth {
   omittedCurrencies: string[];     // no FX rate into Base currency; left out of actuals
 }
 
+interface PlanLineMonth {
+  lineId: string;        // forecast_row id
+  name: string;
+  categoryId: string | null;
+  group: "income" | "savings" | "fixed" | "flexible" | "non_monthly";
+  sectionType: "revenue" | "savings" | "fixed_expense" | "variable_expense";
+  dayOfMonth: number | null;
+  bankAccountId: string | null;
+  isRecurring: boolean;
+  cadence: "weekly" | "monthly" | "yearly" | null;
+  planned: number;       // Base cents this month
+  status: "paid" | "late" | "upcoming" | "spending";
+  actual: number;
+  remaining: number;     // still to come this month
+  dueDate: string | null; // first unpaid scheduled date (dated lines)
+  matchedTransactionIds: string[];
+  isMarkedPaid: boolean;
+}
+
 interface BudgetCategoryRow {
-  id: string | null;     // budget id; null if unbudgeted
+  id: string | null;     // the cell on the Category's own line this month; null when it has none
   categoryId: string;
   categoryName: string;
   categoryIcon: string;
@@ -539,11 +561,16 @@ interface BudgetCategoryRow {
 - POST on a Category that already has a plan that month replaces its amount (upsert). A `categoryId` the User does not own returns 404; so do PATCH and DELETE on another User's Budget.
 - `copy-previous` copies the previous month's plans into Categories with no plan in the target month. Existing plans are kept. Returns only the created rows (`[]` when there was nothing to copy).
 - Copy-forward (`budgetCopyForward` in Settings): GET on the current or a later month with no plans copies the latest earlier month that has plans. Past months never auto-fill. No rollover.
-- Deleting a Category deletes its Budgets.
+- Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. A Budget `id` is that own line's month cell.
+- `copy-previous` and copy-forward copy non-Recurring, non-installment lines.
+- `/budgets/lines` returns every line with an amount (or a Mark paid) that month. Status rules: CONTEXT **Paid** / **Late**; no-day lines read `spending` and share their Category's actual by planned amount. Another User's line id returns 404 on Mark paid.
+- Deleting a Category keeps its lines with no Category.
 
 ---
 
 ## Recurring — `/api/recurring`
+
+Recurring bills are plan lines with a cadence (CAP-97); `id` is the line's `forecast_row` id. These routes feed Budget's Recurring filter, Add line, detection, and the Dashboard widget. Mark paid also records that month in `plan_line_payment`.
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
@@ -729,10 +756,8 @@ Click-through uses `GET /transactions` with category + date filters in a drawer 
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| POST | `/forecast/rows` | `{ sectionId, name, dayOfMonth?, defaultAmount?, categoryId?, recurringItemId?, bankAccountId?, goalId? }` | `{ data: ForecastRow }` |
+| POST | `/forecast/rows` | `{ sectionId, name, dayOfMonth?, defaultAmount?, categoryId?, recurringItemId?, bankAccountId?, goalId? }` | `{ data: ForecastRow }` | `recurringItemId` is a Recurring line's id (CAP-97); the line reads that merchant's Actuals |
 | PATCH | `/forecast/rows/:id` | `{ name?, dayOfMonth?, sortOrder?, categoryId?, recurringItemId?, bankAccountId?, goalId?, installments?: { count (1–600), firstMonth: "YYYY-MM" } \| null }` | `{ data: ForecastRow }` | `bankAccountId` null = Operating cash; `goalId` savings rows only, must be a Fund. Setting `installments` clears Plan amounts after the last installment month; the row's DTO carries `installments: { count, firstMonth, lastMonth } \| null`. Amounts after the last month are ignored on PUT amounts |
-| POST | `/forecast/rows/from-categories` | `{ year }` | `{ data: ForecastRow[] }` | One-shot seed; skip Uncategorized and existing category links |
-| POST | `/forecast/rows/from-recurring` | `{ year }` | `{ data: ForecastRow[] }` | One row per active RecurringItem not yet linked, with `year`'s Plan amounts from its cadence (in Base). Category maps like from-categories; none → fixed expense |
 | PUT | `/forecast/rows/:id/amounts` | `{ year, amounts: Record<number, number>, copyToAll?: boolean }` | `{ data: ForecastRow }` |
 | DELETE | `/forecast/rows/:id` | — | `{ success }` |
 

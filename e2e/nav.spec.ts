@@ -8,7 +8,6 @@ const navItems = [
 	{ name: "Transactions", path: "/transactions" },
 	{ name: "Reports", path: "/reports" },
 	{ name: "Budget", path: "/budget" },
-	{ name: "Recurring", path: "/recurring" },
 	{ name: "Goals", path: "/goals" },
 	{ name: "Investments", path: "/investments" },
 	{ name: "Forecasting", path: "/forecast" },
@@ -28,6 +27,14 @@ test("each sidebar item changes the path and page title", async ({ page }) => {
 		await expect(page).toHaveURL(item.path);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(item.name);
 	}
+});
+
+test("old Recurring links land on Budget's Recurring filter", async ({ page }) => {
+	await page.goto("/recurring?month=2026-10");
+	await expect(page).toHaveURL(/\/budget\?filter=recurring&month=2026-10$/);
+	await expect(page.getByRole("radio", { name: "Recurring", checked: true })).toBeVisible();
+	await page.goto("/recurring");
+	await expect(page).toHaveURL(/\/budget\?filter=recurring$/);
 });
 
 test("old Cash Flow links land on the Forecast Month", async ({ page }) => {

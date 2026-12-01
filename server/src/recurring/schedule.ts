@@ -35,3 +35,20 @@ export function occurrencesThrough(nextDate: string, cadence: Cadence, through: 
 	}
 	return dates;
 }
+
+/** Scheduled dates in `year`, extending the schedule back and forward from `nextDate`. */
+export function occurrencesInYear(nextDate: string, cadence: Cadence, year: number) {
+	const start = `${year}-01-01`;
+	const end = `${year}-12-31`;
+	const step = (date: string, direction: 1 | -1) =>
+		cadence === "weekly"
+			? addDays(date, 7 * direction)
+			: addMonths(date, (cadence === "monthly" ? 1 : 12) * direction);
+	let date = nextDate;
+	while (date > start) date = step(date, -1);
+	const dates: string[] = [];
+	for (; date <= end; date = step(date, 1)) {
+		if (date >= start) dates.push(date);
+	}
+	return dates;
+}

@@ -1,13 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	createRecurring,
-	deleteRecurring,
-	detectRecurring,
-	getRecurring,
-	markRecurringPaid,
-	skipRecurring,
-	updateRecurring,
-} from "@/api/recurring";
+import { createRecurring, detectRecurring, getRecurring } from "@/api/recurring";
+import { invalidatePlan } from "@/lib/invalidate";
 
 const STALE_TIME = 5 * 60 * 1000;
 
@@ -28,35 +21,15 @@ export function useRecurringCandidates() {
 	});
 }
 
-/** RecurringItems feed the Dashboard widget and Forecast rows linked to them. */
+/** Recurring bills are plan lines, so Budget, Forecasting, and the Dashboard all change. */
 function useRecurringMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: fn,
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["recurring"] });
-			void client.invalidateQueries({ queryKey: ["dashboard"] });
-			void client.invalidateQueries({ queryKey: ["forecast"] });
-		},
+		onSuccess: () => invalidatePlan(client),
 	});
 }
 
 export function useCreateRecurring() {
 	return useRecurringMutation(createRecurring);
-}
-
-export function useUpdateRecurring() {
-	return useRecurringMutation(updateRecurring);
-}
-
-export function useMarkRecurringPaid() {
-	return useRecurringMutation(markRecurringPaid);
-}
-
-export function useSkipRecurring() {
-	return useRecurringMutation(skipRecurring);
-}
-
-export function useDeleteRecurring() {
-	return useRecurringMutation(deleteRecurring);
 }

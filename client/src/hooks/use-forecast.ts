@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-	addRowsFromCategories,
-	addRowsFromRecurring,
 	createForecastRow,
 	createOneOff,
 	deleteForecastRow,
@@ -18,6 +16,7 @@ import {
 	updateForecastRow,
 	updateOneOff,
 } from "@/api/forecast";
+import { invalidatePlan } from "@/lib/invalidate";
 
 const STALE_TIME = 5 * 60 * 1000;
 
@@ -51,7 +50,7 @@ function useForecastMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResul
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: fn,
-		onSuccess: () => client.invalidateQueries({ queryKey: ["forecast"] }),
+		onSuccess: () => invalidatePlan(client),
 	});
 }
 
@@ -69,14 +68,6 @@ export function useSetForecastAmounts() {
 
 export function useDeleteForecastRow() {
 	return useForecastMutation(deleteForecastRow);
-}
-
-export function useAddRowsFromCategories() {
-	return useForecastMutation(addRowsFromCategories);
-}
-
-export function useAddRowsFromRecurring() {
-	return useForecastMutation(addRowsFromRecurring);
 }
 
 export function useCreateOneOff() {

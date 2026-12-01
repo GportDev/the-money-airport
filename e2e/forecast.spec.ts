@@ -142,17 +142,18 @@ unsigned("forecast APIs reject an unauthenticated request", async ({ request }) 
 	expect((await request.get(`${API}/forecast/one-offs?year=2027`)).status()).toBe(401);
 });
 
-test("a new plan starts with Revenue, Savings, Fixed and Variable expense sections", async ({
+test("the Year plan groups lines by Budget group: Income, Savings, Fixed, Flexible, Non-monthly", async ({
 	page,
 }) => {
 	const list = await sections(page, NEXT.year);
 	signedExpect(list.map((section) => [section.name, section.type])).toEqual([
-		["Revenue", "revenue"],
+		["Income", "revenue"],
 		["Savings", "savings"],
-		["Fixed expenses", "fixed_expense"],
-		["Variable expenses", "variable_expense"],
+		["Fixed", "fixed_expense"],
+		["Flexible", "variable_expense"],
+		["Non-monthly", "variable_expense"],
 	]);
-	signedExpect((await sections(page, NEXT.year)).length).toBe(4);
+	signedExpect((await sections(page, NEXT.year)).length).toBe(5);
 });
 
 test("copying a plan amount to all months sets every month and the typical amount", async ({
@@ -389,7 +390,7 @@ test("Year tab: a row drawer sets installments and the row shows when it ends", 
 	});
 	await setAmounts(page, id, { year: NEXT.year, amounts: { [NEXT.month]: 70_900 } });
 	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
-	const fixed = page.getByRole("region", { name: "Fixed expenses" });
+	const fixed = page.getByRole("region", { name: "Fixed" });
 	await fixed.getByRole("button", { name: /Italian Citizenship/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Italian Citizenship" });
 	await drawer.getByRole("checkbox", { name: "Installments" }).click();
@@ -551,28 +552,6 @@ test("past months show Actuals from the row's Category", async ({ page }) => {
 	signedExpect(row?.cells[String(LAST.month)]).toEqual({ plan: 0, actual: 4_500 });
 });
 
-test("Add from categories seeds rows once and skips Uncategorized", async ({ page }) => {
-	const res = await page.request.post(`${API}/forecast/rows/from-categories`, {
-		data: { year: NEXT.year },
-	});
-	signedExpect(res.status()).toBe(201);
-	const list = await sections(page, NEXT.year);
-	const names = (type: SectionType) =>
-		list.find((section) => section.type === type)?.rows.map((row) => row.name) ?? [];
-	signedExpect(names("revenue")).toContain("Salary");
-	signedExpect(names("fixed_expense")).toContain("Housing");
-	signedExpect(names("variable_expense")).toContain("Groceries");
-	signedExpect(names("savings")).toEqual(["Savings Transfer"]);
-	signedExpect(list.flatMap((section) => section.rows.map((row) => row.name))).not.toContain(
-		"Uncategorized",
-	);
-
-	const again = await page.request.post(`${API}/forecast/rows/from-categories`, {
-		data: { year: NEXT.year },
-	});
-	signedExpect(((await again.json()) as { data: unknown[] }).data).toEqual([]);
-});
-
 test("turning off In cash plan takes a checking account out of Operating cash", async ({
 	page,
 }) => {
@@ -669,8 +648,8 @@ test("another User cannot read or change this plan", async ({ page }) => {
 
 test("Year tab: add an item and set its amounts in the drawer", async ({ page }) => {
 	await page.goto(`/forecast?tab=year&year=${NEXT.year}`);
-	const fixed = page.getByRole("region", { name: "Fixed expenses" });
-	await fixed.getByRole("button", { name: "Add item to Fixed expenses" }).click();
+	const fixed = page.getByRole("region", { name: "Fixed" });
+	await fixed.getByRole("button", { name: "Add item to Fixed" }).click();
 
 	const drawer = page.getByRole("dialog", { name: "New item" });
 	await drawer.getByLabel("Name").fill("Rent");

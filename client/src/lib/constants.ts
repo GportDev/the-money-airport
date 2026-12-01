@@ -5,7 +5,6 @@ export const NAV_ITEMS = [
 	{ name: "Transactions", path: "/transactions" },
 	{ name: "Reports", path: "/reports" },
 	{ name: "Budget", path: "/budget" },
-	{ name: "Recurring", path: "/recurring" },
 	{ name: "Goals", path: "/goals" },
 	{ name: "Investments", path: "/investments" },
 	{ name: "Forecasting", path: "/forecast" },

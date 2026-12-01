@@ -158,6 +158,11 @@ Collapsible category groups with progress bars and a live summary panel. Month i
 | F6.7 | "Copy from previous month" (manual) plus a copy-forward preference that copies planned amounts when the month changes. No remaining/overage rollover in V1. "Show unbudgeted" reveals categories with spend but no plan. |
 | F6.8 | **Right summary panel:** large "Left to budget" (or over) callout; tabs Summary / Income / Expenses; Fixed / Flexible / Non-Monthly progress bars matching the Dashboard widget. |
 | F6.9 | Income remaining is surplus (Actual − Planned when income); expense remaining is Planned − Actual. |
+| F6.10 | **Plan lines** (CAP-57): a Category's Planned is the sum of its lines for the month. Each Category lists its lines under it: name, day, **Recurring** label with cadence, planned, and a status badge (Paid · Late · Upcoming · "$150 of $400 spent"). Setting a Category's Planned keeps its other lines and puts the rest on its own line. |
+| F6.11 | **Add line** (header, and from a Category's drawer): name, Category, amount, day (optional), paid from, Recurring on/off (cadence), and "every month of the year" for a non-Recurring line. |
+| F6.12 | A line's drawer: edit this month's amount, **Mark paid** (no Transaction inserted) or undo it, **Skip this month** (amount 0 for this month only), **Delete line** (confirm). |
+| F6.13 | Toolbar filter **Recurring** (`?filter=recurring`): only Recurring lines, by day, with the month's Recurring total, plus a banner of recurring charges found in history, each with **Add as Recurring line** or Dismiss. |
+| F6.14 | Status (Paid, Late, spending) comes from Transactions matched at read time; see CONTEXT **Paid** and **Late**. |
 
 ### F7 — Cash Flow (merged into F12 Month)
 
@@ -181,7 +186,7 @@ Visual overview of financial health. Charts first; tables only as supporting ran
 
 ### F9 — Recurring
 
-Upcoming bills and subscriptions as a timeline list, not a grid.
+Recurring is a label on Budget's plan lines (CAP-57), not its own page: `/recurring` redirects to `/budget?filter=recurring` (F6.13), and the sidebar has no Recurring link. Old RecurringItems moved into Recurring lines. The rows below describe what Recurring lines still do.
 
 | ID | Requirement |
 |----|-------------|
@@ -189,7 +194,7 @@ Upcoming bills and subscriptions as a timeline list, not a grid.
 | F9.2 | Each item: logo, name, cadence, next date + countdown, amount, account. |
 | F9.3 | Summary: remaining due this month vs already paid. |
 | F9.4 | Mark paid / skip / edit amount in a right drawer. Manual add supported. Mark paid and skip **do not** insert a Transaction; they set `last_paid_on` (paid) and advance `next_date`. If a matching Transaction already exists this period (same merchant rule as F12), Mark paid is a no-op besides advancing the schedule if needed. |
-| F9.5 | Dashboard Recurring widget is a truncated view of this list. |
+| F9.5 | Dashboard Recurring widget lists the next Recurring lines; its link opens Budget's Recurring filter. |
 
 ### F10 — Goals
 
@@ -234,13 +239,13 @@ Forward-looking plan visualized as charts and monthly cards — not a 12-column 
 | F12.1 | Year selector (`◀ 2026 ▶`). |
 | F12.2 | Summary cards auto-calculated from the plan: projected cash flow, Operating cash balance, credit card total, savings total (including Funds), fixed expenses, variable expenses, debt payments (scheduled + Payback), total debt. |
 | F12.3 | **Projected balance chart** across 12 months (line/area). |
-| F12.4 | Sections as collapsible card groups: Revenue, Savings, Fixed expenses, Variable expenses. Each item shows name, typical monthly amount, and a 12-month sparkline or month chips — not an editable cell matrix. |
+| F12.4 | Plan lines grouped like Budget (CAP-101): Income, Savings, Fixed, Flexible, Non-monthly, as collapsible card groups. Each item shows name, typical monthly amount, and a 12-month sparkline or month chips — not an editable cell matrix. |
 | F12.5 | Click an item → right drawer to set monthly amounts (copy across months supported), day of month, pay-from / receive-into BankAccount (Operating cash by default, or a credit card), and for savings rows the target Fund. |
 | F12.6 | Add / delete line items per section. |
 | F12.7 | Past months show **Actuals** from Transactions when available, visually distinct from the Plan (e.g. filled vs dashed). Plan amounts stay stored; Actuals are computed at read time. |
 | F12.8 | Current month highlighted in the chart and month chips. |
-| F12.9 | ForecastRow may have `category_id` and/or `recurring_item_id`. RecurringItem wins for Actuals if set (merchant_name match, and `bank_account_id` when the RecurringItem has one); otherwise Category. Neither → projection only. |
-| F12.10 | One-shot **Add from categories** (skip Uncategorized and rows that already have that Category). Map: income → revenue; fixed → fixed_expense; flexible and non_monthly → variable_expense; “Savings Transfer” → savings. Separate **Add from recurring** skipping RecurringItems already linked. Twelve-month amounts edit in the drawer only. |
+| F12.9 | A Recurring line, or a line linked to one (`recurring_line_id`), reads Actuals from that merchant (and `bank_account_id` when set); otherwise the Category. Neither → projection only. |
+| F12.10 | The Year tab and Budget edit the same stored amounts; Add from categories / Add from recurring are gone (Budget and its suggestions replace them). Twelve-month amounts edit in the drawer. |
 | F12.11 | Projected Operating cash starts from today's Operating cash balance. Each future month: `prior + revenue − (fixed + variable paid from Operating cash) − savings deposits − card payments − loan payments − Payback`. Spending on rows paid from a card goes into that card's balance, not Operating cash; it reaches Operating cash only as the card's payment on its due date. Past months use snapshots. Card totals stay a separate series, never added to the cash line. |
 | F12.12 | A read-only **Debt** section (computed, not deletable) shows per month: each card payment, each loan payment, and Payback with its split per liability. Edit it from the Debt tab, not the Year drawer. |
 | F12.13 | **One-offs** per section: name, date, amount, pay-from / receive-into BankAccount, optional Category and Fund. Listed under their section with an Expected / Done / Cancelled badge; matching a Transaction marks it Done (CONTEXT: One-off). Expected reimbursements are revenue One-offs. |
@@ -261,6 +266,7 @@ Forward-looking plan visualized as charts and monthly cards — not a 12-column 
 | ID | Requirement |
 |----|-------------|
 | F12.20 | The Month tab is the merged Cash Flow and Forecast month, opened by default. KPI strip: Opening, Money in, Money out (actual · planned when the month spans today), Closing (projected after today), Lowest. Chart: daily (or weekly) in bars above zero and out bars below, planned bars lighter after today, with the Operating cash balance line over them (solid through today, dashed after), the Safety buffer line, a Today marker, and shortfall dots. Shortfall callout under the chart. Ledger like the spreadsheet: Opening balance, then each date with its lines (Transactions through today, plan items after) and **the balance after every line**, then Closing balance. Transaction lines open the transaction drawer; plan lines open their row or One-off drawer; card, loan, and Payback lines open the Debt tab. |
+| F12.20a | This month after today reads each plan line's status (CAP-101): a Paid line projects nothing; a Late line lands tomorrow tagged **Late**; an upcoming line lands on its day for what is left; a no-day line's remainder (planned − its Category's actual) splits evenly across the month's remaining weeks, one line per week named "· week of Dec 8". Later months project their full plan. |
 
 **Debt**
 

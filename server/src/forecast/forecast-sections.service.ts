@@ -19,15 +19,12 @@ export class ForecastSectionsService {
 
 	/** Sections in display order; a User with none gets the four defaults first. */
 	async list(userId: string): Promise<ForecastSectionDto[]> {
-		const existing = await this.rows(userId);
-		if (existing.length > 0) {
-			return existing;
-		}
-		await this.db
-			.insert(forecastSection)
-			.values(DEFAULT_SECTIONS.map((section, index) => ({ ...section, userId, sortOrder: index })))
-			.onConflictDoNothing();
+		await ensureSections(this.db, userId);
 		return this.rows(userId);
+	}
+
+	sectionIdFor(userId: string, type: SectionType) {
+		return sectionIdFor(this.db, userId, type);
 	}
 
 	async create(userId: string, input: { name: string; type: SectionType }) {
@@ -77,6 +74,38 @@ export class ForecastSectionsService {
 			.orderBy(asc(forecastSection.sortOrder), asc(forecastSection.createdAt));
 		return rows.map(toDto);
 	}
+}
+
+async function ensureSections(db: PostgresJsDatabase, userId: string) {
+	const [existing] = await db
+		.select({ id: forecastSection.id })
+		.from(forecastSection)
+		.where(eq(forecastSection.userId, userId))
+		.limit(1);
+	if (existing) return;
+	await db
+		.insert(forecastSection)
+		.values(DEFAULT_SECTIONS.map((section, index) => ({ ...section, userId, sortOrder: index })))
+		.onConflictDoNothing();
+}
+
+/** The User's first section of `type`, created under its default name when there is none. */
+export async function sectionIdFor(db: PostgresJsDatabase, userId: string, type: SectionType) {
+	await ensureSections(db, userId);
+	const [found] = await db
+		.select({ id: forecastSection.id })
+		.from(forecastSection)
+		.where(and(eq(forecastSection.userId, userId), eq(forecastSection.type, type)))
+		.orderBy(asc(forecastSection.sortOrder), asc(forecastSection.createdAt))
+		.limit(1);
+	if (found) return found.id;
+	const name = DEFAULT_SECTIONS.find((section) => section.type === type)?.name ?? type;
+	const [created] = await db
+		.insert(forecastSection)
+		.values({ userId, name, type, sortOrder: DEFAULT_SECTIONS.length })
+		.returning({ id: forecastSection.id });
+	if (!created) throw new Error("Could not create forecast section");
+	return created.id;
 }
 
 function toDto(row: typeof forecastSection.$inferSelect): ForecastSectionDto {

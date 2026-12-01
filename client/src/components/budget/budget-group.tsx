@@ -1,18 +1,22 @@
 import { ChevronDown } from "lucide-react";
 import { BudgetAmounts } from "@/components/budget/budget-amounts";
 import { BudgetCategoryRow } from "@/components/budget/budget-category-row";
+import { CategoryLines } from "@/components/budget/category-lines";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { BUDGET_GROUP_LABELS } from "@/lib/budget";
-import type { BudgetGroupSummary, BudgetCategoryRow as Row } from "@/types";
+import type { BudgetGroupSummary, PlanLineMonth, BudgetCategoryRow as Row } from "@/types";
 
 type Props = {
 	group: BudgetGroupSummary;
+	/** Category id → its plan lines this month. */
+	lines: Map<string, PlanLineMonth[]>;
 	currency: string;
 	onOpen: (row: Row) => void;
+	onOpenLine: (line: PlanLineMonth) => void;
 };
 
 /** Collapsible group: header rolls up the group, rows are its planned Categories. */
-export function BudgetGroup({ group, currency, onOpen }: Props) {
+export function BudgetGroup({ group, lines, currency, onOpen, onOpenLine }: Props) {
 	const label = BUDGET_GROUP_LABELS[group.key];
 	return (
 		<Collapsible defaultOpen asChild>
@@ -42,7 +46,14 @@ export function BudgetGroup({ group, currency, onOpen }: Props) {
 									row={row}
 									currency={currency}
 									onOpen={onOpen}
-								/>
+								>
+									<CategoryLines
+										categoryName={row.categoryName}
+										lines={lines.get(row.categoryId) ?? []}
+										currency={currency}
+										onOpen={onOpenLine}
+									/>
+								</BudgetCategoryRow>
 							))}
 						</ul>
 					) : (

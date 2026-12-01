@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BudgetAmounts } from "@/components/budget/budget-amounts";
 import { BudgetProgress } from "@/components/budget/budget-progress";
 import { CategoryIcon } from "@/components/transactions/category-icon";
@@ -8,9 +9,11 @@ type Props = {
 	row: Row;
 	currency: string;
 	onOpen: (row: Row) => void;
+	/** Shown under the row, such as the Category's plan lines. */
+	children?: ReactNode;
 };
 
-export function BudgetCategoryRow({ row, currency, onOpen }: Props) {
+export function BudgetCategoryRow({ row, currency, onOpen, children }: Props) {
 	return (
 		<li>
 			<button
@@ -36,6 +39,7 @@ export function BudgetCategoryRow({ row, currency, onOpen }: Props) {
 					currency={currency}
 				/>
 			</button>
+			{children}
 		</li>
 	);
 }
