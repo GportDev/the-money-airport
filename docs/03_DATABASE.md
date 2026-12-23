@@ -239,6 +239,9 @@ User-defined transaction categories.
 | `budget_group` | `text` | `fixed` \| `flexible` \| `non_monthly` \| null (income categories are null) |
 | `is_default` | `boolean` | default `false` (seeded categories) |
 | `is_uncategorized` | `boolean` | default `false` — exactly one per User; cannot be deleted |
+| `is_group` | `boolean` | NOT NULL, default `false`. A group: gathers Transactions through `transaction.group_id`, always `expense`, never a `category_id` |
+| `starts_on` / `ends_on` | `date` | nullable, groups only, both or neither. The days whose Transactions the group offers to add |
+| `is_archived` | `boolean` | NOT NULL, default `false`, groups only |
 | `created_at` | `timestamptz` | default `now()` |
 
 **Unique:** `(user_id, name)`
@@ -268,6 +271,7 @@ All transactions from all accounts + manual entries.
 | `user_id` | `text` | FK → user.id, NOT NULL |
 | `bank_account_id` | `uuid` | FK → bank_account.id, nullable (null = manual, unassigned) |
 | `category_id` | `uuid` | FK → category.id, NOT NULL |
+| `group_id` | `uuid` | FK → category.id (an `is_group` row), ON DELETE SET NULL, nullable. When set, the row counts under it instead of `category_id` |
 | `split_parent_id` | `uuid` | FK → transaction.id, ON DELETE CASCADE, nullable; set on the extra parts of a split |
 | `plaid_transaction_id` | `text` | nullable (null = manual); unique per `(user_id, plaid_transaction_id)` |
 | `pending_transaction_id` | `text` | Plaid id of the pending row this posted row replaced |
@@ -298,19 +302,22 @@ All transactions from all accounts + manual entries.
 
 **Pending to posted:** when Plaid sends a posted row with `pending_transaction_id`, the existing pending row is updated in place (new Plaid id, `pending=false`), so its id, Category, notes, and tags survive. The pending id Plaid then lists in `removed` no longer matches anything.
 
-**Split:** the original row keeps the first part (its Category and amount change); every other part is a child row with `split_parent_id`, copying the parent's account, name, merchant, date, pending, and tags. The parts always add up to the original amount, so aggregates stay plain sums. When Plaid resends the parent, ingest sets its amount to Plaid's amount minus the child parts and copies account, name, merchant, date, and pending onto the children. Removing the parent removes its parts.
+**Split:** the original row keeps the first part (its Category and amount change); every other part is a child row with `split_parent_id`, copying the parent's account, name, merchant, date, pending, tags, and group. The parts always add up to the original amount, so aggregates stay plain sums. When Plaid resends the parent, ingest sets its amount to Plaid's amount minus the child parts and copies account, name, merchant, date, and pending onto the children. Removing the parent removes its parts.
 
 **Indexes:**
 - `(split_parent_id)` — split lookups
 - `(refund_of_id)` — refunds of an expense
 - `(user_id, date DESC)` — feed and cash-flow queries
 - `(user_id, category_id)` — budget/report queries
+- `(user_id, group_id)` — a group's Transactions
 - `(bank_account_id, date)` — account-specific queries
 - `(user_id, plaid_transaction_id)` unique — upsert on sync
 - `(user_id, bank_account_id, external_id)` unique — Statement import skips lines it already stored
 - Search uses `ILIKE` on `name` / `merchant_name` / `notes`; add `pg_trgm` GIN indexes if feeds get large
 
 **Amount convention:** Plaid returns positive = debit (money leaving), negative = credit (money coming in). **Normalize on ingest:** flip the sign so that positive = income, negative = expense.
+
+**Counted Category:** Budget, Reports, and Category Actuals read `coalesce(group_id, category_id)` (`transactions/counted-category.ts`).
 
 **Category on ingest:** assign Uncategorized, then if still Uncategorized, best-effort map `plaid_pfc_primary` (or Plaid primary name) onto a seeded Category name. Never overwrite a User-set Category on later syncs.
 

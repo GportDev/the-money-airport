@@ -30,7 +30,7 @@ export function CategoryTransactions({ category, year, month, onClose }: Props) 
 			filters={{
 				dateFrom: monthStart(year, month),
 				dateTo: monthEnd(year, month),
-				categoryIds: [category.categoryId],
+				countedInIds: [category.categoryId],
 			}}
 			emptyMessage="No transactions this month."
 			onClose={onClose}

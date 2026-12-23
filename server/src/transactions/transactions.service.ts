@@ -1,5 +1,20 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gte, inArray, lte, ne, or, type SQL, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lte,
+	ne,
+	or,
+	type SQL,
+	sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { type BetterCardFinder, betterCardFinder } from "../card-benefits/better-card-finder";
 import { CategoriesService } from "../categories/categories.service";
@@ -15,6 +30,7 @@ import { lastInstallmentMonth } from "../forecast/installments";
 import { FundEntriesService } from "../goals/fund-entries.service";
 import { currentNumber } from "../installments/installment-schedule";
 import { tagsAfterRecategorize, tagsAfterRecategorizeSql } from "./category-tags";
+import { countedCategoryId } from "./counted-category";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
 import { TransactionRefundsService } from "./transaction-refunds.service";
 import { TransactionSplitsService } from "./transaction-splits.service";
@@ -26,6 +42,7 @@ import type {
 } from "./transactions.types";
 
 const SIMILAR_LIMIT = 5;
+const group = alias(category, "transaction_group");
 
 @Injectable()
 export class TransactionsService {
@@ -51,7 +68,19 @@ export class TransactionsService {
 			where.push(inArray(transaction.bankAccountId, filters.accountIds));
 		}
 		if (filters.categoryIds.length > 0) {
-			where.push(inArray(transaction.categoryId, filters.categoryIds));
+			const inCategories = or(
+				inArray(transaction.categoryId, filters.categoryIds),
+				inArray(transaction.groupId, filters.categoryIds),
+			);
+			if (inCategories) {
+				where.push(inCategories);
+			}
+		}
+		if (filters.countedInIds?.length) {
+			where.push(inArray(countedCategoryId, filters.countedInIds));
+		}
+		if (filters.isGrouped !== undefined) {
+			where.push(filters.isGrouped ? isNotNull(transaction.groupId) : isNull(transaction.groupId));
 		}
 		if (filters.pending !== undefined) {
 			where.push(eq(transaction.pending, filters.pending));
@@ -218,6 +247,7 @@ export class TransactionsService {
 		id: string,
 		input: {
 			categoryId?: string;
+			groupId?: string | null;
 			notes?: string | null;
 			tags?: TransferTag[];
 			name?: string;
@@ -241,6 +271,9 @@ export class TransactionsService {
 		if (!lookup.byId.has(categoryId)) {
 			throw new BadRequestException("Category not found");
 		}
+		if (input.groupId) {
+			await this.categories.assertGroup(userId, input.groupId);
+		}
 		let currency = existing.isoCurrencyCode;
 		if (input.bankAccountId) {
 			currency = (await this.ownedAccount(userId, input.bankAccountId)).isoCurrencyCode;
@@ -260,6 +293,7 @@ export class TransactionsService {
 			.set({
 				categoryId,
 				categoryLocked: input.categoryId !== undefined ? true : existing.categoryLocked,
+				groupId: input.groupId === undefined ? existing.groupId : input.groupId,
 				notes: input.notes === undefined ? existing.notes : input.notes,
 				tags,
 				tagsLocked: isTagChange ? true : existing.tagsLocked,
@@ -286,6 +320,19 @@ export class TransactionsService {
 		const updated = await this.db
 			.update(transaction)
 			.set({ categoryId, categoryLocked: true, tags, updatedAt: new Date() })
+			.where(and(eq(transaction.userId, userId), inArray(transaction.id, transactionIds)))
+			.returning({ id: transaction.id });
+		return { updated: updated.length };
+	}
+
+	/** Puts Transactions in a group, or takes them out of any with null; Categories stay. */
+	async bulkGroup(userId: string, transactionIds: string[], groupId: string | null) {
+		if (groupId) {
+			await this.categories.assertGroup(userId, groupId);
+		}
+		const updated = await this.db
+			.update(transaction)
+			.set({ groupId, updatedAt: new Date() })
 			.where(and(eq(transaction.userId, userId), inArray(transaction.id, transactionIds)))
 			.returning({ id: transaction.id });
 		return { updated: updated.length };
@@ -329,6 +376,7 @@ export class TransactionsService {
 					icon: category.icon,
 					color: category.color,
 				},
+				group: { id: group.id, name: group.name, icon: group.icon, color: group.color },
 				account: {
 					id: bankAccount.id,
 					name: bankAccount.name,
@@ -344,6 +392,7 @@ export class TransactionsService {
 			})
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
+			.leftJoin(group, eq(transaction.groupId, group.id))
 			.leftJoin(bankAccount, eq(transaction.bankAccountId, bankAccount.id))
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
 			.leftJoin(installmentPlan, eq(installmentPlan.transactionId, transaction.id))
@@ -387,6 +436,7 @@ export class TransactionsService {
 type ItemRow = {
 	tx: typeof transaction.$inferSelect;
 	category: { id: string; name: string; icon: string; color: string } | null;
+	group: { id: string; name: string; icon: string; color: string } | null;
 	account: { id: string; name: string; mask: string | null } | null;
 	institutionLogo: string | null;
 	plan: { count: number; firstMonth: string; installmentAmount: number } | null;
@@ -407,6 +457,7 @@ function toListItem(row: ItemRow, betterCard: BetterCardFinder): TransactionList
 		tags: row.tx.tags,
 		isSplit: row.tx.splitParentId !== null || row.hasSplitParts,
 		category: row.category,
+		group: row.group,
 		account: row.account ? { ...row.account, institutionLogo: row.institutionLogo } : null,
 		betterCard: betterCard(row.tx),
 		isRefund: row.tx.refundOfId !== null,

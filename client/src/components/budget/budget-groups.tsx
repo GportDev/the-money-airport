@@ -40,7 +40,7 @@ export function BudgetGroups({ budget, lines, onOpen, onSavePlanned }: Props) {
 				{budget.groups.filter((group) => group.key !== "income").map(renderGroup)}
 			</section>
 			{categoryAction ? (
-				<BudgetCategoryDialogs action={categoryAction} onClose={() => setCategoryAction(null)} />
+				<BudgetCategoryDialogs action={categoryAction} onAction={setCategoryAction} />
 			) : null}
 		</>
 	);

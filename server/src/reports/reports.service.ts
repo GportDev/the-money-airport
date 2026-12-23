@@ -8,6 +8,7 @@ import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
+import { countedCategoryId } from "../transactions/counted-category";
 import { carryForward, eachDay, eachMonth } from "./report-dates";
 import type {
 	BalanceHistoryReport,
@@ -101,14 +102,14 @@ export class ReportsService {
 		const omitted = new Set<string>();
 		const rows = await this.db
 			.select({
-				categoryId: transaction.categoryId,
+				categoryId: countedCategoryId,
 				currency: transaction.isoCurrencyCode,
 				date: transaction.date,
 				amount: sql<string>`sum(${transaction.amount})`,
 			})
 			.from(transaction)
 			.where(inRange(userId, range))
-			.groupBy(transaction.categoryId, transaction.isoCurrencyCode, transaction.date);
+			.groupBy(countedCategoryId, transaction.isoCurrencyCode, transaction.date);
 
 		const net = new Map<string, number>();
 		for (const row of rows) {

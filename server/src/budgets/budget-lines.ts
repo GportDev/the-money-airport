@@ -1,10 +1,18 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { category } from "../db/schema/category";
 import { forecastCell, forecastRow } from "../db/schema/forecast";
 import type { BudgetDto } from "./budgets.types";
 
-/** Lines Budget copies month to month: not Recurring (cadence fills those) and not installments. */
-const isCopyable = and(isNull(forecastRow.cadence), isNull(forecastRow.installmentCount));
+/**
+ * Lines Budget copies month to month: not Recurring (cadence fills those), not installments, and
+ * not an archived group's.
+ */
+const isCopyable = and(
+	isNull(forecastRow.cadence),
+	isNull(forecastRow.installmentCount),
+	sql`not exists (select 1 from ${category} where ${category.id} = ${forecastRow.categoryId} and ${category.isArchived})`,
+);
 const monthIndexOf = sql<number>`${forecastCell.year} * 12 + ${forecastCell.month} - 1`;
 
 export function yearMonthOf(monthStart: string) {

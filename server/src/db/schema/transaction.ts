@@ -27,6 +27,8 @@ export const transaction = pgTable(
 		categoryId: uuid("category_id")
 			.notNull()
 			.references(() => category.id),
+		// The group (a Category with `is_group`) its Money counts under instead of `category_id`.
+		groupId: uuid("group_id").references(() => category.id, { onDelete: "set null" }),
 		// Set on the extra parts of a split. The parent row keeps the first part, so the parts
 		// always add up to the original amount and every total stays a plain sum.
 		splitParentId: uuid("split_parent_id").references((): AnyPgColumn => transaction.id, {
@@ -76,6 +78,7 @@ export const transaction = pgTable(
 	(table) => [
 		index("transaction_user_date_idx").on(table.userId, table.date.desc(), table.id.desc()),
 		index("transaction_user_category_idx").on(table.userId, table.categoryId),
+		index("transaction_user_group_idx").on(table.userId, table.groupId),
 		index("transaction_account_date_idx").on(table.bankAccountId, table.date),
 		index("transaction_split_parent_idx").on(table.splitParentId),
 		index("transaction_refund_of_idx").on(table.refundOfId),

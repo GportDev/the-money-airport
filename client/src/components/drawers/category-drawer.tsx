@@ -22,12 +22,13 @@ type Props = {
 /** Creates or edits one Category in its own drawer. */
 export function CategoryDrawer({ category, defaults, description, onSaved, onClose }: Props) {
 	const { sheet, close } = useSheetClose(onClose);
+	const noun = (category ?? defaults)?.isGroup ? "group" : "category";
 
 	return (
 		<Sheet {...sheet}>
 			<SheetContent className="overflow-y-auto">
 				<SheetHeader>
-					<SheetTitle>{category ? "Edit category" : "New category"}</SheetTitle>
+					<SheetTitle>{category ? `Edit ${noun}` : `New ${noun}`}</SheetTitle>
 					<SheetDescription>{description}</SheetDescription>
 				</SheetHeader>
 				<div className="px-4 pb-6">

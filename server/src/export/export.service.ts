@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { AccountsService } from "../accounts/accounts.service";
 import { DATABASE } from "../db/db.module";
@@ -11,6 +12,8 @@ import { FxService } from "../fx/fx.service";
 import { type CsvCell, centsCell, textCell, toCsv } from "./csv";
 import { DISPLAY_GROUP_LABELS, type TransactionExportRange } from "./export.types";
 
+const group = alias(category, "transaction_group");
+
 const TRANSACTION_HEADER = [
 	"Date",
 	"Name",
@@ -21,6 +24,7 @@ const TRANSACTION_HEADER = [
 	"Account",
 	"Pending",
 	"Notes",
+	"Group",
 ];
 const ACCOUNT_HEADER = ["Name", "Institution", "Type", "Group", "Balance", "Currency", "Hidden"];
 
@@ -40,14 +44,16 @@ export class ExportService {
 			.select({
 				tx: transaction,
 				categoryName: category.name,
+				groupName: group.name,
 				accountName: bankAccount.name,
 			})
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
+			.leftJoin(group, eq(transaction.groupId, group.id))
 			.leftJoin(bankAccount, eq(transaction.bankAccountId, bankAccount.id))
 			.where(and(...where))
 			.orderBy(desc(transaction.date), desc(transaction.createdAt));
-		const body: CsvCell[][] = rows.map(({ tx, categoryName, accountName }) => [
+		const body: CsvCell[][] = rows.map(({ tx, categoryName, groupName, accountName }) => [
 			tx.date,
 			textCell(tx.name),
 			textCell(tx.merchantName),
@@ -57,6 +63,7 @@ export class ExportService {
 			textCell(accountName),
 			tx.pending,
 			textCell(tx.notes),
+			textCell(groupName),
 		]);
 		return toCsv([TRANSACTION_HEADER, ...body]);
 	}

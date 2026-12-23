@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { transaction } from "../db/schema/transaction";
+import { countedCategoryId } from "../transactions/counted-category";
 import { addDays } from "./dates";
 
 export type CashAccount = { id: string; rate: number };
@@ -98,7 +99,7 @@ async function rowsBetween(
 			currency: transaction.isoCurrencyCode,
 			bankAccountId: transaction.bankAccountId,
 			pending: transaction.pending,
-			categoryId: transaction.categoryId,
+			categoryId: countedCategoryId,
 			isTransfer: sql<boolean>`${transaction.tags} && array['transfer','savings_transfer']::text[]`,
 		})
 		.from(transaction)

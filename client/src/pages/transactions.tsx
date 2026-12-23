@@ -10,7 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { BulkCategorizeDrawer } from "@/components/drawers/bulk-categorize-drawer";
+import { BulkEditDrawer } from "@/components/drawers/bulk-edit-drawer";
 import { CategoryManagerDrawer } from "@/components/drawers/category-manager-drawer";
 import { RulesDrawer } from "@/components/drawers/rules-drawer";
 import { TransactionDrawer } from "@/components/drawers/transaction-drawer";
@@ -30,6 +30,7 @@ import { useRowFlash } from "@/hooks/use-row-flash";
 import { useDeleteTransaction, useTransactionFeed } from "@/hooks/use-transactions";
 import { cn } from "@/lib/cn";
 import { majorUnitsToCents } from "@/lib/format";
+import { toggled } from "@/lib/toggled";
 import type { TransactionDetail, TransactionFilters } from "@/types";
 
 const TABS = [
@@ -229,14 +230,7 @@ export function TransactionsPage() {
 							columns={columns}
 							selecting={selecting}
 							selected={selected}
-							onToggle={(id) =>
-								setSelected((current) => {
-									const next = new Set(current);
-									if (next.has(id)) next.delete(id);
-									else next.add(id);
-									return next;
-								})
-							}
+							onToggle={(id) => setSelected((current) => toggled(current, id))}
 						/>
 					</FeedState>
 				</>
@@ -321,7 +315,7 @@ export function TransactionsPage() {
 			{categoriesOpen ? <CategoryManagerDrawer onClose={() => setCategoriesOpen(false)} /> : null}
 			{rulesOpen ? <RulesDrawer onClose={() => setRulesOpen(false)} /> : null}
 			{bulkOpen ? (
-				<BulkCategorizeDrawer
+				<BulkEditDrawer
 					transactionIds={[...selected]}
 					onClose={() => setBulkOpen(false)}
 					onDone={() => {

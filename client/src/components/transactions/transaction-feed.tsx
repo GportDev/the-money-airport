@@ -215,6 +215,7 @@ function FeedRow({
 		isTransfer(item) ? "Transfer" : null,
 		item.betterCard ? `Better with ${item.betterCard.name}` : null,
 		item.category?.name,
+		item.group ? `Group ${item.group.name}` : null,
 		accountLabel,
 		amount,
 	]
@@ -259,6 +260,7 @@ function FeedRow({
 						{item.installment.number}/{item.installment.count}
 					</Badge>
 				) : null}
+				{item.group ? <Badge tone="accent">{item.group.name}</Badge> : null}
 				{item.isNotOnStatement ? <Badge tone="warning">Not on statement</Badge> : null}
 				{isTransfer(item) ? (
 					<ArrowLeftRight
@@ -274,7 +276,10 @@ function FeedRow({
 					/>
 				) : null}
 			</span>
-			<span className={cn("relative hidden min-w-0 md:flex", !columns.category && "invisible")}>
+			<span
+				inert={selecting}
+				className={cn("relative hidden min-w-0 md:flex", !columns.category && "invisible")}
+			>
 				<CategorySelect
 					transactionId={item.id}
 					category={item.category}

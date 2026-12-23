@@ -134,13 +134,13 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 - Sub-tabs: **All** (default). Receipts and Retail Sync are empty states in V1.
 - Date-grouped feed. Date header shows that day's net. Infinite/virtual scroll.
-- Row: merchant logo + name; category icon + label; account logo + name; amount; chevron. Pending badge when `pending`; Split badge on every part of a split.
+- Row: merchant logo + name; category icon + label; account logo + name; amount; chevron. Pending badge when `pending`; Split badge on every part of a split; the group's name as a badge when it is in one.
 - Every category picker (feed row, transaction drawer, add form, bulk assign) is searchable: typing narrows the list by name.
 - Spend in default text; income/credits green with `+`.
-- Click row → **transaction drawer** (category select, notes, similar transactions, **This is a transfer** toggle, **Split**).
+- Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**).
 - **Split:** **Split transaction** opens rows of Category + amount (starts with the current Category and full amount, plus an empty row). **Add part** adds a row pre-filled with what is left. A status line shows "Left $x", "Over by $x", or "Adds up"; **Save split** stays disabled until every row has a Category and the parts add up to the total. A split shows its parts in the drawer; **Edit split** reopens the editor with **Unsplit**. A split manual Transaction hides name, amount, date, and account until unsplit.
 - Search (300ms debounce). Filters: account multi, category multi, amount, pending. All in URL search params.
-- **Edit multiple:** checkboxes → bulk category assign (drawer).
+- **Edit multiple:** checkboxes → drawer that sets a category, a group, or both. While selecting, a click anywhere on a row selects it.
 - **Columns:** show/hide category and account.
 - **+ Add** → add-transaction drawer.
 - Category manager from Filters gear or Settings.
@@ -209,6 +209,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
 - Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.
 - **Categories** are managed in place: **+** on a group header adds one to that group; **⋯** on a row (shown on hover, always on touch) has **Edit** and **Delete**. Create and Edit open a drawer with name, color, icon, kind, and budget group; Delete asks first. Uncategorized has no Delete. Each shows a toast.
+- **Groups** are rows in their section like Categories, created with Kind **Group**: optional Starts and Ends, and **Archived** when editing. Creating one with dates opens **Add to {group}**: the Transactions from those days that are in no group (Transfers left out), none selected, with **Select all** and **Add N transactions** (toast "Added N transactions to {group}"). **⋯ → Add transactions** opens it again. Turning an existing Category into a group explains what changes first.
 - Settings gear: copy from previous month, copy-forward preference. No rollover.
 - Groups list every Category by name. One with no plan this month shows Planned $0.00 and takes a first plan in place. Group header Actual counts unplanned spend too.
 - Copying and the copy-forward toggle each show a toast.
@@ -456,7 +457,8 @@ Vertical stacked sections (cards), no sub-nav:
 | Fund | Fund card | Balance, target, date-grouped entries, + Entry |
 | Forecast item | Row / + Add | Name, day of month, 12 Plan amounts, copy-to-all, pay-from account, Fund (savings) |
 | One-off | One-off row / + One-off | Name, date, amount, account, Category, Fund, status, matched Transaction |
-| Category manager | Filters gear / Settings | List with color/icon; create/edit (icon picker lists each icon beside its name); delete confirm |
+| Category manager | Filters gear / Settings | List with color/icon; create/edit (icon picker lists each icon beside its name); delete confirm. Groups are listed apart, with an Archived badge |
+| Add to group | New group with dates / ⋯ → Add transactions | Ungrouped Transactions from the group's days, to select and add |
 | Report transactions | Report category or month click | Filtered `transaction-feed`; a row opens the Transaction drawer, closing it returns here |
 
 ## Dialog Catalog (small, confirm only)

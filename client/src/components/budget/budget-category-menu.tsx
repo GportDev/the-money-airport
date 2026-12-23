@@ -8,6 +8,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCategories } from "@/hooks/use-categories";
+import { isDatedGroup } from "@/lib/categories";
 
 type Props = {
 	categoryId: string;
@@ -16,7 +17,7 @@ type Props = {
 	className?: string;
 };
 
-/** Edit and Delete for the Category in a Budget row. */
+/** Edit and Delete for the Category in a Budget row, plus filling a group from its days. */
 export function BudgetCategoryMenu({ categoryId, categoryName, onAction, className }: Props) {
 	const category = useCategories().data?.find((row) => row.id === categoryId);
 	return (
@@ -37,6 +38,11 @@ export function BudgetCategoryMenu({ categoryId, categoryName, onAction, classNa
 					<DropdownMenuItem onSelect={() => onAction({ type: "edit", category })}>
 						Edit
 					</DropdownMenuItem>
+					{isDatedGroup(category) ? (
+						<DropdownMenuItem onSelect={() => onAction({ type: "fill", group: category })}>
+							Add transactions
+						</DropdownMenuItem>
+					) : null}
 					{category.isUncategorized ? null : (
 						<DropdownMenuItem
 							className="text-negative"

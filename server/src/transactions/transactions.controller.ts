@@ -34,6 +34,8 @@ const listQuery = z.object({
 	dateTo: isoDate.optional(),
 	accountId: uuidList,
 	categoryId: uuidList,
+	countedIn: uuidList,
+	grouped: z.enum(["true", "false"]).optional(),
 	search: z.string().trim().max(100).optional(),
 	pending: z.enum(["true", "false"]).optional(),
 	amountMin: z.coerce.number().int().min(0).optional(),
@@ -53,6 +55,7 @@ const createBody = z.object({
 
 const updateBody = z.object({
 	categoryId: z.string().uuid().optional(),
+	groupId: z.string().uuid().nullable().optional(),
 	notes: z.string().max(2000).nullable().optional(),
 	tags: z.array(z.enum(TRANSFER_TAGS)).max(1).optional(),
 	name: z.string().trim().min(1).max(200).optional(),
@@ -80,6 +83,11 @@ const bulkBody = z.object({
 	categoryId: z.string().uuid(),
 });
 
+const bulkGroupBody = z.object({
+	transactionIds: z.array(z.string().uuid()).min(1).max(500),
+	groupId: z.string().uuid().nullable(),
+});
+
 @Controller("transactions")
 export class TransactionsController {
 	constructor(
@@ -96,12 +104,14 @@ export class TransactionsController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		const { accountId, categoryId, pending, search, ...rest } = parsed.data;
+		const { accountId, categoryId, countedIn, grouped, pending, search, ...rest } = parsed.data;
 		return this.transactions.list(user.id, {
 			...rest,
 			search: search || undefined,
 			accountIds: accountId,
 			categoryIds: categoryId,
+			countedInIds: countedIn,
+			isGrouped: grouped === undefined ? undefined : grouped === "true",
 			pending: pending === undefined ? undefined : pending === "true",
 		});
 	}
@@ -118,6 +128,21 @@ export class TransactionsController {
 				user.id,
 				parsed.data.transactionIds,
 				parsed.data.categoryId,
+			),
+		};
+	}
+
+	@Patch("bulk-group")
+	async bulkGroup(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+		const parsed = bulkGroupBody.safeParse(body);
+		if (!parsed.success) {
+			throw new BadRequestException(parsed.error.message);
+		}
+		return {
+			data: await this.transactions.bulkGroup(
+				user.id,
+				parsed.data.transactionIds,
+				parsed.data.groupId,
 			),
 		};
 	}

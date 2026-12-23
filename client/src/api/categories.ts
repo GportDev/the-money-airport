@@ -7,6 +7,10 @@ export type CategoryInput = {
 	icon: string;
 	kind: CategoryKind;
 	budgetGroup?: BudgetGroup | null;
+	isGroup?: boolean;
+	startsOn?: string | null;
+	endsOn?: string | null;
+	isArchived?: boolean;
 };
 
 export function getCategories() {

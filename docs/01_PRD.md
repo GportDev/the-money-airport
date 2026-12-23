@@ -136,10 +136,11 @@ Date-grouped feed, not a spreadsheet ledger.
 | F5.7 | Infinite scroll (or virtual list). No page-number pagination as the primary pattern. |
 | F5.8 | Click row → **right drawer**: merchant, date, category (editable select), account, native amount, notes, similar transactions, **This is a transfer** toggle (sets/clears `transfer` / `savings_transfer`). |
 | F5.9 | Search filters by merchant/name. Filters: account (multi), category (multi), amount, pending. |
-| F5.10 | **Edit multiple:** select rows → bulk assign category. |
+| F5.10 | **Edit multiple:** select rows → bulk assign a category, a group, or both. |
 | F5.11 | **Category management** from settings or a gear in filters: list with color/icon; create (name + color + icon); edit; delete (reassign to Uncategorized). Uncategorized is a seeded Category and cannot be deleted. |
 | F5.12 | **+ Add** opens a right drawer: date, amount, merchant/description, category, account. |
 | F5.13 | On Plaid ingest, if Category is Uncategorized, best-effort map Plaid’s primary category onto a seeded Category **name**. Never overwrite a User-set Category on later syncs. |
+| F5.13a | **Groups** (Travel, one trip, a set of people): a Transaction can join one group from its drawer or Edit multiple. It keeps its category but counts only under the group in Budget and Reports. A group with dates offers the Transactions from those days to review and add. Groups are created and edited like categories (Kind: Group); a finished one can be archived. |
 | F5.14 | After each sync, auto-tag **Transfers**: two Transactions, same User, different BankAccounts, opposite signs, equal absolute native amount, same currency, dates within 3 days, Plaid PFC primary `TRANSFER` or `LOAN_PAYMENTS`. Tag both. No auto-pair across currencies. Unpaired Plaid transfers stay spend. User can override via F5.8. |
 | F5.15 | Transactions tagged `transfer` or `savings_transfer` are excluded from Budget actuals, Spending, Reports income/expense. The Forecast Month counts those that move Operating cash (F12.20). They remain in the feed with highlight treatment. Pending Transactions **count** in those totals. |
 
@@ -154,7 +155,7 @@ Collapsible category groups with progress bars and a live summary panel. Month i
 | F6.3 | Columns: Category (icon + name) \| progress bar \| Planned \| Actual \| Remaining. Not a dense grid — rows with padding and thin separators. |
 | F6.4 | Progress bar under/near Planned: green under budget, red over. Remaining in red when negative, except income still expected (F6.9). |
 | F6.5 | Group header rows show rolled-up Planned / Actual / Remaining. |
-| F6.6 | Planned is edited in the row, for that category+month. Click the rest of the row → right drawer with only that month's Transactions in the category. **+** on a group adds a category to it; **⋯** on a row edits or deletes that category. |
+| F6.6 | Planned is edited in the row, for that category+month. Click the rest of the row → right drawer with only that month's Transactions in the category. **+** on a group adds a category to it; **⋯** on a row edits or deletes that category. Groups (F5.13a) are rows in their section with their own Planned. |
 | F6.7 | "Copy from previous month" (manual) plus a copy-forward preference that copies planned amounts when the month changes. No remaining/overage rollover in V1. Every category is always listed; one with no plan shows Planned $0. |
 | F6.8 | **Right summary panel:** large "Left to budget" (or over) callout; tabs Summary / Income / Expenses; Fixed / Flexible / Non-Monthly progress bars matching the Dashboard widget. |
 | F6.9 | Income remaining is surplus (Actual − Planned when income); expense remaining is Planned − Actual. Negative always means worse than plan. Income short of plan is grey while it can still arrive, and red once the month ends or one of the Category's lines is Late. |

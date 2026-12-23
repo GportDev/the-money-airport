@@ -13,6 +13,7 @@ import { planAmounts } from "../forecast/plan-amounts";
 import type { LineRow } from "../forecast/recurring-line";
 import { FxService } from "../fx/fx.service";
 import { SettingsService } from "../settings/settings.service";
+import { countedCategoryId } from "../transactions/counted-category";
 import {
 	categoryLines,
 	copyAmounts,
@@ -89,9 +90,11 @@ export class BudgetsService {
 		const omitted = new Set<string>();
 		const actuals = await this.actuals(userId, year, month, base, omitted);
 
+		const archivedIds = new Set(categories.filter((row) => row.isArchived).map((row) => row.id));
 		const rows = categories
 			.filter((row) => row.kind !== "transfer")
-			.map((row) => toRow(row, plans.get(row.id), actuals.get(row.id) ?? 0));
+			.map((row) => toRow(row, plans.get(row.id), actuals.get(row.id) ?? 0))
+			.filter((row) => !archivedIds.has(row.categoryId) || isPlanned(row) || row.actual > 0);
 		const groups = GROUP_ORDER.map((key) => summarize(key, rows));
 		const plannedIncome = groups.find((row) => row.key === "income")?.planned ?? 0;
 		const plannedExpense = groups
@@ -266,7 +269,7 @@ export class BudgetsService {
 		const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 		const rows = await this.db
 			.select({
-				categoryId: transaction.categoryId,
+				categoryId: countedCategoryId,
 				currency: transaction.isoCurrencyCode,
 				date: transaction.date,
 				amount: sql<string>`sum(${transaction.amount})`,
@@ -280,7 +283,7 @@ export class BudgetsService {
 					notTransfer,
 				),
 			)
-			.groupBy(transaction.categoryId, transaction.isoCurrencyCode, transaction.date);
+			.groupBy(countedCategoryId, transaction.isoCurrencyCode, transaction.date);
 
 		const net = new Map<string, number>();
 		for (const row of rows) {

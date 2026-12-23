@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CategoryForm } from "@/components/categories/category-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CategoryIcon } from "@/components/transactions/category-icon";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Sheet,
@@ -14,10 +15,13 @@ import { useCategories, useDeleteCategory } from "@/hooks/use-categories";
 import { deleteCategoryQuestion } from "@/lib/categories";
 import type { Category, CategoryKind } from "@/types";
 
-const KIND_SECTIONS: { kind: CategoryKind; label: string }[] = [
-	{ kind: "expense", label: "Expense" },
-	{ kind: "income", label: "Income" },
-	{ kind: "transfer", label: "Transfer" },
+const isPlain = (kind: CategoryKind) => (row: Category) => !row.isGroup && row.kind === kind;
+
+const SECTIONS: { key: string; label: string; includes: (row: Category) => boolean }[] = [
+	{ key: "expense", label: "Expense", includes: isPlain("expense") },
+	{ key: "group", label: "Groups", includes: (row) => row.isGroup },
+	{ key: "income", label: "Income", includes: isPlain("income") },
+	{ key: "transfer", label: "Transfer", includes: isPlain("transfer") },
 ];
 
 export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
@@ -53,15 +57,14 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 								New category
 							</Button>
 						)}
-						{KIND_SECTIONS.map(({ kind, label }) => (
-							<section key={kind} aria-labelledby={`categories-${kind}`}>
-								<h3 id={`categories-${kind}`} className="mb-1 text-sm font-medium">
-									{label}
-								</h3>
-								<ul className="flex flex-col">
-									{rows
-										.filter((row) => row.kind === kind)
-										.map((row) => (
+						{SECTIONS.filter(({ includes }) => rows.some(includes)).map(
+							({ key, label, includes }) => (
+								<section key={key} aria-labelledby={`categories-${key}`}>
+									<h3 id={`categories-${key}`} className="mb-1 text-sm font-medium">
+										{label}
+									</h3>
+									<ul className="flex flex-col">
+										{rows.filter(includes).map((row) => (
 											<li
 												key={row.id}
 												className="flex items-center justify-between gap-2 border-b border-border py-2 text-sm"
@@ -73,6 +76,7 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 												>
 													<CategoryIcon icon={row.icon} color={row.color} />
 													<span className="truncate">{row.name}</span>
+													{row.isArchived ? <Badge>Archived</Badge> : null}
 												</button>
 												{row.isUncategorized ? (
 													<span className="text-xs text-muted-foreground">Built in</span>
@@ -88,15 +92,16 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 												)}
 											</li>
 										))}
-								</ul>
-							</section>
-						))}
+									</ul>
+								</section>
+							),
+						)}
 					</div>
 				</SheetContent>
 			</Sheet>
 			{pendingDelete ? (
 				<ConfirmDialog
-					title={deleteCategoryQuestion(pendingDelete.name)}
+					title={deleteCategoryQuestion(pendingDelete)}
 					onCancel={() => setPendingDelete(null)}
 					onConfirm={() => {
 						void remove.mutateAsync(pendingDelete.id).finally(() => setPendingDelete(null));

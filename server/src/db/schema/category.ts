@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	boolean,
+	date,
 	index,
 	pgTable,
 	text,
@@ -25,6 +26,13 @@ export const category = pgTable(
 		budgetGroup: text("budget_group"),
 		isDefault: boolean("is_default").notNull().default(false),
 		isUncategorized: boolean("is_uncategorized").notNull().default(false),
+		// A group: Transactions keep their own Category and join it through `transaction.group_id`.
+		isGroup: boolean("is_group").notNull().default(false),
+		// Groups only, e.g. a trip's days; both set or both null.
+		startsOn: date("starts_on"),
+		endsOn: date("ends_on"),
+		// Groups only: hidden from pickers and from months it has nothing in.
+		isArchived: boolean("is_archived").notNull().default(false),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 	},
 	(table) => [

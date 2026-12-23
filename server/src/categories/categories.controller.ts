@@ -19,12 +19,21 @@ const kind = z.enum(CATEGORY_KINDS);
 const budgetGroup = z.enum(["fixed", "flexible", "non_monthly"]).nullable();
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+const isoDate = z.iso.date();
+const groupFields = {
+	isGroup: z.boolean().optional(),
+	startsOn: isoDate.nullable().optional(),
+	endsOn: isoDate.nullable().optional(),
+	isArchived: z.boolean().optional(),
+};
+
 const createBody = z.object({
 	name: z.string().trim().min(1).max(60),
 	color: color.default("#6B7280"),
 	icon: emojiIcon.default("🏷️"),
 	kind: kind.default("expense"),
 	budgetGroup: budgetGroup.optional(),
+	...groupFields,
 });
 
 const updateBody = z.object({
@@ -33,6 +42,7 @@ const updateBody = z.object({
 	icon: emojiIcon.optional(),
 	kind: kind.optional(),
 	budgetGroup: budgetGroup.optional(),
+	...groupFields,
 });
 
 @Controller("categories")

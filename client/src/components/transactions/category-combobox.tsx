@@ -24,10 +24,13 @@ type Props = {
 	className?: string;
 	/** Offers to create a Category from the typed name. Without it, the list only filters. */
 	onCreate?: (name: string) => void;
+	/** Groups to offer too, where a plan can be for one. A Transaction's own Category never is. */
+	groups?: Category[];
 };
 
-function groupCategories(categories: Category[]): OptionGroup[] {
+function groupCategories(categories: Category[], groups: Category[]): OptionGroup[] {
 	return [
+		{ value: "Groups", items: groups },
 		{ value: "Expenses", items: categories.filter((item) => item.kind === "expense") },
 		{ value: "Income", items: categories.filter((item) => item.kind === "income") },
 		{ value: "Transfers", items: categories.filter((item) => item.kind === "transfer") },
@@ -39,12 +42,20 @@ function isNewName(categories: Category[], query: string) {
 	return name !== "" && !categories.some((item) => item.name.toLocaleLowerCase() === name);
 }
 
-function optionGroups(categories: Category[], query: string, canCreate: boolean) {
-	const groups = groupCategories(categories);
-	if (!canCreate || !isNewName(categories, query)) return groups;
+function optionGroups(
+	categories: Category[],
+	groups: Category[],
+	query: string,
+	canCreate: boolean,
+) {
+	const options = groupCategories(
+		categories.filter((item) => !item.isGroup),
+		groups,
+	);
+	if (!canCreate || !isNewName(categories, query)) return options;
 	const name = query.trim();
 	const create: CreateOption = { kind: "create", id: `create:${name}`, name };
-	return [...groups, { value: CREATE_GROUP, items: [create] }];
+	return [...options, { value: CREATE_GROUP, items: [create] }];
 }
 
 /** Category picker with a search box: typing narrows the list by name. */
@@ -56,6 +67,7 @@ export function CategoryCombobox({
 	fallback,
 	className,
 	onCreate,
+	groups = [],
 }: Props) {
 	const [query, setQuery] = useState("");
 	const categories = useCategories();
@@ -65,7 +77,7 @@ export function CategoryCombobox({
 
 	return (
 		<Combobox.Root<Option>
-			items={optionGroups(list, query, Boolean(onCreate))}
+			items={optionGroups(list, groups, query, Boolean(onCreate))}
 			value={selected}
 			onInputValueChange={setQuery}
 			onValueChange={(next) => {

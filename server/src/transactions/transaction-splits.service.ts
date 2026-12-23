@@ -162,6 +162,7 @@ function childRow(parent: TransactionRow, part: SplitPartInput, createdAt: Date)
 		userId: parent.userId,
 		bankAccountId: parent.bankAccountId,
 		categoryId: part.categoryId,
+		groupId: parent.groupId,
 		splitParentId: parent.id,
 		name: parent.name,
 		merchantName: parent.merchantName,

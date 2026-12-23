@@ -22,6 +22,7 @@ import {
 	useSetForecastAmounts,
 } from "@/hooks/use-forecast";
 import { useCreateRecurring } from "@/hooks/use-recurring";
+import { activeGroups } from "@/lib/categories";
 import { majorUnitsToCents } from "@/lib/format";
 import { groupOfCategory } from "@/lib/plan-lines";
 import { CADENCE_OPTIONS } from "@/lib/recurring";
@@ -155,6 +156,7 @@ export function AddPlanLineDrawer({ year, month, monthName, onClose }: Props) {
 							id="plan-line-category"
 							value={draft.categoryId}
 							onValueChange={(next) => patch({ categoryId: next })}
+							groups={activeGroups(categories.data ?? [])}
 						/>
 					</div>
 					<label className="flex flex-col gap-1 text-sm" htmlFor="plan-line-amount">

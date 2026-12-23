@@ -37,6 +37,7 @@ export class TransactionRefundsService {
 			.set({
 				refundOfId: original.id,
 				categoryId: original.categoryId,
+				groupId: original.groupId,
 				categoryLocked: true,
 				updatedAt: new Date(),
 			})

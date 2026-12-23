@@ -12,6 +12,7 @@ import {
 	DEFAULT_CATEGORIES,
 	TRANSFER,
 } from "./category-defaults";
+import { assertCanChangeGroup, assertGroupFields, moveIntoGroup } from "./category-groups";
 
 export type CategoryDto = {
 	id: string;
@@ -22,6 +23,12 @@ export type CategoryDto = {
 	budgetGroup: BudgetGroup | null;
 	isDefault: boolean;
 	isUncategorized: boolean;
+	/** Transactions keep their own Category and count under the group instead. */
+	isGroup: boolean;
+	/** Groups only: the days it covers, or null. */
+	startsOn: string | null;
+	endsOn: string | null;
+	isArchived: boolean;
 };
 
 type CategoryInput = {
@@ -30,6 +37,10 @@ type CategoryInput = {
 	icon: string;
 	kind: CategoryKind;
 	budgetGroup?: BudgetGroup | null;
+	isGroup?: boolean;
+	startsOn?: string | null;
+	endsOn?: string | null;
+	isArchived?: boolean;
 };
 
 @Injectable()
@@ -88,9 +99,9 @@ export class CategoriesService {
 		return rows.map(toDto);
 	}
 
-	/** Name → id for every Category the User has, plus the Uncategorized id. */
+	/** The Categories a Transaction can have as its own (never a group), plus Uncategorized. */
 	async lookup(userId: string) {
-		const rows = await this.list(userId);
+		const rows = (await this.list(userId)).filter((row) => !row.isGroup);
 		const byName = new Map(rows.map((row) => [row.name.toLowerCase(), row]));
 		const uncategorized = rows.find((row) => row.isUncategorized);
 		if (!uncategorized) {
@@ -111,8 +122,28 @@ export class CategoriesService {
 		return row;
 	}
 
+	/** Throws unless `id` is one of the User's groups. */
+	async assertGroup(userId: string, id: string) {
+		const [row] = await this.db
+			.select({ id: category.id })
+			.from(category)
+			.where(and(eq(category.id, id), eq(category.userId, userId), eq(category.isGroup, true)))
+			.limit(1);
+		if (!row) {
+			throw new BadRequestException("Group not found");
+		}
+	}
+
 	async create(userId: string, input: CategoryInput) {
 		await this.ensureDefaults(userId);
+		const group = {
+			kind: input.kind,
+			isGroup: input.isGroup ?? false,
+			startsOn: input.startsOn ?? null,
+			endsOn: input.endsOn ?? null,
+			isArchived: input.isArchived ?? false,
+		};
+		assertGroupFields(group);
 		const [row] = await this.db
 			.insert(category)
 			.values({
@@ -120,7 +151,7 @@ export class CategoriesService {
 				name: input.name.trim(),
 				color: input.color,
 				icon: input.icon,
-				kind: input.kind,
+				...group,
 				budgetGroup: budgetGroupFor(input.kind, input.budgetGroup),
 			})
 			.onConflictDoNothing()
@@ -137,6 +168,15 @@ export class CategoriesService {
 		if (existing.isUncategorized && input.kind && input.kind !== existing.kind) {
 			throw new BadRequestException("Uncategorized keeps its kind");
 		}
+		const group = {
+			kind,
+			isGroup: input.isGroup ?? existing.isGroup,
+			startsOn: input.startsOn === undefined ? existing.startsOn : input.startsOn,
+			endsOn: input.endsOn === undefined ? existing.endsOn : input.endsOn,
+			isArchived: input.isArchived ?? existing.isArchived,
+		};
+		assertGroupFields(group);
+		assertCanChangeGroup(existing, group.isGroup);
 		const budgetGroup = budgetGroupFor(
 			kind,
 			input.budgetGroup !== undefined ? input.budgetGroup : (existing.budgetGroup as BudgetGroup),
@@ -149,7 +189,7 @@ export class CategoriesService {
 						name: input.name?.trim() ?? existing.name,
 						color: input.color ?? existing.color,
 						icon: input.icon ?? existing.icon,
-						kind,
+						...group,
 						budgetGroup,
 					})
 					.where(and(eq(category.id, id), eq(category.userId, userId)))
@@ -157,6 +197,7 @@ export class CategoriesService {
 				if (!row) {
 					throw new NotFoundException("Category not found");
 				}
+				if (row.isGroup && !existing.isGroup) await moveIntoGroup(tx, userId, row.id);
 				await moveOwnLine(tx, userId, existing, row);
 				return toDto(row);
 			});
@@ -168,7 +209,10 @@ export class CategoriesService {
 		}
 	}
 
-	/** Moves the Category's Transactions to Uncategorized, then deletes it with its own plan line. */
+	/**
+	 * Moves the Category's Transactions to Uncategorized, then deletes it with its own plan line.
+	 * A group's Transactions have their own Category already; they just leave the group.
+	 */
 	async remove(userId: string, id: string) {
 		const existing = await this.owned(userId, id);
 		if (existing.isUncategorized) {
@@ -197,6 +241,10 @@ function toDto(row: typeof category.$inferSelect): CategoryDto {
 		budgetGroup: (row.budgetGroup as BudgetGroup | null) ?? null,
 		isDefault: row.isDefault,
 		isUncategorized: row.isUncategorized,
+		isGroup: row.isGroup,
+		startsOn: row.startsOn,
+		endsOn: row.endsOn,
+		isArchived: row.isArchived,
 	};
 }
 

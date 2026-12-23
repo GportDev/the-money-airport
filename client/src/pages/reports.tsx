@@ -63,7 +63,7 @@ export function ReportsPage() {
 		setDrilldown({
 			title: category.categoryName,
 			description: rangeLabel(range),
-			filters: { ...range, categoryIds: [category.categoryId] },
+			filters: { ...range, countedInIds: [category.categoryId] },
 		});
 	}
 

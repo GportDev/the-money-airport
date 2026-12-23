@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	bulkCategorize,
+	bulkGroup,
 	createTransaction,
 	deleteTransaction,
 	getMerchants,
@@ -64,6 +65,12 @@ export function useUpdateTransaction() {
 export function useBulkCategorize() {
 	return useTransactionMutation(({ ids, categoryId }: { ids: string[]; categoryId: string }) =>
 		bulkCategorize(ids, categoryId),
+	);
+}
+
+export function useBulkGroup() {
+	return useTransactionMutation(({ ids, groupId }: { ids: string[]; groupId: string | null }) =>
+		bulkGroup(ids, groupId),
 	);
 }
 

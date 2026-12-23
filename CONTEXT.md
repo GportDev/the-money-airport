@@ -136,6 +136,10 @@ _Avoid_: trial, plan (the deprecated Stripe object), paid Product in V1
 A User-defined bucket for Transactions, with kind (income | expense | transfer) and, for expenses, a budget group (fixed | flexible | non_monthly). Putting a Transaction in a transfer Category makes it a Transfer.
 _Avoid_: Plaid category as the User-facing name (that is ingest metadata)
 
+**Group**:
+A special expense Category that gathers Transactions from other Categories: a theme (Travel), one trip, or the people it was for. A Transaction in a group keeps its own Category but counts only under the group in Budget, Spending, Reports, and Category Actuals. A Transaction is in at most one group, added by hand, one or many at a time. A group may have dates, which offer the Transactions from those days for review; nothing joins on its own. It sits in a budget group and is planned like any Category. An archived group leaves the pickers and the months where it has no plan and no spending. Split parts and Refunds follow their original into its group. A group is never a Transaction's Category, and never turns back into a plain Category.
+_Avoid_: budget group (fixed | flexible | non_monthly), parent category, tag
+
 **Uncategorized**:
 A real seeded Category per User. It cannot be deleted. Deleting any other Category reassigns its Transactions here. After ingest, every Transaction has a Category.
 _Avoid_: null category, empty category

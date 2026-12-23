@@ -17,6 +17,8 @@ export function transactionQuery(filters: TransactionFilters, cursor?: string | 
 	if (filters.dateTo) params.set("dateTo", filters.dateTo);
 	for (const id of filters.accountIds ?? []) params.append("accountId", id);
 	for (const id of filters.categoryIds ?? []) params.append("categoryId", id);
+	for (const id of filters.countedInIds ?? []) params.append("countedIn", id);
+	if (filters.isGrouped !== undefined) params.set("grouped", String(filters.isGrouped));
 	if (filters.search) params.set("search", filters.search);
 	if (filters.pending !== undefined) params.set("pending", String(filters.pending));
 	if (filters.amountMin !== undefined) params.set("amountMin", String(filters.amountMin));
@@ -54,6 +56,7 @@ export function createTransaction(body: TransactionCreateInput) {
 
 export type TransactionUpdateInput = {
 	categoryId?: string;
+	groupId?: string | null;
 	notes?: string | null;
 	tags?: TransferTag[];
 	name?: string;
@@ -74,6 +77,13 @@ export function bulkCategorize(transactionIds: string[], categoryId: string) {
 	return api<{ updated: number }>("/transactions/bulk-categorize", {
 		method: "PATCH",
 		body: JSON.stringify({ transactionIds, categoryId }),
+	});
+}
+
+export function bulkGroup(transactionIds: string[], groupId: string | null) {
+	return api<{ updated: number }>("/transactions/bulk-group", {
+		method: "PATCH",
+		body: JSON.stringify({ transactionIds, groupId }),
 	});
 }
 

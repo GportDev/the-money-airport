@@ -7,6 +7,7 @@ import { forecastRow } from "../db/schema/forecast";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
 import { SettingsService } from "../settings/settings.service";
+import { countedCategoryId } from "../transactions/counted-category";
 import { countedInDebtRowIds } from "./counted-in-debt";
 import { monthEndOf, monthKey, todayIso } from "./dates";
 import type { ForecastRowFull, ForecastSectionDto, ForecastSectionFull } from "./forecast.types";
@@ -154,7 +155,7 @@ export class ForecastYearService {
 		const month = sql<number>`extract(month from ${transaction.date})::int`;
 		const rows = await this.db
 			.select({
-				categoryId: transaction.categoryId,
+				categoryId: countedCategoryId,
 				month,
 				currency: transaction.isoCurrencyCode,
 				isTransfer,
@@ -168,7 +169,7 @@ export class ForecastYearService {
 					lte(transaction.date, monthEndOf(year, last)),
 				),
 			)
-			.groupBy(transaction.categoryId, month, transaction.isoCurrencyCode, isTransfer);
+			.groupBy(countedCategoryId, month, transaction.isoCurrencyCode, isTransfer);
 
 		for (const row of rows) {
 			const rate =

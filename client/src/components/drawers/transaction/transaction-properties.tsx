@@ -1,5 +1,6 @@
 import { BetterCardBadge } from "@/components/transactions/better-card-badge";
 import { CategorySelect } from "@/components/transactions/category-select";
+import { GroupSelect } from "@/components/transactions/group-select";
 import { MerchantCombobox } from "@/components/transactions/merchant-combobox";
 import { CardInfo } from "@/components/ui/card";
 import { InlineText } from "@/components/ui/inline-text";
@@ -35,6 +36,16 @@ export function TransactionProperties({ transaction, onSaved }: Props) {
 					label="Category"
 					className="-ml-1.5"
 					onSaved={onSaved}
+				/>
+			</PropertyRow>
+			<PropertyRow label="Group">
+				<GroupSelect
+					variant="ghost"
+					className="-ml-2.5 w-full font-normal"
+					value={transaction.group?.id ?? ""}
+					current={transaction.group}
+					emptyOptions={[{ value: "", label: "No group" }]}
+					onValueChange={(id) => save({ groupId: id === "" ? null : id })}
 				/>
 			</PropertyRow>
 			{transaction.merchantName ? (

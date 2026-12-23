@@ -41,7 +41,10 @@ export function SelectField<T extends string>({
 	return (
 		<Select
 			value={value === "" ? EMPTY_VALUE : value}
-			onValueChange={(next) => onValueChange((next === EMPTY_VALUE ? "" : next) as T)}
+			onValueChange={(next) => {
+				// Radix sends "" by itself when the value names an option that isn't listed yet.
+				if (next !== "") onValueChange((next === EMPTY_VALUE ? "" : next) as T);
+			}}
 			disabled={disabled}
 		>
 			<SelectTrigger

@@ -73,6 +73,11 @@ export type Category = {
 	budgetGroup: BudgetGroup | null;
 	isDefault: boolean;
 	isUncategorized: boolean;
+	/** Transactions keep their own Category and count under the group instead. */
+	isGroup: boolean;
+	startsOn: string | null;
+	endsOn: string | null;
+	isArchived: boolean;
 };
 
 export type TransferTag = "transfer" | "savings_transfer";
@@ -122,6 +127,8 @@ export type TransactionListItem = {
 	/** True for every part of a split Transaction. */
 	isSplit: boolean;
 	category: TransactionCategory | null;
+	/** The group its Money counts under instead of its Category. */
+	group: TransactionCategory | null;
 	account: {
 		id: string;
 		name: string;
@@ -183,7 +190,11 @@ export type TransactionFilters = {
 	dateFrom?: string;
 	dateTo?: string;
 	accountIds?: string[];
+	/** Matches a Transaction's own Category or its group. */
 	categoryIds?: string[];
+	/** Matches what the Budget and Reports count it under: its group, else its Category. */
+	countedInIds?: string[];
+	isGrouped?: boolean;
 	search?: string;
 	pending?: boolean;
 	amountMin?: number;

@@ -66,7 +66,7 @@ export function BudgetGroup({
 								<Plus aria-hidden className="size-4" />
 							</Button>
 						</TooltipTrigger>
-						<TooltipContent>Add category</TooltipContent>
+						<TooltipContent>Add category or group</TooltipContent>
 					</Tooltip>
 				</div>
 				<CollapsibleContent>

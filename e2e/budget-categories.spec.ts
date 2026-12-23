@@ -86,7 +86,7 @@ test("a group's add button creates a Category in that group", async ({ page }) =
 	await expect(drawer.getByLabel("Kind")).toHaveText("Income");
 	await drawer.getByLabel("Name").fill("Salary");
 	await drawer.getByRole("button", { name: "Create category" }).click();
-	await expect(drawer.getByRole("alert")).toContainText("already be taken");
+	await expect(drawer.getByRole("alert")).toContainText("A Category with that name already exists");
 });
 
 test("a Category is renamed and moved to another group from its row, keeping its plan", async ({

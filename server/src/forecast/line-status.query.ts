@@ -7,6 +7,7 @@ import { planLinePayment } from "../db/schema/plan-line-payment";
 import { transaction } from "../db/schema/transaction";
 import type { FxService } from "../fx/fx.service";
 import { occurrencesInYear } from "../recurring/schedule";
+import { countedCategoryId } from "../transactions/counted-category";
 import { addDays, lastDayOf, monthKey } from "./dates";
 import {
 	type CategoryTotals,
@@ -196,7 +197,7 @@ async function monthTransactions(
 			currency: transaction.isoCurrencyCode,
 			merchant: sql<string>`coalesce(${transaction.merchantName}, ${transaction.name})`,
 			bankAccountId: transaction.bankAccountId,
-			categoryId: transaction.categoryId,
+			categoryId: countedCategoryId,
 			isTransfer,
 		})
 		.from(transaction)

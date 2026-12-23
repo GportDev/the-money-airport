@@ -361,10 +361,10 @@ interface BetterCard {
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/transactions` | `?cursor&limit&dateFrom&dateTo&accountId&categoryId&search&pending&amountMin&amountMax&sortDir` | `{ data: TransactionListItem[], meta }` |
+| GET | `/transactions` | `?cursor&limit&dateFrom&dateTo&accountId&categoryId&countedIn&grouped&search&pending&amountMin&amountMax&sortDir` | `{ data: TransactionListItem[], meta }` |
 | GET | `/transactions/:id` | — | `{ data: TransactionDetail }` |
 | POST | `/transactions` | `{ name, amount, date, categoryId?, bankAccountId?, notes? }` | `{ data: Transaction }` |
-| PATCH | `/transactions/:id` | `{ categoryId?, notes?, tags?, name?, merchantName?, amount?, date?, bankAccountId? }` | `{ data: TransactionDetail }` |
+| PATCH | `/transactions/:id` | `{ categoryId?, groupId?, notes?, tags?, name?, merchantName?, amount?, date?, bankAccountId? }` | `{ data: TransactionDetail }` |
 | GET | `/transactions/merchants` | — | `{ data: { name, logoUrl }[] }` (most used first) |
 | GET | `/transactions/:id/refund-candidates` | — | `{ data: TransactionListItem[] }` |
 | PUT | `/transactions/:id/refund` | `{ originalId }` | `{ data: TransactionDetail }` (the refund) |
@@ -372,10 +372,13 @@ interface BetterCard {
 | PUT | `/transactions/:id/split` | `{ parts: { categoryId, amount }[] }` (2–50 parts) | `{ data: TransactionDetail }` (the parent part) |
 | DELETE | `/transactions/:id/split` | — | `{ data: TransactionDetail }` (the parent, whole again) |
 | PATCH | `/transactions/bulk-categorize` | `{ transactionIds: string[], categoryId: string }` | `{ data: { updated: number } }` |
+| PATCH | `/transactions/bulk-group` | `{ transactionIds: string[], groupId: string \| null }` | `{ data: { updated: number } }` |
 | DELETE | `/transactions/:id` | — | `{ data: { success } }` |
 | DELETE | `/transactions/:id/not-on-statement` | — | `{ data: { success } }` | Keep: clears the Not on statement badge |
 
-`limit` default 50, max 200. `nextCursor` is an opaque `(date, id)` key; the feed sorts by date (`sortDir` `desc` default). `accountId` and `categoryId` accept repeated params (multi-select). `amountMin` / `amountMax` compare absolute cents. `search` matches name, merchant, and notes.
+`limit` default 50, max 200. `nextCursor` is an opaque `(date, id)` key; the feed sorts by date (`sortDir` `desc` default). `accountId` and `categoryId` accept repeated params (multi-select). `amountMin` / `amountMax` compare absolute cents. `search` matches name, merchant, and notes. `categoryId` matches a Transaction's Category or its group. `countedIn` (repeatable) matches only the Category or group it counts under in the Budget, so a grouped Transaction is left out of its own Category. `grouped=true|false` keeps the Transactions in a group, or in none.
+
+**Group:** `groupId` must be one of the User's groups (`isGroup` Categories), and `categoryId` never can be; `null` takes the Transaction out. The Category does not change. New split parts and linked refunds join their original's group.
 
 `amount`, `date`, and `bankAccountId` change only on manual Transactions, and only manual Transactions can be deleted (400 otherwise). `name` and `merchantName` change on any Transaction and are locked against later syncs; a picked merchant takes the logo another Transaction of that merchant already has. Setting `categoryId` locks the Category against later syncs; setting `tags` locks the transfer flag against automatic pairing. Moving a Transaction into a `transfer`-kind Category tags it `transfer`; moving it out of one clears the tag. A Transfer whose Category is Savings Transfer is stored as `savings_transfer`.
 
@@ -400,6 +403,7 @@ interface TransactionListItem {
   isStatementConfirmed: boolean; // a Statement import matched or added it
   isNotOnStatement: boolean; // a Statement import found no line for this hand-entered row
   category: { id: string; name: string; icon: string; color: string } | null;
+  group: { id: string; name: string; icon: string; color: string } | null; // it counts under this instead of category
   account: { id: string; name: string; mask: string | null; institutionLogo: string | null } | null;
   betterCard: BetterCard | null; // the User's other card that would have earned more; see Credit Cards
 }
@@ -476,13 +480,15 @@ Transaction list items carry `installment: { number, count, installmentAmount, f
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/categories` | — | `{ data: Category[] }` |
-| POST | `/categories` | `{ name, color, icon, kind, budgetGroup? }` | `{ data: Category }` |
-| PATCH | `/categories/:id` | `{ name?, color?, icon?, kind?, budgetGroup? }` | `{ data: Category }` |
+| POST | `/categories` | `{ name, color, icon, kind, budgetGroup?, isGroup?, startsOn?, endsOn?, isArchived? }` | `{ data: Category }` |
+| PATCH | `/categories/:id` | `{ name?, color?, icon?, kind?, budgetGroup?, isGroup?, startsOn?, endsOn?, isArchived? }` | `{ data: Category }` |
 | DELETE | `/categories/:id` | — | `{ success }` |
 
 Category and Goal `icon` is a single emoji (skin tones, ZWJ sequences, and flags allowed); anything else is a 400.
 
 `kind` is `income`, `expense`, or `transfer`; only `expense` Categories have a `budgetGroup`, and `transfer` Categories stay out of the Budget. Every User keeps at least one `transfer` Category (Transfer is re-seeded when none is left). Renaming a category, or changing its `kind` or `budgetGroup`, does the same to its own plan line. Deleting a category reassigns its transactions to Uncategorized and deletes its own plan line. Uncategorized cannot be deleted.
+
+**Groups** (`isGroup`) are `expense` Categories that Transactions join through `groupId`. `startsOn` and `endsOn` (`YYYY-MM-DD`) go together, and only groups take dates or `isArchived` (400 otherwise). Turning a Category into a group moves its Transactions into it, gives them the Category Plaid suggests (else Uncategorized), and deletes its Rules; a group cannot turn back (400). Uncategorized and Savings Transfer cannot be groups. Deleting a group leaves its Transactions in their own Categories.
 
 ---
 
@@ -556,6 +562,7 @@ interface BudgetCategoryRow {
 ```
 
 - Income `remaining` = actual − planned. Expense `remaining` = planned − actual.
+- A grouped Transaction counts in its group's `actual`, not its Category's. An archived group is left out of months where it has no plan and no actual, and its lines are not copied forward.
 - `actual` is net of refunds per Category, floored at 0, Transfers excluded, Pending counted, converted into Base currency at each day's FX rate (latest rate as fallback).
 - `amount` is an integer from 0 to 2,000,000,000 cents. `month` / `targetMonth` must be the first day of a month; anything else returns 400.
 - POST on a Category that already has a plan that month replaces its amount (upsert). A `categoryId` the User does not own returns 404; so do PATCH and DELETE on another User's Budget.
@@ -733,11 +740,11 @@ interface BalanceHistory {
 }
 ```
 
-- **Spending / top categories** follow Budget actuals: expense-kind Categories, net of refunds, Categories that net to ≤ 0 are left out, largest first. `income` lists income-kind Categories by the same rules, so it can differ from Income vs expenses, which counts refunds as income.
+- **Spending / top categories** follow Budget actuals: expense-kind Categories, net of refunds, Categories that net to ≤ 0 are left out, largest first. A grouped Transaction counts under its group. `income` lists income-kind Categories by the same rules, so it can differ from Income vs expenses, which counts refunds as income.
 - **Income vs expenses / cash-flow trend** follow Cash Flow: a positive amount is income, a negative one is an expense. One row per `YYYY-MM` the range touches (zeros included); partial months count only the days in range. `net = income − expenses`.
 - **Balance history**: visible BankAccounts (or the one `accountId`, hidden or not), one point per day from `account_balance_snapshot`, carried forward from the latest snapshot on or before that day; days before an account's first snapshot are left out. Converted at the latest rate. Liabilities read as the amount owed.
 
-Click-through uses `GET /transactions` with category + date filters in a drawer — no separate modal payload.
+Click-through uses `GET /transactions` with `countedIn` + date filters in a drawer — no separate modal payload.
 
 ---
 
@@ -961,5 +968,5 @@ V1: Free $0 Subscription. No Checkout. Customer Portal and paid Prices are later
 
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
-| GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download |
+| GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download; the last column is the group |
 | GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals |
