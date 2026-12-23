@@ -5,10 +5,11 @@ import type { BudgetCategoryRow, BudgetGroupSummary, BudgetMonth } from "@/types
 type Props = {
 	budget: BudgetMonth;
 	onOpen: (row: BudgetCategoryRow) => void;
+	onSavePlanned: (row: BudgetCategoryRow, cents: number) => Promise<unknown>;
 };
 
 /** Income, then the expense groups, each with all its Categories. */
-export function BudgetGroups({ budget, onOpen }: Props) {
+export function BudgetGroups({ budget, onOpen, onSavePlanned }: Props) {
 	const renderGroup = (group: BudgetGroupSummary) => (
 		<BudgetGroup
 			key={group.key}
@@ -16,6 +17,7 @@ export function BudgetGroups({ budget, onOpen }: Props) {
 			rows={categoryRowsInGroup(budget, group)}
 			currency={budget.baseCurrency}
 			onOpen={onOpen}
+			onSavePlanned={onSavePlanned}
 		/>
 	);
 	return (

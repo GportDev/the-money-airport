@@ -31,7 +31,6 @@ type Props = {
 	year: number;
 	month: number;
 	monthName: string;
-	categoryId?: string | null;
 	onClose: () => void;
 };
 
@@ -63,7 +62,7 @@ function draftError(draft: Draft, cents: number) {
 }
 
 /** Adds a plan line: a bill, income, or spending, Recurring or for this month (or every month). */
-export function AddPlanLineDrawer({ year, month, monthName, categoryId = null, onClose }: Props) {
+export function AddPlanLineDrawer({ year, month, monthName, onClose }: Props) {
 	const { sheet, close } = useSheetClose(onClose);
 	const categories = useCategories();
 	const sections = useForecastSections(year);
@@ -72,7 +71,7 @@ export function AddPlanLineDrawer({ year, month, monthName, categoryId = null, o
 	const createRecurring = useCreateRecurring();
 	const [draft, setDraft] = useState<Draft>({
 		name: "",
-		categoryId,
+		categoryId: null,
 		day: "",
 		amount: "",
 		bankAccountId: null,

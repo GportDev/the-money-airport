@@ -31,13 +31,6 @@ export function categoryRowsInGroup(
 	);
 }
 
-/** One Category's row this month, planned or not. */
-export function findCategoryRow(month: BudgetMonth, categoryId: string) {
-	return [...month.groups.flatMap((group) => group.categories), ...month.unbudgeted].find(
-		(row) => row.categoryId === categoryId,
-	);
-}
-
 export function hasNoPlans(month: BudgetMonth) {
 	return month.groups.every((group) => group.planned === 0);
 }

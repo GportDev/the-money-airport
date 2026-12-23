@@ -1,5 +1,5 @@
 import { todayIso } from "@/lib/format";
-import { monthLabel } from "@/lib/month";
+import { monthEnd, monthLabel } from "@/lib/month";
 import type { ReportRange } from "@/types";
 
 export const REPORT_PRESETS = [
@@ -16,10 +16,6 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function pad(value: number) {
 	return String(value).padStart(2, "0");
-}
-
-function lastDayOf(year: number, month: number) {
-	return `${year}-${pad(month)}-${pad(new Date(Date.UTC(year, month, 0)).getUTCDate())}`;
 }
 
 function isPreset(value: string | null): value is ReportPreset {
@@ -40,7 +36,7 @@ export function presetRange(preset: Exclude<ReportPreset, "custom">, today = tod
 	const startYear = Math.floor(startIndex / 12);
 	return {
 		dateFrom: `${startYear}-${pad((startIndex % 12) + 1)}-01`,
-		dateTo: lastDayOf(year, month),
+		dateTo: monthEnd(year, month),
 	};
 }
 
@@ -68,7 +64,7 @@ export function reportMonthLabel(month: string) {
 /** The month's days that fall inside the range. */
 export function monthWithinRange(month: string, range: ReportRange): ReportRange {
 	const start = `${month}-01`;
-	const end = lastDayOf(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
+	const end = monthEnd(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
 	return {
 		dateFrom: start < range.dateFrom ? range.dateFrom : start,
 		dateTo: end > range.dateTo ? range.dateTo : end,

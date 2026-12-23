@@ -154,12 +154,12 @@ Collapsible category groups with progress bars and a live summary panel. Month i
 | F6.3 | Columns: Category (icon + name) \| progress bar \| Planned \| Actual \| Remaining. Not a dense grid — rows with padding and thin separators. |
 | F6.4 | Progress bar under/near Planned: green under budget, red over. Remaining in red when negative. |
 | F6.5 | Group header rows show rolled-up Planned / Actual / Remaining. |
-| F6.6 | Click a category → right drawer to set planned amount for that category+month. |
+| F6.6 | Planned is edited in the row, for that category+month. Click the rest of the row → right drawer with only that month's Transactions in the category. |
 | F6.7 | "Copy from previous month" (manual) plus a copy-forward preference that copies planned amounts when the month changes. No remaining/overage rollover in V1. Every category is always listed; one with no plan shows Planned $0. |
 | F6.8 | **Right summary panel:** large "Left to budget" (or over) callout; tabs Summary / Income / Expenses; Fixed / Flexible / Non-Monthly progress bars matching the Dashboard widget. |
 | F6.9 | Income remaining is surplus (Actual − Planned when income); expense remaining is Planned − Actual. |
-| F6.10 | **Plan lines** (CAP-57): a Category's Planned is the sum of its lines for the month. A Category's drawer (not the page) lists its lines: name, day, **Recurring** label with cadence, planned, and a status badge (Paid · Late · Upcoming · "$150 of $400 spent"). Setting a Category's Planned keeps its other lines and puts the rest on its own line. |
-| F6.11 | **Add line** (header, and from a Category's drawer): name, Category, amount, day (optional), paid from, Recurring on/off (cadence), and "every month of the year" for a non-Recurring line. |
+| F6.10 | **Plan lines** (CAP-57): a Category's Planned is the sum of its lines for the month. Lines show in the **Recurring** filter (Recurring ones) and in Forecasting: name, day, **Recurring** label with cadence, planned, and a status badge (Paid · Late · Upcoming · "$150 of $400 spent"). Setting a Category's Planned keeps its other lines and puts the rest on its own line; an amount below the other lines is refused. |
+| F6.11 | **Add line** (header): name, Category, amount, day (optional), paid from, Recurring on/off (cadence), and "every month of the year" for a non-Recurring line. |
 | F6.12 | A line's drawer: edit this month's amount, **Mark paid** (no Transaction inserted) or undo it, **Skip this month** (amount 0 for this month only), **Delete line** (confirm). |
 | F6.13 | Toolbar filter **Recurring** (`?filter=recurring`): only Recurring lines, by day, with the month's Recurring total, plus a banner of recurring charges found in history, each with **Add as Recurring line** or Dismiss. |
 | F6.14 | Status (Paid, Late, spending) comes from Transactions matched at read time; see CONTEXT **Paid** and **Late**. |

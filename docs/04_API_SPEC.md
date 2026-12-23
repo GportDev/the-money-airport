@@ -561,7 +561,7 @@ interface BudgetCategoryRow {
 - POST on a Category that already has a plan that month replaces its amount (upsert). A `categoryId` the User does not own returns 404; so do PATCH and DELETE on another User's Budget.
 - `copy-previous` copies the previous month's plans into Categories with no plan in the target month. Existing plans are kept. Returns only the created rows (`[]` when there was nothing to copy).
 - Copy-forward (`budgetCopyForward` in Settings): GET on the current or a later month with no plans copies the latest earlier month that has plans. Past months never auto-fill. No rollover.
-- Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. A Budget `id` is that own line's month cell.
+- Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. An amount below what the other lines plan returns 400. A Budget `id` is that own line's month cell.
 - `copy-previous` and copy-forward copy non-Recurring, non-installment lines.
 - `/budgets/lines` returns every line with an amount (or a Mark paid) that month. Status rules: CONTEXT **Paid** / **Late**; no-day lines read `spending` and share their Category's actual by planned amount. Another User's line id returns 404 on Mark paid.
 - Deleting a Category keeps its lines with no Category.

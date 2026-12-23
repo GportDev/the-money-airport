@@ -204,13 +204,14 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Groups: Income; Expenses → Fixed, Flexible, Non-Monthly. Expand/collapse.
 - Rows: icon + name, thin progress bar (green under / red over), Planned, Actual, Remaining. Remaining red when negative.
 - Group headers roll up totals.
-- Click category → drawer to set planned amount and see its plan lines.
+- **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
+- Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.
 - Settings gear: copy from previous month, copy-forward preference. No rollover.
-- Groups list every Category by name. One with no plan this month shows Planned $0.00 and can be opened to set a first plan. Group header Actual counts unplanned spend too.
-- Saving or removing a plan, copying, and the copy-forward toggle each show a toast.
+- Groups list every Category by name. One with no plan this month shows Planned $0.00 and takes a first plan in place. Group header Actual counts unplanned spend too.
+- Copying and the copy-forward toggle each show a toast.
 - Right panel: large left-to-budget callout; tabs Summary / Income / Expenses; group progress bars (same as Dashboard widget).
-- **Plan lines** (CAP-57): the Category drawer lists its lines this month under **Lines this month** (list "{Category} lines"), never the page: name, day ("10th"), a Recurring badge with cadence, a status badge (Paid green, Late red, Upcoming grey, "$150 of $400 spent" for no-day lines), and planned. A Category's Planned is the sum of its lines. A lone own line (named after the Category, no day) is not listed. Closing a line's drawer, or Add line opened from the Category, returns to the Category drawer.
-- **Add line** (header button, and "Add line to {Category}" in the Category drawer) → drawer: Name, Category, Amount, Day of month (optional), Paid from (Operating cash or a cash/credit account), Recurring checkbox → cadence, or "Every month of {year}" → toast "{name} added".
+- **Plan lines** (CAP-57): a Category's Planned is the sum of its lines this month. The All lines view does not list them; Recurring lines show in the Recurring filter and every line in Forecasting. A line shows name, day ("10th"), a Recurring badge with cadence, a status badge (Paid green, Late red, Upcoming grey, "$150 of $400 spent" for no-day lines), and planned.
+- **Add line** (header button) → drawer: Name, Category, Amount, Day of month (optional), Paid from (Operating cash or a cash/credit account), Recurring checkbox → cadence, or "Every month of {year}" → toast "{name} added".
 - Line click → drawer: Status, Planned (edits this month), Paid so far, Still to come; **Mark paid** / **Undo mark paid**, **Skip this month** (amount 0 this month only), **Delete line** (confirm). Each shows a toast.
 - Toolbar: **All lines | Recurring** (`?filter=recurring`). Recurring shows only Recurring lines by day with the month's total, and a banner "Found N recurring charges" with **Add as Recurring line** (toast "{name} added as Recurring") or Dismiss. Empty: "No recurring bills this month" with Add line.
 

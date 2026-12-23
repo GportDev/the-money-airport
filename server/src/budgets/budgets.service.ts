@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { AccountsService } from "../accounts/accounts.service";
@@ -112,7 +112,7 @@ export class BudgetsService {
 
 	/**
 	 * Sets a Category's plan for the month. Its other lines keep their amounts; the Category's
-	 * own line (created when missing) takes the rest.
+	 * own line (created when missing) takes the rest, so the plan cannot go below the others.
 	 */
 	async upsert(userId: string, input: { categoryId: string; month: string; amount: number }) {
 		const found = await this.categories.owned(userId, input.categoryId);
@@ -121,15 +121,21 @@ export class BudgetsService {
 		const lines = (await categoryLines(this.db, userId)).filter(
 			(line) => line.categoryId === input.categoryId,
 		);
-		const own = ownLineOf(lines, found.name) ?? (await this.createOwnLine(userId, found));
+		const existingOwn = ownLineOf(lines, found.name);
 		const amounts = await this.lineAmounts(userId, base, lines, year);
 		const key = monthKey(year, month);
 		const others = lines
-			.filter((line) => line.id !== own.id)
+			.filter((line) => line.id !== existingOwn?.id)
 			.reduce((sum, line) => sum + (amounts.get(line.id)?.get(key) ?? 0), 0);
+		if (input.amount < others) {
+			throw new BadRequestException(
+				`${found.name}'s other lines already plan ${(others / 100).toFixed(2)}. Change them in Recurring or Forecasting.`,
+			);
+		}
+		const own = existingOwn ?? (await this.createOwnLine(userId, found));
 		const [cell] = await this.db
 			.insert(forecastCell)
-			.values({ forecastRowId: own.id, year, month, amount: Math.max(0, input.amount - others) })
+			.values({ forecastRowId: own.id, year, month, amount: input.amount - others })
 			.onConflictDoUpdate({
 				target: [forecastCell.forecastRowId, forecastCell.year, forecastCell.month],
 				set: { amount: sql`excluded.amount`, updatedAt: new Date() },

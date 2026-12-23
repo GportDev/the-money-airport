@@ -16,15 +16,17 @@ type Props = {
 	title: string;
 	description: string;
 	filters: TransactionFilters;
+	emptyMessage?: string;
 	onClose: () => void;
 	onOpenTransaction: (id: string) => void;
 };
 
-/** A chart segment's Transactions: the feed, filtered, in a drawer that scrolls on its own. */
+/** The Transactions behind a chart segment or Budget Category: the feed, filtered, in a drawer that scrolls on its own. */
 export function ReportTransactionsDrawer({
 	title,
 	description,
 	filters,
+	emptyMessage = "No transactions in this range.",
 	onClose,
 	onOpenTransaction,
 }: Props) {
@@ -53,7 +55,7 @@ export function ReportTransactionsDrawer({
 								isFetchingNextPage={feed.isFetchingNextPage}
 								fetchNextPage={() => void feed.fetchNextPage()}
 								onOpen={(item) => onOpenTransaction(item.id)}
-								emptyMessage="No transactions in this range."
+								emptyMessage={emptyMessage}
 							/>
 						)}
 					</div>

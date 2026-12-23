@@ -2,31 +2,35 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { ApiError } from "@/api/client";
 import { BudgetColumnLabels } from "@/components/budget/budget-column-labels";
 import { BudgetFilterToolbar, parseBudgetFilter } from "@/components/budget/budget-filter";
 import { BudgetGroups } from "@/components/budget/budget-groups";
 import { BudgetSettingsMenu } from "@/components/budget/budget-settings-menu";
 import { BudgetSkeleton } from "@/components/budget/budget-skeleton";
+import { CategoryTransactions } from "@/components/budget/category-transactions";
 import { DetectedBanner } from "@/components/budget/detected-banner";
 import { NoBudgetPlans } from "@/components/budget/no-budget-plans";
 import { RecurringLines } from "@/components/budget/recurring-lines";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AddPlanLineDrawer } from "@/components/drawers/add-plan-line-drawer";
-import { BudgetCategoryDrawer } from "@/components/drawers/budget-category-drawer";
 import { PlanLineDrawer } from "@/components/drawers/plan-line-drawer";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { QueryError } from "@/components/ui/query-error";
-import { useBudgetLines, useBudgetMonth, useCopyPreviousBudget } from "@/hooks/use-budgets";
+import {
+	useBudgetLines,
+	useBudgetMonth,
+	useCopyPreviousBudget,
+	useSaveBudget,
+} from "@/hooks/use-budgets";
 import { useUpdateSettings } from "@/hooks/use-dashboard";
 import { useRecurringCandidates } from "@/hooks/use-recurring";
 import { useSettings } from "@/hooks/use-settings";
-import { findCategoryRow, hasNoPlans } from "@/lib/budget";
+import { hasNoPlans } from "@/lib/budget";
 import { monthLabel, monthStart, parseMonth, shiftMonth } from "@/lib/month";
-
-/** Closed, open with an optional Category picked, or open for a new line. */
-type AddLineState = { categoryId: string | null } | null;
+import type { BudgetCategoryRow } from "@/types";
 
 export function BudgetPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -37,9 +41,10 @@ export function BudgetPage() {
 	const settings = useSettings();
 	const updateSettings = useUpdateSettings();
 	const copyPrevious = useCopyPreviousBudget();
-	const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+	const saveBudget = useSaveBudget();
+	const [openCategory, setOpenCategory] = useState<BudgetCategoryRow | null>(null);
 	const [openLineId, setOpenLineId] = useState<string | null>(null);
-	const [addLine, setAddLine] = useState<AddLineState>(null);
+	const [isAddLineOpen, setAddLineOpen] = useState(false);
 	const [isCopyConfirmOpen, setCopyConfirmOpen] = useState(false);
 
 	const [previousYear, previousMonth] = shiftMonth(year, month, -1).split("-").map(Number);
@@ -47,7 +52,6 @@ export function BudgetPage() {
 	const data = budget.data;
 	const currency = data?.baseCurrency ?? "USD";
 	const monthLines = lines.data ?? [];
-	const openRow = data && openCategoryId ? findCategoryRow(data, openCategoryId) : undefined;
 	const openLine = monthLines.find((line) => line.lineId === openLineId);
 
 	function patchParams(mutate: (next: URLSearchParams) => void) {
@@ -58,10 +62,23 @@ export function BudgetPage() {
 		});
 	}
 
-	/** Also drops the line: a skipped one has left this month, but would reopen in the next. */
-	function closeCategory() {
-		setOpenCategoryId(null);
+	/** Also drops the open line: a skipped one has left this month, but would reopen in the next. */
+	function onShiftMonth(delta: number) {
 		setOpenLineId(null);
+		patchParams((next) => next.set("month", shiftMonth(year, month, delta)));
+	}
+
+	async function onSavePlanned(row: BudgetCategoryRow, amount: number) {
+		try {
+			await saveBudget.mutateAsync({
+				categoryId: row.categoryId,
+				month: monthStart(year, month),
+				amount,
+			});
+		} catch (error) {
+			const message = error instanceof ApiError ? error.apiMessage : null;
+			throw new Error(message ?? `Could not save ${row.categoryName}`);
+		}
 	}
 
 	async function onCopyPrevious() {
@@ -92,14 +109,8 @@ export function BudgetPage() {
 	return (
 		<>
 			<PageHeader title="Budget">
-				<MonthNavigator
-					year={year}
-					month={month}
-					onShift={(delta) =>
-						patchParams((next) => next.set("month", shiftMonth(year, month, delta)))
-					}
-				/>
-				<Button type="button" onClick={() => setAddLine({ categoryId: null })}>
+				<MonthNavigator year={year} month={month} onShift={onShiftMonth} />
+				<Button type="button" onClick={() => setAddLineOpen(true)}>
 					<Plus aria-hidden className="size-4" />
 					Add line
 				</Button>
@@ -141,7 +152,7 @@ export function BudgetPage() {
 						lines={monthLines}
 						currency={currency}
 						onOpen={(line) => setOpenLineId(line.lineId)}
-						onAdd={() => setAddLine({ categoryId: null })}
+						onAdd={() => setAddLineOpen(true)}
 					/>
 				</div>
 			) : data ? (
@@ -154,7 +165,7 @@ export function BudgetPage() {
 						/>
 					) : null}
 					<BudgetColumnLabels />
-					<BudgetGroups budget={data} onOpen={(row) => setOpenCategoryId(row.categoryId)} />
+					<BudgetGroups budget={data} onOpen={setOpenCategory} onSavePlanned={onSavePlanned} />
 				</div>
 			) : budget.isPending ? (
 				<BudgetSkeleton />
@@ -170,25 +181,19 @@ export function BudgetPage() {
 					currency={currency}
 					onClose={() => setOpenLineId(null)}
 				/>
-			) : addLine ? (
+			) : isAddLineOpen ? (
 				<AddPlanLineDrawer
 					year={year}
 					month={month}
 					monthName={monthLabel(year, month)}
-					categoryId={addLine.categoryId}
-					onClose={() => setAddLine(null)}
+					onClose={() => setAddLineOpen(false)}
 				/>
-			) : openRow ? (
-				<BudgetCategoryDrawer
-					key={openRow.categoryId}
-					row={openRow}
-					lines={monthLines.filter((line) => line.categoryId === openRow.categoryId)}
-					month={monthStart(year, month)}
-					monthName={monthLabel(year, month)}
-					currency={currency}
-					onClose={closeCategory}
-					onAddLine={() => setAddLine({ categoryId: openRow.categoryId })}
-					onOpenLine={(line) => setOpenLineId(line.lineId)}
+			) : openCategory ? (
+				<CategoryTransactions
+					category={openCategory}
+					year={year}
+					month={month}
+					onClose={() => setOpenCategory(null)}
 				/>
 			) : null}
 			{isCopyConfirmOpen ? (

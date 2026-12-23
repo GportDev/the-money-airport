@@ -31,6 +31,11 @@ export function monthStart(year: number, month: number) {
 	return `${year}-${pad(month)}-01`;
 }
 
+/** Last day of the month as `YYYY-MM-DD`. */
+export function monthEnd(year: number, month: number) {
+	return `${year}-${pad(month)}-${pad(new Date(Date.UTC(year, month, 0)).getUTCDate())}`;
+}
+
 export function monthLabel(year: number, month: number, style: "long" | "month" = "long") {
 	return new Intl.DateTimeFormat("en-US", {
 		month: "long",

@@ -297,7 +297,7 @@ test("the Dashboard budget widget reads the current month's plans", async ({ pag
 	});
 });
 
-test("Budget page: every Category, drawer, collapse, panel, and copy", async ({ page }) => {
+test("Budget page: every Category, inline plans, collapse, panel, and copy", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	const id = await seedMarch(page);
 	await plan(page, id("Salary"), "2025-03-01", 350000);
@@ -311,43 +311,44 @@ test("Budget page: every Category, drawer, collapse, panel, and copy", async ({ 
 	const main = page.getByRole("main");
 	await signedExpect(main.getByRole("region", { name: "Income" })).toContainText("$3,500.00");
 
-	const housing = main.getByRole("button", { name: /Housing/ });
-	await signedExpect(housing).toContainText("$1,400.00");
-	await signedExpect(housing).toContainText("$1,500.00");
-	await signedExpect(housing.getByText("-$100.00")).toHaveClass(/text-negative/);
+	const row = (name: string) =>
+		main.getByRole("listitem").filter({ has: page.getByRole("button", { name }) });
+	const planned = (name: string) => main.getByRole("textbox", { name: `${name} planned` });
+	await signedExpect(planned("Housing")).toHaveValue("$1,400.00");
+	await signedExpect(row("Housing")).toContainText("$1,500.00");
+	await signedExpect(row("Housing").getByText("-$100.00")).toHaveClass(/text-negative/);
 
 	const panel = page.getByRole("complementary", { name: "Summary" });
 	const leftToBudget = panel.getByRole("status", { name: "Left to budget" });
 	await signedExpect(leftToBudget).toContainText("$1,500.00");
 	await signedExpect(leftToBudget).toContainText("Left to budget");
 
-	await main.getByRole("button", { name: /Groceries/ }).click();
-	const drawer = page.getByRole("dialog", { name: "Groceries" });
-	await drawer.getByLabel("Planned").fill("700");
-	await drawer.getByLabel("Planned").press("Enter");
-	await page.keyboard.press("Escape");
-	await signedExpect(drawer).toHaveCount(0);
-	await signedExpect(main.getByRole("button", { name: /Groceries/ })).toContainText("$700.00");
+	await planned("Groceries").click();
+	await signedExpect(planned("Groceries")).toHaveValue("600.00");
+	await page.keyboard.type("700");
+	await page.keyboard.press("Enter");
+	await signedExpect(planned("Groceries")).toHaveValue("$700.00");
 	await signedExpect(leftToBudget).toContainText("$1,400.00");
+	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
 
 	const flexible = main.getByRole("region", { name: "Flexible" });
-	const dining = flexible.getByRole("button", { name: /Dining/ });
-	await signedExpect(dining).toContainText("$0.00");
-	await signedExpect(dining).toContainText("-$50.00");
-	await signedExpect(main.getByRole("button", { name: "Show unbudgeted" })).toHaveCount(0);
-	const rowNames = await flexible.getByRole("listitem").allInnerTexts();
-	await dining.click();
-	const diningDrawer = page.getByRole("dialog", { name: "Dining" });
-	await diningDrawer.getByLabel("Planned").fill("80");
-	await diningDrawer.getByLabel("Planned").press("Enter");
-	await signedExpect(diningDrawer.getByRole("button", { name: "Remove plan" })).toBeVisible();
-	await page.keyboard.press("Escape");
-	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
-	await signedExpect(dining).toContainText("$80.00");
-	const firstLine = (text: string) => text.split("\n")[0];
-	signedExpect((await flexible.getByRole("listitem").allInnerTexts()).map(firstLine)).toEqual(
-		rowNames.map(firstLine),
-	);
+	const names = () => flexible.getByRole("listitem").getByRole("button").allInnerTexts();
+	const namesBefore = await names();
+	await signedExpect(planned("Dining")).toHaveValue("$0.00");
+	await signedExpect(row("Dining")).toContainText("-$50.00");
+	await planned("Dining").fill("80");
+	await planned("Dining").press("Tab");
+	await signedExpect(planned("Dining")).toHaveValue("$80.00");
+	await signedExpect(row("Dining")).toContainText("$30.00");
+	signedExpect(await names()).toEqual(namesBefore);
+
+	await planned("Dining").fill("999");
+	await planned("Dining").press("Escape");
+	await signedExpect(planned("Dining")).toHaveValue("$80.00");
+	await planned("Dining").fill("-5");
+	await planned("Dining").press("Enter");
+	await signedExpect(page.getByText("Enter a planned amount of 0 or more.")).toBeVisible();
+	await signedExpect(planned("Dining")).toHaveValue("$80.00");
 
 	await main.getByRole("button", { name: /Fixed/, expanded: true }).click();
 	await signedExpect(main.getByRole("button", { name: /Housing/ })).toHaveCount(0);
@@ -358,7 +359,7 @@ test("Budget page: every Category, drawer, collapse, panel, and copy", async ({ 
 	await page.getByRole("menuitem", { name: "Copy from previous month" }).click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Copy" }).click();
 	await signedExpect(page.getByText("Copied 1 plan from February")).toBeVisible();
-	await signedExpect(main.getByRole("button", { name: /Transport/ })).toContainText("$90.00");
+	await signedExpect(planned("Transport")).toHaveValue("$90.00");
 
 	await page.getByRole("button", { name: "Budget settings" }).click();
 	await page.getByRole("menuitemcheckbox", { name: "Copy forward each month" }).click();
@@ -371,5 +372,33 @@ test("Budget page: every Category, drawer, collapse, panel, and copy", async ({ 
 	await page.getByRole("button", { name: "Next month" }).click();
 	await signedExpect(page).toHaveURL(/month=2025-04/);
 	await signedExpect(page.getByText("April 2025")).toBeVisible();
-	await signedExpect(main.getByRole("button", { name: /Housing/ })).not.toContainText("$1,400.00");
+	await signedExpect(planned("Housing")).toHaveValue("$0.00");
+});
+
+test("a Category row opens only that month's Transactions in the Category", async ({ page }) => {
+	const id = await seedMarch(page);
+	await page.request.post(`${API}/transactions`, {
+		data: { name: "April market", amount: -900, date: "2025-04-01", categoryId: id("Groceries") },
+	});
+	await page.goto("/budget?month=2025-03");
+	const main = page.getByRole("main");
+	await main.getByRole("button", { name: "Groceries" }).click();
+	const drawer = page.getByRole("dialog", { name: "Groceries" });
+	await signedExpect(drawer.getByText("Market", { exact: true })).toBeVisible();
+	await signedExpect(drawer.getByText("Market refund")).toBeVisible();
+	await signedExpect(drawer.getByText("April market")).toHaveCount(0);
+	await signedExpect(drawer.getByText("Bistro")).toHaveCount(0);
+	await signedExpect(drawer.getByLabel(/planned/i)).toHaveCount(0);
+
+	await drawer.getByRole("button", { name: /^Market refund,/ }).click();
+	await signedExpect(page.getByRole("dialog", { name: "Market refund" })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await signedExpect(drawer).toBeVisible();
+	await page.keyboard.press("Escape");
+	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
+
+	await main.getByRole("button", { name: "Transport" }).click();
+	await signedExpect(
+		page.getByRole("dialog", { name: "Transport" }).getByText("No transactions this month."),
+	).toBeVisible();
 });

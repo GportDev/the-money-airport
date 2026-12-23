@@ -1,7 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	copyPreviousBudget,
-	deleteBudget,
 	getBudgetMonth,
 	getPlanLines,
 	markLinePaid,
@@ -42,10 +41,6 @@ function useBudgetMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>
 
 export function useSaveBudget() {
 	return useBudgetMutation(saveBudget);
-}
-
-export function useDeleteBudget() {
-	return useBudgetMutation(deleteBudget);
 }
 
 export function useCopyPreviousBudget() {

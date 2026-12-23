@@ -135,6 +135,7 @@ e2e/                    Playwright specs, fixtures, helpers
 - Buttons are `<Button>` (`ui/button.tsx`, `asChild` for links) and text fields are `<Input>` (`ui/input.tsx`). No hand-rolled button or input class strings.
 - Create, edit, and detail flows use a right drawer (`ui/sheet.tsx`, in `components/drawers/`). Confirm-only actions use `confirm-dialog.tsx`. Quick, single-purpose actions launched from a list row (splitting a Transaction) use the centered `ui/dialog.tsx` (Base UI Dialog, so Base UI pickers inside it keep working).
 - Edit drawers edit in place: a value is shown once, where it is edited (`InlineText`, `InlineNote`, `PropertyList` in `components/ui/`), and each field saves on its own (commit on Enter, blur, or pick; Escape reverts; a failed save reverts with an error toast; no success toast). Create flows keep one explicit submit.
+- An amount the User tunes across many rows edits in the row itself, not a drawer (`budget/planned-field.tsx`): formatted money at rest, a plain number selected on focus, same commit rules as above. The rest of the row stays a button beside the field, never around it.
 - Dropdowns are the Radix Select: `SelectField` for plain option lists, `SelectTrigger` variants `outline` (forms) and `ghost` (toolbars, card headers). Never a native `<select>`.
 - Page filters live in one `Toolbar` (`ui/toolbar.tsx`) under the page header.
 - **Named exports only.** No default exports.

@@ -1,8 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { BudgetAmounts } from "@/components/budget/budget-amounts";
 import { BudgetCategoryRow } from "@/components/budget/budget-category-row";
+import { Amount } from "@/components/ui/amount";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { BUDGET_GROUP_LABELS } from "@/lib/budget";
+import { formatMoney } from "@/lib/format";
 import type { BudgetGroupSummary, BudgetCategoryRow as Row } from "@/types";
 
 type Props = {
@@ -11,10 +13,11 @@ type Props = {
 	rows: Row[];
 	currency: string;
 	onOpen: (row: Row) => void;
+	onSavePlanned: (row: Row, cents: number) => Promise<unknown>;
 };
 
 /** Collapsible group: header rolls up the group, rows are its Categories. */
-export function BudgetGroup({ group, rows, currency, onOpen }: Props) {
+export function BudgetGroup({ group, rows, currency, onOpen, onSavePlanned }: Props) {
 	const label = BUDGET_GROUP_LABELS[group.key];
 	return (
 		<Collapsible defaultOpen asChild>
@@ -28,7 +31,7 @@ export function BudgetGroup({ group, rows, currency, onOpen }: Props) {
 						{label}
 					</span>
 					<BudgetAmounts
-						planned={group.planned}
+						planned={<Amount>{formatMoney(group.planned, currency)}</Amount>}
 						actual={group.actual}
 						remaining={group.remaining}
 						currency={currency}
@@ -44,6 +47,7 @@ export function BudgetGroup({ group, rows, currency, onOpen }: Props) {
 									row={row}
 									currency={currency}
 									onOpen={onOpen}
+									onSavePlanned={onSavePlanned}
 								/>
 							))}
 						</ul>
