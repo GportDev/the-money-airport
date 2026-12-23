@@ -29,16 +29,6 @@ export function ordinalDay(day: number) {
 	return `${day}${suffix}`;
 }
 
-/** Category id → its lines this month, in the order the server sends them. */
-export function linesByCategory(lines: PlanLineMonth[]) {
-	const byCategory = new Map<string, PlanLineMonth[]>();
-	for (const line of lines) {
-		if (!line.categoryId) continue;
-		byCategory.set(line.categoryId, [...(byCategory.get(line.categoryId) ?? []), line]);
-	}
-	return byCategory;
-}
-
 /** Recurring lines by day of month (weekly ones, with no day, last). */
 export function recurringLinesByDay(lines: PlanLineMonth[]) {
 	return lines

@@ -10,7 +10,6 @@ import { BudgetSkeleton } from "@/components/budget/budget-skeleton";
 import { DetectedBanner } from "@/components/budget/detected-banner";
 import { NoBudgetPlans } from "@/components/budget/no-budget-plans";
 import { RecurringLines } from "@/components/budget/recurring-lines";
-import { UnbudgetedList } from "@/components/budget/unbudgeted-list";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AddPlanLineDrawer } from "@/components/drawers/add-plan-line-drawer";
 import { BudgetCategoryDrawer } from "@/components/drawers/budget-category-drawer";
@@ -23,9 +22,8 @@ import { useBudgetLines, useBudgetMonth, useCopyPreviousBudget } from "@/hooks/u
 import { useUpdateSettings } from "@/hooks/use-dashboard";
 import { useRecurringCandidates } from "@/hooks/use-recurring";
 import { useSettings } from "@/hooks/use-settings";
-import { hasNoPlans } from "@/lib/budget";
+import { findCategoryRow, hasNoPlans } from "@/lib/budget";
 import { monthLabel, monthStart, parseMonth, shiftMonth } from "@/lib/month";
-import type { BudgetCategoryRow } from "@/types";
 
 /** Closed, open with an optional Category picked, or open for a new line. */
 type AddLineState = { categoryId: string | null } | null;
@@ -33,14 +31,13 @@ type AddLineState = { categoryId: string | null } | null;
 export function BudgetPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { year, month } = parseMonth(searchParams.get("month"));
-	const isUnbudgetedShown = searchParams.get("unbudgeted") === "show";
 	const filter = parseBudgetFilter(searchParams.get("filter"));
 	const budget = useBudgetMonth(year, month);
 	const lines = useBudgetLines(year, month);
 	const settings = useSettings();
 	const updateSettings = useUpdateSettings();
 	const copyPrevious = useCopyPreviousBudget();
-	const [openRow, setOpenRow] = useState<BudgetCategoryRow | null>(null);
+	const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
 	const [openLineId, setOpenLineId] = useState<string | null>(null);
 	const [addLine, setAddLine] = useState<AddLineState>(null);
 	const [isCopyConfirmOpen, setCopyConfirmOpen] = useState(false);
@@ -50,6 +47,7 @@ export function BudgetPage() {
 	const data = budget.data;
 	const currency = data?.baseCurrency ?? "USD";
 	const monthLines = lines.data ?? [];
+	const openRow = data && openCategoryId ? findCategoryRow(data, openCategoryId) : undefined;
 	const openLine = monthLines.find((line) => line.lineId === openLineId);
 
 	function patchParams(mutate: (next: URLSearchParams) => void) {
@@ -58,6 +56,12 @@ export function BudgetPage() {
 			mutate(next);
 			return next;
 		});
+	}
+
+	/** Also drops the line: a skipped one has left this month, but would reopen in the next. */
+	function closeCategory() {
+		setOpenCategoryId(null);
+		setOpenLineId(null);
 	}
 
 	async function onCopyPrevious() {
@@ -150,29 +154,7 @@ export function BudgetPage() {
 						/>
 					) : null}
 					<BudgetColumnLabels />
-					<BudgetGroups
-						budget={data}
-						lines={monthLines}
-						onOpen={setOpenRow}
-						onOpenLine={(line) => setOpenLineId(line.lineId)}
-					/>
-					<Button
-						variant="outline"
-						type="button"
-						aria-pressed={isUnbudgetedShown}
-						className="self-start"
-						onClick={() =>
-							patchParams((next) => {
-								if (isUnbudgetedShown) next.delete("unbudgeted");
-								else next.set("unbudgeted", "show");
-							})
-						}
-					>
-						{isUnbudgetedShown ? "Hide unbudgeted" : "Show unbudgeted"}
-					</Button>
-					{isUnbudgetedShown ? (
-						<UnbudgetedList rows={data.unbudgeted} currency={currency} onOpen={setOpenRow} />
-					) : null}
+					<BudgetGroups budget={data} onOpen={(row) => setOpenCategoryId(row.categoryId)} />
 				</div>
 			) : budget.isPending ? (
 				<BudgetSkeleton />
@@ -188,8 +170,7 @@ export function BudgetPage() {
 					currency={currency}
 					onClose={() => setOpenLineId(null)}
 				/>
-			) : null}
-			{addLine ? (
+			) : addLine ? (
 				<AddPlanLineDrawer
 					year={year}
 					month={month}
@@ -197,19 +178,17 @@ export function BudgetPage() {
 					categoryId={addLine.categoryId}
 					onClose={() => setAddLine(null)}
 				/>
-			) : null}
-			{openRow ? (
+			) : openRow ? (
 				<BudgetCategoryDrawer
 					key={openRow.categoryId}
 					row={openRow}
+					lines={monthLines.filter((line) => line.categoryId === openRow.categoryId)}
 					month={monthStart(year, month)}
 					monthName={monthLabel(year, month)}
 					currency={currency}
-					onClose={() => setOpenRow(null)}
-					onAddLine={() => {
-						setOpenRow(null);
-						setAddLine({ categoryId: openRow.categoryId });
-					}}
+					onClose={closeCategory}
+					onAddLine={() => setAddLine({ categoryId: openRow.categoryId })}
+					onOpenLine={(line) => setOpenLineId(line.lineId)}
 				/>
 			) : null}
 			{isCopyConfirmOpen ? (

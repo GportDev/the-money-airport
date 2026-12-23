@@ -8,7 +8,7 @@ type Props = {
 	onOpen: (line: PlanLineMonth) => void;
 };
 
-/** Only the Category's own line (named after it, no day): the row above already says it all. */
+/** Only the Category's own line (named after it, no day): the drawer's Planned already says it all. */
 function isOnlyOwnLine(lines: PlanLineMonth[], categoryName: string) {
 	const [line] = lines;
 	return (
@@ -19,14 +19,20 @@ function isOnlyOwnLine(lines: PlanLineMonth[], categoryName: string) {
 	);
 }
 
-/** A Category's plan lines this month, under its row. */
+/** A Category's plan lines this month, in its drawer. */
 export function CategoryLines({ categoryName, lines, currency, onOpen }: Props) {
 	if (lines.length === 0 || isOnlyOwnLine(lines, categoryName)) return null;
 	return (
-		<ul aria-label={`${categoryName} lines`} className="flex flex-col px-1 pb-1">
-			{lines.map((line) => (
-				<PlanLineItem key={line.lineId} line={line} currency={currency} onOpen={onOpen} />
-			))}
-		</ul>
+		<section className="mx-4 flex flex-col gap-2">
+			<h3 className="text-sm font-medium">Lines this month</h3>
+			<ul
+				aria-label={`${categoryName} lines`}
+				className="flex flex-col rounded-xl border border-border bg-card p-1"
+			>
+				{lines.map((line) => (
+					<PlanLineItem key={line.lineId} line={line} currency={currency} onOpen={onOpen} />
+				))}
+			</ul>
+		</section>
 	);
 }

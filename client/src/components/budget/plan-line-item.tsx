@@ -1,4 +1,3 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import { Repeat } from "lucide-react";
 import { PlanLineStatusBadge } from "@/components/budget/plan-line-status-badge";
 import { Amount } from "@/components/ui/amount";
@@ -8,29 +7,14 @@ import { lineStatusLabel, ordinalDay } from "@/lib/plan-lines";
 import { cadenceLabel } from "@/lib/recurring";
 import type { PlanLineMonth } from "@/types";
 
-const lineVariants = cva(
-	"flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-left text-sm row-hover",
-	{
-		variants: {
-			indent: {
-				/** Under its Category row. */
-				nested: "pl-12",
-				/** In a flat list, such as the Recurring filter. */
-				flat: "",
-			},
-		},
-		defaultVariants: { indent: "nested" },
-	},
-);
-
-type Props = VariantProps<typeof lineVariants> & {
+type Props = {
 	line: PlanLineMonth;
 	currency: string;
 	onOpen: (line: PlanLineMonth) => void;
 };
 
 /** One plan line: its name, day, Recurring label, planned amount, and status this month. */
-export function PlanLineItem({ line, currency, onOpen, indent }: Props) {
+export function PlanLineItem({ line, currency, onOpen }: Props) {
 	const day = line.dayOfMonth ? ordinalDay(line.dayOfMonth) : null;
 	const label = [
 		line.name,
@@ -47,9 +31,9 @@ export function PlanLineItem({ line, currency, onOpen, indent }: Props) {
 				type="button"
 				aria-label={label}
 				onClick={() => onOpen(line)}
-				className={lineVariants({ indent })}
+				className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-left text-sm row-hover"
 			>
-				<span className="flex min-w-0 flex-1 items-center gap-2">
+				<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 					<span className="truncate">{line.name}</span>
 					{day ? <span className="shrink-0 text-xs text-muted-foreground">{day}</span> : null}
 					{line.isRecurring ? (

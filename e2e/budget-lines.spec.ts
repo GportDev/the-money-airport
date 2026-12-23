@@ -45,7 +45,7 @@ async function plannedIn(page: Page, at: { year: number; month: number }, lineId
 	return lines.find((line) => line.lineId === lineId)?.planned ?? 0;
 }
 
-test("Budget lists a Category's lines with the Recurring label and status, not a lone own line", async ({
+test("a Category's drawer lists its lines with the Recurring label and status, not a lone own line", async ({
 	page,
 }) => {
 	await createRecurring(page, {
@@ -59,11 +59,24 @@ test("Budget lists a Category's lines with the Recurring label and status, not a
 		data: { categoryId: await categoryId(page, "Groceries"), month: NEXT.day(1), amount: 40_000 },
 	});
 	await page.goto(`/budget?month=${NEXT.ym}`);
-	const housing = page.getByRole("list", { name: "Housing lines" });
+	const main = page.getByRole("main");
+	await expect(main.getByRole("button", { name: /Housing/ })).toContainText("$1,500.00");
+	await expect(main.getByText("Rent", { exact: true })).toHaveCount(0);
+
+	await main.getByRole("button", { name: /Housing/ }).click();
+	const housing = page
+		.getByRole("dialog", { name: "Housing" })
+		.getByRole("list", { name: "Housing lines" });
 	await expect(housing.getByRole("button", { name: /Rent, on the 10th, Recurring/ })).toContainText(
 		"Upcoming",
 	);
-	await expect(page.getByRole("list", { name: "Groceries lines" })).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+
+	await main.getByRole("button", { name: /Groceries/ }).click();
+	const groceries = page.getByRole("dialog", { name: "Groceries" });
+	await expect(groceries.getByLabel("Planned")).toHaveValue("400.00");
+	await expect(groceries.getByRole("list", { name: "Groceries lines" })).toHaveCount(0);
 	const res = await page.request.get(`${API}/budgets/lines?year=${NEXT.year}&month=${NEXT.month}`);
 	const lines = ((await res.json()) as { data: { name: string; status: string }[] }).data;
 	expect(lines.find((line) => line.name === "Groceries")?.status).toBe("spending");
@@ -112,7 +125,13 @@ test("a line drawer marks paid, skips this month only, and deletes after confirm
 		categoryId: await categoryId(page, "Subscriptions"),
 	});
 	await page.goto(`/budget?month=${NEXT.ym}`);
-	const lines = page.getByRole("list", { name: "Subscriptions lines" });
+	await page
+		.getByRole("main")
+		.getByRole("button", { name: /Subscriptions/ })
+		.click();
+	const lines = page
+		.getByRole("dialog", { name: "Subscriptions" })
+		.getByRole("list", { name: "Subscriptions lines" });
 
 	await lines.getByRole("button", { name: /Netflix/ }).click();
 	let drawer = page.getByRole("dialog", { name: "Netflix" });
@@ -137,7 +156,32 @@ test("a line drawer marks paid, skips this month only, and deletes after confirm
 		.click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 	await expect(page.getByText("iCloud deleted")).toBeVisible();
-	await expect(lines).toHaveCount(0);
+	await expect(lines.getByRole("button", { name: /Netflix/ })).toBeVisible();
+	await expect(lines.getByRole("button", { name: /iCloud/ })).toHaveCount(0);
+});
+
+test("Add line from a Category's drawer returns to it with the new line", async ({ page }) => {
+	await page.goto(`/budget?month=${NEXT.ym}`);
+	await page
+		.getByRole("main")
+		.getByRole("button", { name: /Healthcare/ })
+		.click();
+	const category = page.getByRole("dialog", { name: "Healthcare" });
+	await category.getByRole("button", { name: "Add line to Healthcare" }).click();
+
+	const add = page.getByRole("dialog", { name: "Add line" });
+	await add.getByLabel("Name").fill("Dentist");
+	await add.getByLabel("Amount").fill("90");
+	await add.getByLabel("Day of month").fill("12");
+	await add.getByRole("button", { name: "Add line" }).click();
+
+	await expect(page.getByText("Dentist added")).toBeVisible();
+	await expect(
+		category
+			.getByRole("list", { name: "Healthcare lines" })
+			.getByRole("button", { name: /Dentist/ }),
+	).toContainText("$90.00");
+	await expect(category.getByLabel("Planned")).toHaveValue("90.00");
 });
 
 test("a detected charge becomes a Recurring line and leaves the banner", async ({ page }) => {
@@ -157,4 +201,35 @@ test("a detected charge becomes a Recurring line and leaves the banner", async (
 	await expect(page.getByText("Netflix added as Recurring")).toBeVisible();
 	await expect(page.getByRole("region", { name: /recurring charge/ })).toHaveCount(0);
 	await expect(page.getByRole("region", { name: "Recurring" })).toContainText("Netflix");
+});
+
+test("a skipped line's drawer stays closed when moving to the next month", async ({ page }) => {
+	await createRecurring(page, {
+		merchantName: "Netflix",
+		amount: 1_549,
+		cadence: "monthly",
+		nextDate: NEXT.day(15),
+		categoryId: await categoryId(page, "Subscriptions"),
+	});
+	await page.goto(`/budget?month=${NEXT.ym}`);
+	const subscriptions = page.getByRole("main").getByRole("button", { name: /Subscriptions/ });
+	await subscriptions.click();
+	const category = page.getByRole("dialog", { name: "Subscriptions" });
+	await category.getByRole("button", { name: /Netflix/ }).click();
+	await page
+		.getByRole("dialog", { name: "Netflix" })
+		.getByRole("button", { name: "Skip this month" })
+		.click();
+	await expect(category).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+
+	const nextLines = page.waitForResponse(
+		(res) =>
+			res.url().includes(`/budgets/lines?year=${AFTER.year}&month=${AFTER.month}`) && res.ok(),
+	);
+	await page.getByRole("button", { name: "Next month" }).click();
+	await nextLines;
+	await expect(subscriptions).toContainText("$15.49");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
 });

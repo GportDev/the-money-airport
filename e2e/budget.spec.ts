@@ -297,7 +297,7 @@ test("the Dashboard budget widget reads the current month's plans", async ({ pag
 	});
 });
 
-test("Budget page: groups, drawer, unbudgeted, collapse, panel, and copy", async ({ page }) => {
+test("Budget page: every Category, drawer, collapse, panel, and copy", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	const id = await seedMarch(page);
 	await plan(page, id("Salary"), "2025-03-01", 350000);
@@ -330,15 +330,24 @@ test("Budget page: groups, drawer, unbudgeted, collapse, panel, and copy", async
 	await signedExpect(main.getByRole("button", { name: /Groceries/ })).toContainText("$700.00");
 	await signedExpect(leftToBudget).toContainText("$1,400.00");
 
-	await signedExpect(main.getByRole("button", { name: /Dining/ })).toHaveCount(0);
-	await main.getByRole("button", { name: "Show unbudgeted" }).click();
-	await main.getByRole("button", { name: /Dining/ }).click();
-	await page.getByRole("dialog", { name: "Dining" }).getByLabel("Planned").fill("80");
-	await page.getByRole("dialog", { name: "Dining" }).getByLabel("Planned").press("Enter");
+	const flexible = main.getByRole("region", { name: "Flexible" });
+	const dining = flexible.getByRole("button", { name: /Dining/ });
+	await signedExpect(dining).toContainText("$0.00");
+	await signedExpect(dining).toContainText("-$50.00");
+	await signedExpect(main.getByRole("button", { name: "Show unbudgeted" })).toHaveCount(0);
+	const rowNames = await flexible.getByRole("listitem").allInnerTexts();
+	await dining.click();
+	const diningDrawer = page.getByRole("dialog", { name: "Dining" });
+	await diningDrawer.getByLabel("Planned").fill("80");
+	await diningDrawer.getByLabel("Planned").press("Enter");
+	await signedExpect(diningDrawer.getByRole("button", { name: "Remove plan" })).toBeVisible();
 	await page.keyboard.press("Escape");
 	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
-	await main.getByRole("button", { name: "Hide unbudgeted" }).click();
-	await signedExpect(main.getByRole("button", { name: /Dining/ })).toContainText("$80.00");
+	await signedExpect(dining).toContainText("$80.00");
+	const firstLine = (text: string) => text.split("\n")[0];
+	signedExpect((await flexible.getByRole("listitem").allInnerTexts()).map(firstLine)).toEqual(
+		rowNames.map(firstLine),
+	);
 
 	await main.getByRole("button", { name: /Fixed/, expanded: true }).click();
 	await signedExpect(main.getByRole("button", { name: /Housing/ })).toHaveCount(0);
@@ -362,5 +371,5 @@ test("Budget page: groups, drawer, unbudgeted, collapse, panel, and copy", async
 	await page.getByRole("button", { name: "Next month" }).click();
 	await signedExpect(page).toHaveURL(/month=2025-04/);
 	await signedExpect(page.getByText("April 2025")).toBeVisible();
-	await signedExpect(main.getByRole("button", { name: /Housing/ })).toHaveCount(0);
+	await signedExpect(main.getByRole("button", { name: /Housing/ })).not.toContainText("$1,400.00");
 });

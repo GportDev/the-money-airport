@@ -41,13 +41,7 @@ export function RecurringLines({ lines, currency, onOpen, onAdd }: Props) {
 			</div>
 			<ul className="flex flex-col border-t border-border p-1">
 				{recurring.map((line) => (
-					<PlanLineItem
-						key={line.lineId}
-						line={line}
-						currency={currency}
-						onOpen={onOpen}
-						indent="flat"
-					/>
+					<PlanLineItem key={line.lineId} line={line} currency={currency} onOpen={onOpen} />
 				))}
 			</ul>
 		</section>

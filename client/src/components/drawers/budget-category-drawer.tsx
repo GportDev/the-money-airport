@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { CategoryLines } from "@/components/budget/category-lines";
 import { CategoryIcon } from "@/components/transactions/category-icon";
 import { Amount } from "@/components/ui/amount";
 import { Button } from "@/components/ui/button";
@@ -15,26 +16,31 @@ import {
 } from "@/components/ui/sheet";
 import { useDeleteBudget, useSaveBudget } from "@/hooks/use-budgets";
 import { centsToMajorUnits, formatMoney, majorUnitsToCents } from "@/lib/format";
-import type { BudgetCategoryRow } from "@/types";
+import type { BudgetCategoryRow, PlanLineMonth } from "@/types";
 
 type Props = {
 	row: BudgetCategoryRow;
+	/** The Category's plan lines this month. */
+	lines: PlanLineMonth[];
 	/** First day of the month, YYYY-MM-DD. */
 	month: string;
 	monthName: string;
 	currency: string;
 	onClose: () => void;
 	onAddLine: () => void;
+	onOpenLine: (line: PlanLineMonth) => void;
 };
 
-/** One Category's plan for the month; the planned amount saves as soon as it changes. */
+/** One Category's plan for the month: its planned amount, which saves on change, and its lines. */
 export function BudgetCategoryDrawer({
 	row,
+	lines,
 	month,
 	monthName,
 	currency,
 	onClose,
 	onAddLine,
+	onOpenLine,
 }: Props) {
 	const { sheet, close } = useSheetClose(onClose);
 	const save = useSaveBudget();
@@ -84,6 +90,12 @@ export function BudgetCategoryDrawer({
 						<Amount>{formatMoney(row.actual, currency)}</Amount>
 					</PropertyRow>
 				</PropertyList>
+				<CategoryLines
+					categoryName={row.categoryName}
+					lines={lines}
+					currency={currency}
+					onOpen={onOpenLine}
+				/>
 				<SheetFooter>
 					<Button variant="outline" type="button" onClick={onAddLine}>
 						Add line to {row.categoryName}
