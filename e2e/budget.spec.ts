@@ -441,6 +441,21 @@ test("Budget page: every Category, inline plans, collapse, panel, and copy", asy
 	await signedExpect(planned("Housing")).toHaveValue("$0.00");
 });
 
+test("a Category's Transactions are still listed when its drawer opens again", async ({ page }) => {
+	await seedMarch(page);
+	await page.goto("/budget?month=2025-03");
+	const drawer = page.getByRole("dialog", { name: "Groceries" });
+	for (const _opening of ["first", "again"]) {
+		await page
+			.getByRole("main")
+			.getByRole("button", { name: /^Groceries/ })
+			.click();
+		await signedExpect(drawer.getByRole("button", { name: /^Market refund,/ })).toBeVisible();
+		await page.keyboard.press("Escape");
+		await signedExpect(page.getByRole("dialog")).toHaveCount(0);
+	}
+});
+
 test("a Category row opens only that month's Transactions in the Category", async ({ page }) => {
 	const id = await seedMarch(page);
 	await page.request.post(`${API}/transactions`, {

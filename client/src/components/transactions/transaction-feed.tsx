@@ -1,7 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeftRight, ChevronRight, Split as SplitIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useScrollContainer } from "@/components/layout/scroll-container";
+import { useScrollElement } from "@/components/layout/scroll-container";
 import { BetterCardBadge } from "@/components/transactions/better-card-badge";
 import { CategorySelect } from "@/components/transactions/category-select";
 import { FeedTitleEditor } from "@/components/transactions/feed-title-editor";
@@ -91,12 +91,11 @@ export function TransactionFeed({
 }) {
 	const rows = useMemo(() => groupByDate(items), [items]);
 	const listRef = useRef<HTMLDivElement>(null);
-	const scrollRef = useScrollContainer();
+	const container = useScrollElement();
 	const [scrollMargin, setScrollMargin] = useState(0);
 
 	useLayoutEffect(() => {
 		const element = listRef.current;
-		const container = scrollRef.current;
 		if (element && container) {
 			// Offset of the list inside the scrolling content area, not the window.
 			setScrollMargin(
@@ -105,11 +104,11 @@ export function TransactionFeed({
 					container.scrollTop,
 			);
 		}
-	}, [scrollRef]);
+	}, [container]);
 
 	const virtualizer = useVirtualizer({
 		count: rows.length,
-		getScrollElement: () => scrollRef.current,
+		getScrollElement: () => container,
 		estimateSize: (index) => (rows[index]?.kind === "header" ? 40 : 60),
 		overscan: 8,
 		scrollMargin,
