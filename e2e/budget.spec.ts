@@ -104,6 +104,32 @@ async function seedMarch(page: Page) {
 	return id;
 }
 
+/** A March 2025 income line due on `day`, with no Transaction to pay it. */
+async function addDatedIncome(
+	page: Page,
+	input: { categoryId: string; day: number; amount: number },
+) {
+	const sections = await page.request.get(`${API}/forecast/sections?year=2025`);
+	signedExpect(sections.status()).toBe(200);
+	const revenue = ((await sections.json()) as { data: { id: string; type: string }[] }).data.find(
+		(section) => section.type === "revenue",
+	);
+	const created = await page.request.post(`${API}/forecast/rows`, {
+		data: {
+			sectionId: revenue?.id,
+			name: "Bond interest",
+			categoryId: input.categoryId,
+			dayOfMonth: input.day,
+		},
+	});
+	signedExpect(created.status()).toBe(201);
+	const row = ((await created.json()) as { data: { id: string } }).data;
+	const amounts = await page.request.put(`${API}/forecast/rows/${row.id}/amounts`, {
+		data: { year: 2025, amounts: { 3: input.amount } },
+	});
+	signedExpect(amounts.status()).toBe(200);
+}
+
 unsigned("budgets reject an unauthenticated request", async ({ request }) => {
 	expect((await request.get(`${API}/budgets`)).status()).toBe(401);
 	expect(
@@ -295,6 +321,46 @@ test("the Dashboard budget widget reads the current month's plans", async ({ pag
 		spent: 0,
 		remaining: 60000,
 	});
+});
+
+test("income still expected this month is grey, then red once a line is Late", async ({ page }) => {
+	const id = await seedMarch(page);
+	await plan(page, id("Salary"), "2025-03-01", 350000);
+	await page.clock.setFixedTime("2025-03-20T12:00:00Z");
+	await page.goto("/budget?month=2025-03");
+
+	const main = page.getByRole("main");
+	const income = main.getByRole("region", { name: "Income" });
+	const header = income.getByRole("button", { name: /^Income/ });
+	const row = (name: string) =>
+		main.getByRole("listitem").filter({ has: page.getByRole("button", { name }) });
+	await signedExpect(row("Salary").getByText("-$500.00")).toHaveClass(/text-muted-foreground/);
+	await signedExpect(header.getByText("-$500.00")).toHaveClass(/text-muted-foreground/);
+	await signedExpect(row("Dining").getByText("-$50.00")).toHaveClass(/text-negative/);
+
+	const created = await page.request.post(`${API}/categories`, {
+		data: { name: "Interest", icon: "🏦", color: "#16A34A", kind: "income" },
+	});
+	signedExpect(created.status()).toBe(201);
+	const interest = ((await created.json()) as { data: { id: string } }).data;
+	await addDatedIncome(page, { categoryId: interest.id, day: 5, amount: 70000 });
+	await page.reload();
+	await signedExpect(row("Interest").getByText("-$700.00")).toHaveClass(/text-negative/);
+	await signedExpect(header.getByText("-$1,200.00")).toHaveClass(/text-negative/);
+	await signedExpect(row("Salary").getByText("-$500.00")).toHaveClass(/text-muted-foreground/);
+});
+
+test("income short of its plan is red once the month has ended", async ({ page }) => {
+	const id = await seedMarch(page);
+	await plan(page, id("Salary"), "2025-03-01", 350000);
+	await page.goto("/budget?month=2025-03");
+
+	const income = page.getByRole("main").getByRole("region", { name: "Income" });
+	const shortfalls = income.getByText("-$500.00");
+	await signedExpect(shortfalls).toHaveCount(2);
+	for (const shortfall of await shortfalls.all()) {
+		await signedExpect(shortfall).toHaveClass(/text-negative/);
+	}
 });
 
 test("Budget page: every Category, inline plans, collapse, panel, and copy", async ({ page }) => {

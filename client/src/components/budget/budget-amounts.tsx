@@ -8,12 +8,21 @@ type Props = {
 	planned: ReactNode;
 	actual: number;
 	remaining: number;
+	/** Money short of plan that can still arrive: greyed, not flagged red. */
+	isAwaited: boolean;
 	currency: string;
 	className?: string;
 };
 
-/** Planned, Actual, Remaining columns; Remaining turns red when negative. */
-export function BudgetAmounts({ planned, actual, remaining, currency, className }: Props) {
+/** Planned, Actual, Remaining columns; Remaining turns red when negative, unless awaited. */
+export function BudgetAmounts({
+	planned,
+	actual,
+	remaining,
+	isAwaited,
+	currency,
+	className,
+}: Props) {
 	const remainingText =
 		remaining < 0 ? `-${formatMoney(-remaining, currency)}` : formatMoney(remaining, currency);
 	return (
@@ -25,7 +34,11 @@ export function BudgetAmounts({ planned, actual, remaining, currency, className 
 		>
 			{planned}
 			<Amount className="text-muted-foreground">{formatMoney(actual, currency)}</Amount>
-			<Amount className={cn(remaining < 0 && "text-negative")}>{remainingText}</Amount>
+			<Amount
+				className={cn(remaining < 0 && (isAwaited ? "text-muted-foreground" : "text-negative"))}
+			>
+				{remainingText}
+			</Amount>
 		</span>
 	);
 }

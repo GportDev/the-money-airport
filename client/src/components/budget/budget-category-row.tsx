@@ -7,13 +7,15 @@ import type { BudgetCategoryRow as Row } from "@/types";
 
 type Props = {
 	row: Row;
+	/** Income short of plan that can still arrive this month. */
+	isAwaited: boolean;
 	currency: string;
 	onOpen: (row: Row) => void;
 	onSavePlanned: (row: Row, cents: number) => Promise<unknown>;
 };
 
 /** One Category: its planned amount edits in place; the rest of the row opens its Transactions. */
-export function BudgetCategoryRow({ row, currency, onOpen, onSavePlanned }: Props) {
+export function BudgetCategoryRow({ row, isAwaited, currency, onOpen, onSavePlanned }: Props) {
 	return (
 		<li className="group/row flex flex-col gap-2 px-3 py-3 row-hover sm:flex-row sm:items-center sm:gap-4">
 			<button
@@ -42,6 +44,7 @@ export function BudgetCategoryRow({ row, currency, onOpen, onSavePlanned }: Prop
 				}
 				actual={row.actual}
 				remaining={row.remaining}
+				isAwaited={isAwaited}
 				currency={currency}
 			/>
 		</li>

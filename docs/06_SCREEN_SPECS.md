@@ -204,6 +204,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Default view: Month. Year/Decade are rolled-up read-only summaries in V1; Today highlights current-day spend. **Shipped so far: Month only** (`?month=YYYY-MM` in the URL); Today / Year / Decade are a follow-up.
 - Groups: Income; Expenses → Fixed, Flexible, Non-Monthly. Expand/collapse.
 - Rows: icon + name, thin progress bar (green under / red over), Planned, Actual, Remaining. Remaining red when negative.
+- Income below plan stays grey while the month is open, and turns red once the month ends or one of the Category's lines is Late. The Income header is red when any of its rows is.
 - Group headers roll up totals.
 - **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
 - Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.

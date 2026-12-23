@@ -165,7 +165,12 @@ export function BudgetPage() {
 						/>
 					) : null}
 					<BudgetColumnLabels />
-					<BudgetGroups budget={data} onOpen={setOpenCategory} onSavePlanned={onSavePlanned} />
+					<BudgetGroups
+						budget={data}
+						lines={monthLines}
+						onOpen={setOpenCategory}
+						onSavePlanned={onSavePlanned}
+					/>
 				</div>
 			) : budget.isPending ? (
 				<BudgetSkeleton />

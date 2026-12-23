@@ -11,14 +11,16 @@ type Props = {
 	group: BudgetGroupSummary;
 	/** Every Category in the group, planned or not. */
 	rows: Row[];
+	awaitedIds: Set<string>;
 	currency: string;
 	onOpen: (row: Row) => void;
 	onSavePlanned: (row: Row, cents: number) => Promise<unknown>;
 };
 
 /** Collapsible group: header rolls up the group, rows are its Categories. */
-export function BudgetGroup({ group, rows, currency, onOpen, onSavePlanned }: Props) {
+export function BudgetGroup({ group, rows, awaitedIds, currency, onOpen, onSavePlanned }: Props) {
 	const label = BUDGET_GROUP_LABELS[group.key];
+	const isAwaited = rows.every((row) => row.remaining >= 0 || awaitedIds.has(row.categoryId));
 	return (
 		<Collapsible defaultOpen asChild>
 			<section aria-label={label} className="rounded-xl border border-border bg-card">
@@ -34,6 +36,7 @@ export function BudgetGroup({ group, rows, currency, onOpen, onSavePlanned }: Pr
 						planned={<Amount>{formatMoney(group.planned, currency)}</Amount>}
 						actual={group.actual}
 						remaining={group.remaining}
+						isAwaited={isAwaited}
 						currency={currency}
 						className="font-medium"
 					/>
@@ -45,6 +48,7 @@ export function BudgetGroup({ group, rows, currency, onOpen, onSavePlanned }: Pr
 								<BudgetCategoryRow
 									key={row.categoryId}
 									row={row}
+									isAwaited={awaitedIds.has(row.categoryId)}
 									currency={currency}
 									onOpen={onOpen}
 									onSavePlanned={onSavePlanned}
