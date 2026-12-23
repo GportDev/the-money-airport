@@ -482,7 +482,7 @@ Transaction list items carry `installment: { number, count, installmentAmount, f
 
 Category and Goal `icon` is a single emoji (skin tones, ZWJ sequences, and flags allowed); anything else is a 400.
 
-`kind` is `income`, `expense`, or `transfer`; only `expense` Categories have a `budgetGroup`, and `transfer` Categories stay out of the Budget. Every User keeps at least one `transfer` Category (Transfer is re-seeded when none is left). Deleting a category reassigns its transactions to Uncategorized. Uncategorized cannot be deleted.
+`kind` is `income`, `expense`, or `transfer`; only `expense` Categories have a `budgetGroup`, and `transfer` Categories stay out of the Budget. Every User keeps at least one `transfer` Category (Transfer is re-seeded when none is left). Renaming a category, or changing its `kind` or `budgetGroup`, does the same to its own plan line. Deleting a category reassigns its transactions to Uncategorized and deletes its own plan line. Uncategorized cannot be deleted.
 
 ---
 
@@ -564,7 +564,7 @@ interface BudgetCategoryRow {
 - Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. An amount below what the other lines plan returns 400. A Budget `id` is that own line's month cell.
 - `copy-previous` and copy-forward copy non-Recurring, non-installment lines.
 - `/budgets/lines` returns every line with an amount (or a Mark paid) that month. Status rules: CONTEXT **Paid** / **Late**; no-day lines read `spending` and share their Category's actual by planned amount. Another User's line id returns 404 on Mark paid.
-- Deleting a Category keeps its lines with no Category.
+- Deleting a Category deletes its own line and keeps its other lines with no Category.
 
 ---
 

@@ -19,24 +19,27 @@ const KIND_OPTIONS: { value: CategoryKind; label: string }[] = [
 	{ value: "transfer", label: "Transfer" },
 ];
 
+/** What a new Category starts with. */
+export type CategoryFormDefaults = Partial<Pick<Category, "name" | "kind" | "budgetGroup">>;
+
 type Props = {
 	/** The Category to edit, or null to create one. */
 	category: Category | null;
-	/** Prefills the name of a new Category. */
-	initialName?: string;
+	defaults?: CategoryFormDefaults;
 	onSaved: (category: Category) => void;
 	onCancel: () => void;
 };
 
 /** Create or edit form for one Category. */
-export function CategoryForm({ category, initialName = "", onSaved, onCancel }: Props) {
+export function CategoryForm({ category, defaults, onSaved, onCancel }: Props) {
 	const create = useCreateCategory();
 	const update = useUpdateCategory();
-	const [name, setName] = useState(category?.name ?? initialName);
+	const initial = category ?? defaults;
+	const [name, setName] = useState(initial?.name ?? "");
 	const [color, setColor] = useState(category?.color ?? "#6B7280");
 	const [icon, setIcon] = useState(category ? toEmoji(category.icon) : DEFAULT_CATEGORY_EMOJI);
-	const [kind, setKind] = useState<CategoryKind>(category?.kind ?? "expense");
-	const [budgetGroup, setBudgetGroup] = useState<BudgetGroup>(category?.budgetGroup ?? "flexible");
+	const [kind, setKind] = useState<CategoryKind>(initial?.kind ?? "expense");
+	const [budgetGroup, setBudgetGroup] = useState<BudgetGroup>(initial?.budgetGroup ?? "flexible");
 	const [error, setError] = useState<string | null>(null);
 
 	async function onSubmit(event: FormEvent) {

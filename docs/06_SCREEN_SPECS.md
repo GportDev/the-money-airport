@@ -208,6 +208,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Group headers roll up totals.
 - **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
 - Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.
+- **Categories** are managed in place: **+** on a group header adds one to that group; **⋯** on a row (shown on hover, always on touch) has **Edit** and **Delete**. Create and Edit open a drawer with name, color, icon, kind, and budget group; Delete asks first. Uncategorized has no Delete. Each shows a toast.
 - Settings gear: copy from previous month, copy-forward preference. No rollover.
 - Groups list every Category by name. One with no plan this month shows Planned $0.00 and takes a first plan in place. Group header Actual counts unplanned spend too.
 - Copying and the copy-forward toggle each show a toast.

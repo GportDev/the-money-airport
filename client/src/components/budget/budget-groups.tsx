@@ -1,3 +1,8 @@
+import { useState } from "react";
+import {
+	type BudgetCategoryAction,
+	BudgetCategoryDialogs,
+} from "@/components/budget/budget-category-dialogs";
 import { BudgetGroup } from "@/components/budget/budget-group";
 import { awaitedIncomeIds, categoryRowsInGroup } from "@/lib/budget";
 import type { BudgetCategoryRow, BudgetGroupSummary, BudgetMonth, PlanLineMonth } from "@/types";
@@ -11,6 +16,7 @@ type Props = {
 
 /** Income, then the expense groups, each with all its Categories. */
 export function BudgetGroups({ budget, lines, onOpen, onSavePlanned }: Props) {
+	const [categoryAction, setCategoryAction] = useState<BudgetCategoryAction | null>(null);
 	const awaitedIds = awaitedIncomeIds(budget, lines);
 	const renderGroup = (group: BudgetGroupSummary) => (
 		<BudgetGroup
@@ -21,6 +27,7 @@ export function BudgetGroups({ budget, lines, onOpen, onSavePlanned }: Props) {
 			currency={budget.baseCurrency}
 			onOpen={onOpen}
 			onSavePlanned={onSavePlanned}
+			onCategoryAction={setCategoryAction}
 		/>
 	);
 	return (
@@ -32,6 +39,9 @@ export function BudgetGroups({ budget, lines, onOpen, onSavePlanned }: Props) {
 				</h2>
 				{budget.groups.filter((group) => group.key !== "income").map(renderGroup)}
 			</section>
+			{categoryAction ? (
+				<BudgetCategoryDialogs action={categoryAction} onClose={() => setCategoryAction(null)} />
+			) : null}
 		</>
 	);
 }

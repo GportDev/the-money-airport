@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CreateCategoryDrawer } from "@/components/drawers/create-category-drawer";
+import { CategoryDrawer } from "@/components/drawers/category-drawer";
 import { CategoryCombobox } from "@/components/transactions/category-combobox";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
 import { cn } from "@/lib/cn";
@@ -64,9 +64,11 @@ export function CategorySelect({
 				)}
 			/>
 			{newCategoryName !== null ? (
-				<CreateCategoryDrawer
-					name={newCategoryName}
-					onCreated={(created) => saveCategory(created.id)}
+				<CategoryDrawer
+					category={null}
+					defaults={{ name: newCategoryName }}
+					description="The transaction moves to it once it is created."
+					onSaved={(created) => saveCategory(created.id)}
 					onClose={() => setNewCategoryName(null)}
 				/>
 			) : null}

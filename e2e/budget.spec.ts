@@ -417,9 +417,9 @@ test("Budget page: every Category, inline plans, collapse, panel, and copy", asy
 	await signedExpect(planned("Dining")).toHaveValue("$80.00");
 
 	await main.getByRole("button", { name: /Fixed/, expanded: true }).click();
-	await signedExpect(main.getByRole("button", { name: /Housing/ })).toHaveCount(0);
+	await signedExpect(main.getByRole("button", { name: /^Housing/ })).toHaveCount(0);
 	await main.getByRole("button", { name: /Fixed/, expanded: false }).click();
-	await signedExpect(main.getByRole("button", { name: /Housing/ })).toBeVisible();
+	await signedExpect(main.getByRole("button", { name: /^Housing/ })).toBeVisible();
 
 	await page.getByRole("button", { name: "Budget settings" }).click();
 	await page.getByRole("menuitem", { name: "Copy from previous month" }).click();
@@ -448,7 +448,7 @@ test("a Category row opens only that month's Transactions in the Category", asyn
 	});
 	await page.goto("/budget?month=2025-03");
 	const main = page.getByRole("main");
-	await main.getByRole("button", { name: "Groceries" }).click();
+	await main.getByRole("button", { name: /^Groceries/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Groceries" });
 	await signedExpect(drawer.getByText("Market", { exact: true })).toBeVisible();
 	await signedExpect(drawer.getByText("Market refund")).toBeVisible();
@@ -463,7 +463,7 @@ test("a Category row opens only that month's Transactions in the Category", asyn
 	await page.keyboard.press("Escape");
 	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
 
-	await main.getByRole("button", { name: "Transport" }).click();
+	await main.getByRole("button", { name: /^Transport/ }).click();
 	await signedExpect(
 		page.getByRole("dialog", { name: "Transport" }).getByText("No transactions this month."),
 	).toBeVisible();

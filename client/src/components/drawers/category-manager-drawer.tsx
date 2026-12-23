@@ -11,6 +11,7 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { useCategories, useDeleteCategory } from "@/hooks/use-categories";
+import { deleteCategoryQuestion } from "@/lib/categories";
 import type { Category, CategoryKind } from "@/types";
 
 const KIND_SECTIONS: { kind: CategoryKind; label: string }[] = [
@@ -34,8 +35,9 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 					<SheetHeader>
 						<SheetTitle>Categories</SheetTitle>
 						<SheetDescription>
-							Deleting a Category moves its transactions to Uncategorized. Transfer categories mark
-							money moving between your own accounts: it is not income or spending.
+							Deleting a Category moves its transactions to Uncategorized and removes its budget.
+							Transfer categories mark money moving between your own accounts: it is not income or
+							spending.
 						</SheetDescription>
 					</SheetHeader>
 					<div className="flex flex-col gap-4 px-4 pb-6">
@@ -94,7 +96,7 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 			</Sheet>
 			{pendingDelete ? (
 				<ConfirmDialog
-					title={`Delete ${pendingDelete.name}? Its transactions move to Uncategorized.`}
+					title={deleteCategoryQuestion(pendingDelete.name)}
 					onCancel={() => setPendingDelete(null)}
 					onConfirm={() => {
 						void remove.mutateAsync(pendingDelete.id).finally(() => setPendingDelete(null));

@@ -6,6 +6,7 @@ import {
 	getCategories,
 	updateCategory,
 } from "@/api/categories";
+import { invalidatePlan } from "@/lib/invalidate";
 
 export function useCategories() {
 	return useQuery({
@@ -23,8 +24,8 @@ function useCategoryMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResul
 			void client.invalidateQueries({ queryKey: ["categories"] });
 			// Renames, recolors, and deletes show up on every feed row.
 			void client.invalidateQueries({ queryKey: ["transactions"] });
-			void client.invalidateQueries({ queryKey: ["dashboard"] });
-			void client.invalidateQueries({ queryKey: ["budgets"] });
+			void client.invalidateQueries({ queryKey: ["reports"] });
+			void invalidatePlan(client);
 		},
 	});
 }

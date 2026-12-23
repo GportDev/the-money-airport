@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { deleteOwnLine, moveOwnLine } from "../budgets/own-line";
 import { DATABASE } from "../db/db.module";
 import { category } from "../db/schema/category";
 import { transaction } from "../db/schema/transaction";
@@ -141,21 +142,24 @@ export class CategoriesService {
 			input.budgetGroup !== undefined ? input.budgetGroup : (existing.budgetGroup as BudgetGroup),
 		);
 		try {
-			const [row] = await this.db
-				.update(category)
-				.set({
-					name: input.name?.trim() ?? existing.name,
-					color: input.color ?? existing.color,
-					icon: input.icon ?? existing.icon,
-					kind,
-					budgetGroup,
-				})
-				.where(and(eq(category.id, id), eq(category.userId, userId)))
-				.returning();
-			if (!row) {
-				throw new NotFoundException("Category not found");
-			}
-			return toDto(row);
+			return await this.db.transaction(async (tx) => {
+				const [row] = await tx
+					.update(category)
+					.set({
+						name: input.name?.trim() ?? existing.name,
+						color: input.color ?? existing.color,
+						icon: input.icon ?? existing.icon,
+						kind,
+						budgetGroup,
+					})
+					.where(and(eq(category.id, id), eq(category.userId, userId)))
+					.returning();
+				if (!row) {
+					throw new NotFoundException("Category not found");
+				}
+				await moveOwnLine(tx, userId, existing, row);
+				return toDto(row);
+			});
 		} catch (error) {
 			if (isUniqueViolation(error)) {
 				throw new BadRequestException("A Category with that name already exists");
@@ -164,7 +168,7 @@ export class CategoriesService {
 		}
 	}
 
-	/** Moves the Category's Transactions to Uncategorized, then deletes it. */
+	/** Moves the Category's Transactions to Uncategorized, then deletes it with its own plan line. */
 	async remove(userId: string, id: string) {
 		const existing = await this.owned(userId, id);
 		if (existing.isUncategorized) {
@@ -176,6 +180,7 @@ export class CategoriesService {
 				.update(transaction)
 				.set({ categoryId: uncategorized.id, updatedAt: sql`now()` })
 				.where(and(eq(transaction.userId, userId), eq(transaction.categoryId, id)));
+			await deleteOwnLine(tx, userId, existing);
 			await tx.delete(category).where(and(eq(category.id, id), eq(category.userId, userId)));
 		});
 		return { success: true };
