@@ -14,6 +14,10 @@ type CategoryTotal = {
 	icon: string;
 	total: number;
 };
+type SpendingByCategory = Spending & {
+	categories: (CategoryTotal & { group: string })[];
+	income: CategoryTotal[];
+};
 type Spending = { baseCurrency: string; omittedCurrencies: string[]; categories: CategoryTotal[] };
 type IncomeVsExpenses = {
 	baseCurrency: string;
@@ -140,6 +144,12 @@ test("spending by category nets refunds, skips Transfers and income", async ({ p
 	signedExpect(spending.categories[0]?.icon).toBeTruthy();
 	signedExpect(spending.categories[0]?.color).toMatch(/^#/);
 
+	const flow = await getReport<SpendingByCategory>(page, `spending-by-category?${MARCH}`);
+	signedExpect(flow.categories.map((row) => row.group)).toEqual(["flexible", "flexible"]);
+	signedExpect(flow.income.map(({ categoryName, total }) => ({ categoryName, total }))).toEqual([
+		{ categoryName: "Salary", total: 250000 },
+	]);
+
 	const top = await getReport<Spending>(page, `top-categories?${MARCH}&limit=1`);
 	signedExpect(top.categories.map((row) => row.categoryName)).toEqual(["Groceries"]);
 	const defaultTop = await getReport<Spending>(page, `top-categories?${MARCH}`);
@@ -235,8 +245,9 @@ test("reports refuse bad ranges and other Users' data", async ({ page }) => {
 	).toBe(400);
 
 	const { other, close } = await otherUserPage(page);
-	const spending = await getReport<Spending>(other, `spending-by-category?${MARCH}`);
+	const spending = await getReport<SpendingByCategory>(other, `spending-by-category?${MARCH}`);
 	signedExpect(spending.categories).toEqual([]);
+	signedExpect(spending.income).toEqual([]);
 	const top = await getReport<Spending>(other, `top-categories?${MARCH}`);
 	signedExpect(top.categories).toEqual([]);
 	const flow = await getReport<IncomeVsExpenses>(other, `income-vs-expenses?${MARCH}`);
@@ -315,4 +326,73 @@ test("Reports page: a month bar opens that month's transactions", async ({ page 
 	const feed = drawer.getByRole("list", { name: "Transactions" });
 	await signedExpect(feed.getByRole("button", { name: /April coffee/ })).toBeVisible();
 	await signedExpect(feed.getByRole("button", { name: /Bistro/ })).toHaveCount(0);
+});
+
+test("Spending by category flows from income through budget groups to categories", async ({
+	page,
+}) => {
+	const { bankAccountId, id } = await seedMarch(page);
+	await page.goto("/reports?range=custom&from=2025-03-01&to=2025-03-31");
+	const chart = page
+		.getByRole("region", { name: "Spending by category" })
+		.getByRole("figure", { name: "Spending by category chart" });
+	await signedExpect(chart.getByRole("button", { name: "Salary, $2,500.00, 100%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: "Income, $2,500.00, 100%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: "Left over, $2,370.00, 95%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: "Flexible, $130.00, 5%" })).toBeVisible();
+	await signedExpect(chart.getByRole("button", { name: "Groceries, $100.00, 4%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: /Over income/ })).toHaveCount(0);
+
+	await chart.getByRole("button", { name: /Dining/ }).focus();
+	await page.keyboard.press("Enter");
+	await signedExpect(
+		page.getByRole("dialog").getByRole("heading", { name: "Dining" }),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
+	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
+
+	const diningBand = chart.locator("path").last();
+	await diningBand.click();
+	await signedExpect(
+		page.getByRole("dialog").getByRole("heading", { name: "Dining" }),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
+	await signedExpect(page.getByRole("dialog")).toHaveCount(0);
+
+	const rent = await page.request.post(`${API}/transactions`, {
+		data: {
+			name: "Rent",
+			amount: -487000,
+			date: "2025-03-12",
+			bankAccountId,
+			categoryId: id("Housing"),
+		},
+	});
+	signedExpect(rent.status()).toBe(201);
+	await page.reload();
+	await signedExpect(chart.getByRole("img", { name: "Over income, $2,500.00, 50%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: "Spending, $5,000.00, 100%" })).toBeVisible();
+	await signedExpect(chart.getByRole("img", { name: /Left over/ })).toHaveCount(0);
+});
+
+test("Reports page: three cards share the row under Spending by category", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await seedMarch(page);
+	await page.goto("/reports?range=custom&from=2025-03-01&to=2025-03-31");
+	const box = async (name: string) => {
+		const found = await page.getByRole("region", { name }).boundingBox();
+		if (!found) throw new Error(`No ${name} card`);
+		return found;
+	};
+	await signedExpect(page.getByRole("button", { name: /^Dining, / })).toBeVisible();
+	const spending = await box("Spending by category");
+	const income = await box("Income vs expenses");
+	const top = await box("Top categories");
+	const net = await box("Net cash flow");
+	signedExpect(income.y).toBeGreaterThan(spending.y + spending.height);
+	signedExpect([top.y, net.y]).toEqual([income.y, income.y]);
+	signedExpect(income.x).toBe(spending.x);
+	signedExpect(top.x).toBeGreaterThan(income.x + income.width);
+	signedExpect(net.x).toBeGreaterThan(top.x + top.width);
+	signedExpect(net.x + net.width).toBeCloseTo(spending.x + spending.width, 0);
 });

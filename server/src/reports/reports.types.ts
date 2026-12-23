@@ -1,3 +1,5 @@
+import type { BudgetGroup } from "../categories/category-defaults";
+
 export type ReportRange = { dateFrom: string; dateTo: string };
 
 type ReportEnvelope = {
@@ -11,11 +13,17 @@ export type CategoryTotal = {
 	categoryName: string;
 	color: string;
 	icon: string;
-	/** Spend net of refunds, Base cents, always > 0. */
+	/** Spend net of refunds (or income received), Base cents, always > 0. */
 	total: number;
 };
 
 export type SpendingReport = ReportEnvelope & { categories: CategoryTotal[] };
+
+export type SpendingByCategoryReport = ReportEnvelope & {
+	categories: (CategoryTotal & { group: BudgetGroup })[];
+	/** Income Categories, largest first. */
+	income: CategoryTotal[];
+};
 
 export type IncomeVsExpensesReport = ReportEnvelope & {
 	months: { month: string; income: number; expenses: number }[];

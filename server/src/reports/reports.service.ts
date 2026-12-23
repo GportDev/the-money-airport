@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { AccountsService } from "../accounts/accounts.service";
-import { CategoriesService } from "../categories/categories.service";
+import { CategoriesService, type CategoryDto } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
@@ -15,6 +15,7 @@ import type {
 	CategoryTotal,
 	IncomeVsExpensesReport,
 	ReportRange,
+	SpendingByCategoryReport,
 	SpendingReport,
 } from "./reports.types";
 
@@ -31,6 +32,29 @@ function inRange(userId: string, range: ReportRange) {
 	);
 }
 
+/** Categories with money left after netting, largest first; ones that net to ≤ 0 drop out. */
+function totalsOf(categories: CategoryDto[], totalFor: (categoryId: string) => number) {
+	return categories
+		.map(
+			(row): CategoryTotal => ({
+				categoryId: row.id,
+				categoryName: row.name,
+				color: row.color,
+				icon: row.icon,
+				total: totalFor(row.id),
+			}),
+		)
+		.filter((row) => row.total > 0)
+		.sort((a, b) => b.total - a.total || a.categoryName.localeCompare(b.categoryName));
+}
+
+function expenseTotals(categories: CategoryDto[], net: Map<string, number>) {
+	return totalsOf(
+		categories.filter((row) => row.kind === "expense"),
+		(id) => -(net.get(id) ?? 0),
+	);
+}
+
 @Injectable()
 export class ReportsService {
 	constructor(
@@ -40,8 +64,35 @@ export class ReportsService {
 		private readonly fx: FxService,
 	) {}
 
-	/** Expense Categories net of refunds, like Budget actuals; Categories that netted ≤ 0 drop out. */
-	async spendingByCategory(userId: string, range: ReportRange, limit?: number) {
+	/** Expense Categories with their budget group, and the income Categories that paid for them. */
+	async spendingByCategory(userId: string, range: ReportRange): Promise<SpendingByCategoryReport> {
+		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, range);
+		const groups = new Map(categories.map((row) => [row.id, row.budgetGroup ?? "flexible"]));
+		return {
+			baseCurrency: base,
+			omittedCurrencies,
+			categories: expenseTotals(categories, net).map((row) => ({
+				...row,
+				group: groups.get(row.categoryId) ?? "flexible",
+			})),
+			income: totalsOf(
+				categories.filter((row) => row.kind === "income"),
+				(id) => net.get(id) ?? 0,
+			),
+		};
+	}
+
+	async topCategories(userId: string, range: ReportRange, limit: number): Promise<SpendingReport> {
+		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, range);
+		return {
+			baseCurrency: base,
+			omittedCurrencies,
+			categories: expenseTotals(categories, net).slice(0, limit),
+		};
+	}
+
+	/** Net Base cents per Category, like Budget actuals: refunds net against spend, no Transfers. */
+	private async netByCategory(userId: string, range: ReportRange) {
 		const [base, categories] = await Promise.all([
 			this.accounts.baseCurrency(userId),
 			this.categories.list(userId),
@@ -72,23 +123,7 @@ export class ReportsService {
 			);
 		}
 
-		const totals: CategoryTotal[] = categories
-			.filter((row) => row.kind === "expense")
-			.map((row) => ({
-				categoryId: row.id,
-				categoryName: row.name,
-				color: row.color,
-				icon: row.icon,
-				total: -(net.get(row.id) ?? 0),
-			}))
-			.filter((row) => row.total > 0)
-			.sort((a, b) => b.total - a.total || a.categoryName.localeCompare(b.categoryName));
-
-		return {
-			baseCurrency: base,
-			omittedCurrencies: [...omitted].sort(),
-			categories: limit === undefined ? totals : totals.slice(0, limit),
-		} satisfies SpendingReport;
+		return { base, omittedCurrencies: [...omitted].sort(), categories, net };
 	}
 
 	/** Cash Flow rules: positive amounts are income, negative are expenses, Transfers excluded. */

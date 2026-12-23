@@ -58,7 +58,7 @@ export function BalanceHistoryCard({ range }: { range: ReportRange }) {
 			status={reportStatus(history, (data) => data.points.length === 0)}
 			omittedCurrencies={history.data?.omittedCurrencies}
 			emptyMessage="No balance history in this range."
-			className="lg:col-span-2"
+			className="desk:col-span-full"
 		>
 			<figure aria-label="Account balances over time">
 				<div className="h-64">

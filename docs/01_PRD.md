@@ -175,7 +175,7 @@ Visual overview of financial health. Charts first; tables only as supporting ran
 | ID | Requirement |
 |----|-------------|
 | F8.1 | Date range presets: This Month, Last 3 Months, YTD, Last Year, Custom. |
-| F8.2 | **Spending by Category** — horizontal bar or donut. |
+| F8.2 | **Spending by Category** — Sankey: income Categories → total → budget groups → expense Categories. |
 | F8.3 | **Income vs Expenses** — grouped bar by month. |
 | F8.4 | **Net cash flow trend** — line chart. |
 | F8.5 | **Top spending categories** — ranked list with amounts and category icons. |

@@ -281,7 +281,7 @@ Headline numbers sit in one card split into cells by hairlines (`ui/kpi-strip.ts
 
 ### Charts
 
-All charts share `lib/chart.ts`: horizontal grid only in `--chart-grid`, no axis or tick lines, 12px Quiet Gray ticks, 4px top bar radius, area fills as a vertical gradient (`ChartGradient`, 24% to 0%). Hover uses `ChartTooltip`: a white `rounded-xl` card with `shadow-pop`, a formatted date header, one swatch row per series (dashed swatch for a previous period), mono amounts, and a Total row on stacked charts. It never leaves the chart. Line and area cursors are a thin dashed guide with a white-ringed 4px dot; bar cursors are a soft rounded column, never a full-bleed gray block. Legends are small swatch rows (`ChartLegend`).
+All charts share `lib/chart.ts`: horizontal grid only in `--chart-grid`, no axis or tick lines, 12px Quiet Gray ticks, 4px top bar radius, area fills as a vertical gradient (`ChartGradient`, 24% to 0%). Hover uses `ChartTooltip`: a white `rounded-xl` card with `shadow-pop`, a formatted date header, one swatch row per series (dashed swatch for a previous period), mono amounts, and a Total row on stacked charts. It never leaves the chart. Line and area cursors are a thin dashed guide with a white-ringed 4px dot; bar cursors are a soft rounded column, never a full-bleed gray block. Legends are small swatch rows (`ChartLegend`). A flow (Sankey, `reports/spending-flow-chart.tsx`) labels every bar in place, so it has no legend or tooltip: Category bars in the Category's own color, bands at 20% fading from source color to target color.
 
 ### Share bars
 

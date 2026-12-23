@@ -89,7 +89,7 @@ export function ReportsPage() {
 			</Toolbar>
 
 			<ReportsState accounts={accounts}>
-				<div className="grid gap-4 lg:grid-cols-2">
+				<div className="grid grid-cols-1 gap-4 desk:grid-cols-3">
 					<SpendingByCategoryCard range={range} onSelect={openCategory} />
 					<IncomeExpensesCard range={range} onSelectMonth={openMonth} />
 					<TopCategoriesCard range={range} onSelect={openCategory} />

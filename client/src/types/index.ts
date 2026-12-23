@@ -294,6 +294,11 @@ export type CategoryTotal = {
 
 export type SpendingReport = ReportEnvelope & { categories: CategoryTotal[] };
 
+export type SpendingByCategoryReport = ReportEnvelope & {
+	categories: (CategoryTotal & { group: BudgetGroupKey })[];
+	income: CategoryTotal[];
+};
+
 export type IncomeVsExpensesReport = ReportEnvelope & {
 	months: { month: string; income: number; expenses: number }[];
 };

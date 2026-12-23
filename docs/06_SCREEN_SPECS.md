@@ -156,12 +156,13 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  Reports     Date range: [This Month ▾]                      │
-├─────────────────────────────┬────────────────────────────────┤
-│  Spending by category       │  Income vs expenses            │
-│  (donut or horizontal bar)  │  (grouped bar by month)        │
-├─────────────────────────────┼────────────────────────────────┤
-│  Top categories (icons)     │  Net cash flow (line)          │
-├─────────────────────────────┴────────────────────────────────┤
+├──────────────────────────────────────────────────────────────┤
+│  Spending by category (Sankey)                               │
+│  Income categories → total → budget groups → categories      │
+├────────────────────┬────────────────────┬────────────────────┤
+│  Income vs         │  Top categories    │  Net cash flow     │
+│  expenses (bars)   │  (icons)           │  (line)            │
+├────────────────────┴────────────────────┴────────────────────┤
 │  Account balances over time (multi-series line)              │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -169,11 +170,11 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 ### Behavior
 
 - Presets: This Month (default), Last 3 Months, YTD, Last Year, Custom (From / To date inputs). In the URL: `?range=this_month|last_3_months|ytd|last_year|custom&from=YYYY-MM-DD&to=YYYY-MM-DD`. Presets are calendar ranges from the User's local date; a custom range with bad dates falls back to This Month.
-- Cards: **Spending by category** (donut + legend with % and amount), **Income vs expenses** (grouped bars per month), **Top categories** (top 5 ranked, icon + bar), **Net cash flow** (line per month), **Account balances over time** (one line per visible BankAccount, full width).
+- Cards: **Spending by category** (full-width Sankey: income Categories → Income → budget groups → Categories, each labelled with amount and %; unspent income leaves as "Left over"; when spending is higher the middle bar is Spending and the gap enters as "Over income"; scrolls sideways inside its card on narrow screens), **Income vs expenses** (grouped bars per month), **Top categories** (top 5 ranked, icon + bar), **Net cash flow** (line per month), **Account balances over time** (one line per visible BankAccount, full width).
 - Charts first. Ranked lists with category icons — no monthly comparison spreadsheet.
-- Click a category (slice, legend row, or Top categories row) → right drawer titled with the Category, feed filtered to it and the range. Click a month (bar, line point, or month label) → drawer titled with the month, feed for that month's days in range. The balance chart is not clickable. A feed row opens the Transaction drawer; closing it returns to the report drawer.
+- Click a category (its bar or band in the Sankey, or a Top categories row) → right drawer titled with the Category, feed filtered to it and the range. Click a month (bar, line point, or month label) → drawer titled with the month, feed for that month's days in range. The balance chart is not clickable. A feed row opens the Transaction drawer; closing it returns to the report drawer.
 - Each card: "Loading…", its own empty line ("No spending in this range.", "No transactions in this range.", "No balance history in this range."), or "Could not load this report.". Currencies with no FX rate are listed under the card.
-- Recharts; category colors; orange accent; `--chart-1…6` series inks. Stack to one column below `lg`.
+- Recharts; category colors; orange accent; `--chart-1…6` series inks. The three middle cards share a row from `desk` up; one column below.
 
 ---
 

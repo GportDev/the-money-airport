@@ -16,6 +16,8 @@ type Props = {
 	omittedCurrencies?: string[];
 	onRetry: () => void;
 	className?: string;
+	/** Height of the loading block, when the content is not the usual chart size. */
+	skeletonClassName?: string;
 	children: ReactNode;
 };
 
@@ -27,6 +29,7 @@ export function ReportCard({
 	omittedCurrencies = [],
 	onRetry,
 	className,
+	skeletonClassName,
 	children,
 }: Props) {
 	const headingId = useId();
@@ -55,7 +58,7 @@ export function ReportCard({
 				<QueryError message="Could not load this report." onRetry={onRetry} />
 			) : status === "loading" ? (
 				<SkeletonGroup label={`Loading ${title}`}>
-					<Skeleton className="h-48 w-full" />
+					<Skeleton className={cn("h-48 w-full", skeletonClassName)} />
 				</SkeletonGroup>
 			) : (
 				<p className="py-10 text-center text-sm text-muted-foreground">{emptyMessage}</p>

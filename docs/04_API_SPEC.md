@@ -710,8 +710,8 @@ Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates
 
 | Method | Path | Extra query | Response |
 |--------|------|-------------|----------|
-| GET | `/reports/spending-by-category` | — | `{ data: { baseCurrency, omittedCurrencies, categories: CategoryTotal[] } }` |
-| GET | `/reports/top-categories` | `limit=1..20` (default 5) | same shape, first `limit` rows |
+| GET | `/reports/spending-by-category` | — | `{ data: { baseCurrency, omittedCurrencies, categories: (CategoryTotal & { group: "fixed" \| "flexible" \| "non_monthly" })[], income: CategoryTotal[] } }` |
+| GET | `/reports/top-categories` | `limit=1..20` (default 5) | `{ data: { baseCurrency, omittedCurrencies, categories: CategoryTotal[] } }`, first `limit` rows |
 | GET | `/reports/income-vs-expenses` | — | `{ data: { baseCurrency, omittedCurrencies, months: { month, income, expenses }[] } }` |
 | GET | `/reports/cash-flow-trend` | — | `{ data: { baseCurrency, omittedCurrencies, months: { month, net }[] } }` |
 | GET | `/reports/balance-history` | `accountId?` (owned, else 404) | `{ data: BalanceHistory }` |
@@ -733,7 +733,7 @@ interface BalanceHistory {
 }
 ```
 
-- **Spending / top categories** follow Budget actuals: expense-kind Categories, net of refunds, Categories that net to ≤ 0 are left out, largest first.
+- **Spending / top categories** follow Budget actuals: expense-kind Categories, net of refunds, Categories that net to ≤ 0 are left out, largest first. `income` lists income-kind Categories by the same rules, so it can differ from Income vs expenses, which counts refunds as income.
 - **Income vs expenses / cash-flow trend** follow Cash Flow: a positive amount is income, a negative one is an expense. One row per `YYYY-MM` the range touches (zeros included); partial months count only the days in range. `net = income − expenses`.
 - **Balance history**: visible BankAccounts (or the one `accountId`, hidden or not), one point per day from `account_balance_snapshot`, carried forward from the latest snapshot on or before that day; days before an account's first snapshot are left out. Converted at the latest rate. Liabilities read as the amount owed.
 

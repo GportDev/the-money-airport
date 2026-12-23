@@ -4,6 +4,7 @@ import type {
 	CashFlowTrendReport,
 	IncomeVsExpensesReport,
 	ReportRange,
+	SpendingByCategoryReport,
 	SpendingReport,
 } from "@/types";
 
@@ -12,7 +13,7 @@ function rangeQuery(range: ReportRange) {
 }
 
 export function getSpendingByCategory(range: ReportRange) {
-	return api<SpendingReport>(`/reports/spending-by-category?${rangeQuery(range)}`);
+	return api<SpendingByCategoryReport>(`/reports/spending-by-category?${rangeQuery(range)}`);
 }
 
 export function getTopCategories(range: ReportRange, limit = 5) {

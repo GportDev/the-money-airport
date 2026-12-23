@@ -49,7 +49,7 @@ export class ReportsController {
 	async topCategories(@CurrentUser() user: { id: string }, @Query() query: unknown) {
 		const range = rangeOf(query);
 		const { limit } = parse(topQuery, query);
-		return { data: await this.reports.spendingByCategory(user.id, range, limit) };
+		return { data: await this.reports.topCategories(user.id, range, limit) };
 	}
 
 	@Get("income-vs-expenses")
