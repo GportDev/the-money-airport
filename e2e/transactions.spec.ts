@@ -343,10 +343,11 @@ test("Transactions page: add a manual transaction and manage categories", async 
 
 	await page.getByRole("button", { name: "Filters" }).click();
 	await page.getByRole("button", { name: "Manage categories" }).click();
-	const manager = page.getByRole("dialog");
+	const manager = page.getByRole("dialog", { name: "Categories" });
+	const form = page.getByRole("dialog", { name: "New category" });
 	await manager.getByRole("button", { name: "New category" }).click();
-	await manager.getByLabel("Name").fill("Coffee shops");
-	await manager.getByRole("button", { name: "Create category" }).click();
+	await form.getByLabel("Name").fill("Coffee shops");
+	await form.getByRole("button", { name: "Create category" }).click();
 	await signedExpect(
 		manager.getByRole("button", { name: "Coffee shops", exact: true }),
 	).toBeVisible();

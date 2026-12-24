@@ -56,7 +56,7 @@ export function RulesDrawer({ onClose }: { onClose: () => void }) {
 											{rule.amount !== null ? ` · amount ${centsToMajorUnits(rule.amount)}` : ""}
 										</span>
 										<span className="flex items-center gap-1 text-muted-foreground">
-											<CategoryIcon icon={rule.category.icon} color={rule.category.color} />
+											<CategoryIcon icon={rule.category.icon} />
 											{rule.category.name}
 										</span>
 									</span>

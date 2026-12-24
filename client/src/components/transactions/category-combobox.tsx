@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { CategoryIcon } from "@/components/transactions/category-icon";
 import { useCategories } from "@/hooks/use-categories";
 import { cn } from "@/lib/cn";
@@ -26,6 +26,7 @@ type Props = {
 	onCreate?: (name: string) => void;
 	/** Groups to offer too, where a plan can be for one. A Transaction's own Category never is. */
 	groups?: Category[];
+	ref?: Ref<HTMLButtonElement>;
 };
 
 function groupCategories(categories: Category[], groups: Category[]): OptionGroup[] {
@@ -68,6 +69,7 @@ export function CategoryCombobox({
 	className,
 	onCreate,
 	groups = [],
+	ref,
 }: Props) {
 	const [query, setQuery] = useState("");
 	const categories = useCategories();
@@ -89,6 +91,7 @@ export function CategoryCombobox({
 			isItemEqualToValue={(item, current) => item.id === current.id}
 		>
 			<Combobox.Trigger
+				ref={ref}
 				id={id}
 				aria-label={ariaLabel}
 				className={cn(
@@ -99,7 +102,7 @@ export function CategoryCombobox({
 				<span className="flex min-w-0 flex-1 items-center gap-2">
 					{shown ? (
 						<>
-							<CategoryIcon icon={shown.icon} color={shown.color} />
+							<CategoryIcon icon={shown.icon} />
 							<span className="truncate">{shown.name}</span>
 						</>
 					) : (
@@ -154,7 +157,7 @@ export function CategoryCombobox({
 													value={item}
 													className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none transition-colors select-none data-[highlighted]:bg-foreground/5"
 												>
-													<CategoryIcon icon={item.icon} color={item.color} />
+													<CategoryIcon icon={item.icon} />
 													<span className="flex-1 truncate">{item.name}</span>
 													<Combobox.ItemIndicator>
 														<Check aria-hidden className="size-3.5" />

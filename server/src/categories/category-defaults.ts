@@ -101,6 +101,19 @@ export const DEFAULT_CATEGORIES: Seed[] = [
 	},
 ];
 
+const GRAYS = ["#64748B", "#6B7280"];
+const CHART_COLORS = DEFAULT_CATEGORIES.map((seed) => seed.color).filter(
+	(color) => !GRAYS.includes(color),
+);
+
+/** The chart color for a new Category: the one the User's Categories use least. */
+export function nextCategoryColor(usedColors: string[]) {
+	const timesUsed = (color: string) => usedColors.filter((used) => used === color).length;
+	return CHART_COLORS.reduce((least, color) =>
+		timesUsed(color) < timesUsed(least) ? color : least,
+	);
+}
+
 // Plaid personal_finance_category detailed codes win over primary codes.
 const BY_DETAILED: Record<string, string> = {
 	FOOD_AND_DRINK_GROCERIES: "Groceries",

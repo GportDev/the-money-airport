@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CategoryForm } from "@/components/categories/category-form";
+import { CategoryPopover } from "@/components/categories/category-popover";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CategoryIcon } from "@/components/transactions/category-icon";
 import { Badge } from "@/components/ui/badge";
@@ -24,10 +24,12 @@ const SECTIONS: { key: string; label: string; includes: (row: Category) => boole
 	{ key: "transfer", label: "Transfer", includes: isPlain("transfer") },
 ];
 
+type Editing = { category: Category | null; anchor: HTMLElement };
+
 export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 	const categories = useCategories();
 	const remove = useDeleteCategory();
-	const [editing, setEditing] = useState<Category | "new" | null>(null);
+	const [editing, setEditing] = useState<Editing | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
 	const rows = categories.data ?? [];
 
@@ -45,18 +47,12 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 						</SheetDescription>
 					</SheetHeader>
 					<div className="flex flex-col gap-4 px-4 pb-6">
-						{editing ? (
-							<CategoryForm
-								key={editing === "new" ? "new" : editing.id}
-								category={editing === "new" ? null : editing}
-								onSaved={() => setEditing(null)}
-								onCancel={() => setEditing(null)}
-							/>
-						) : (
-							<Button type="button" onClick={() => setEditing("new")}>
-								New category
-							</Button>
-						)}
+						<Button
+							type="button"
+							onClick={(event) => setEditing({ category: null, anchor: event.currentTarget })}
+						>
+							New category
+						</Button>
 						{SECTIONS.filter(({ includes }) => rows.some(includes)).map(
 							({ key, label, includes }) => (
 								<section key={key} aria-labelledby={`categories-${key}`}>
@@ -72,9 +68,11 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 												<button
 													type="button"
 													className="flex min-w-0 flex-1 items-center gap-2 text-left transition-colors hover:text-primary"
-													onClick={() => setEditing(row)}
+													onClick={(event) =>
+														setEditing({ category: row, anchor: event.currentTarget })
+													}
 												>
-													<CategoryIcon icon={row.icon} color={row.color} />
+													<CategoryIcon icon={row.icon} />
 													<span className="truncate">{row.name}</span>
 													{row.isArchived ? <Badge>Archived</Badge> : null}
 												</button>
@@ -96,6 +94,13 @@ export function CategoryManagerDrawer({ onClose }: { onClose: () => void }) {
 								</section>
 							),
 						)}
+						{editing ? (
+							<CategoryPopover
+								anchor={editing.anchor}
+								category={editing.category}
+								onClose={() => setEditing(null)}
+							/>
+						) : null}
 					</div>
 				</SheetContent>
 			</Sheet>

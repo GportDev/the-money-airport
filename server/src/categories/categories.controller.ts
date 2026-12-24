@@ -29,7 +29,7 @@ const groupFields = {
 
 const createBody = z.object({
 	name: z.string().trim().min(1).max(60),
-	color: color.default("#6B7280"),
+	color: color.optional(),
 	icon: emojiIcon.default("🏷️"),
 	kind: kind.default("expense"),
 	budgetGroup: budgetGroup.optional(),

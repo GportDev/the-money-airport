@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { CategoryDrawer } from "@/components/drawers/category-drawer";
+import { useRef, useState } from "react";
+import { CategoryPopover } from "@/components/categories/category-popover";
 import { SelectField } from "@/components/ui/select-field";
 import { useCategories } from "@/hooks/use-categories";
-import { activeGroups, GROUP_DESCRIPTION } from "@/lib/categories";
+import { activeGroups } from "@/lib/categories";
 import type { TransactionListItem } from "@/types";
 
 const NEW_GROUP = "new";
@@ -22,12 +22,14 @@ type Props = {
 
 /** Picks the group a Transaction counts under, or creates one. */
 export function GroupSelect({ value, onValueChange, emptyOptions, current, ...props }: Props) {
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const [isCreating, setCreating] = useState(false);
 	const groups = activeGroups(useCategories().data ?? []);
 	const shown = current && !groups.some((row) => row.id === current.id) ? [current] : [];
 	return (
 		<>
 			<SelectField
+				ref={triggerRef}
 				aria-label="Group"
 				value={value}
 				options={[
@@ -39,10 +41,10 @@ export function GroupSelect({ value, onValueChange, emptyOptions, current, ...pr
 				{...props}
 			/>
 			{isCreating ? (
-				<CategoryDrawer
+				<CategoryPopover
+					anchor={triggerRef.current}
 					category={null}
 					defaults={{ isGroup: true }}
-					description={GROUP_DESCRIPTION}
 					onSaved={(created) => onValueChange(created.id)}
 					onClose={() => setCreating(false)}
 				/>

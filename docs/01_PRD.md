@@ -137,7 +137,7 @@ Date-grouped feed, not a spreadsheet ledger.
 | F5.8 | Click row → **right drawer**: merchant, date, category (editable select), account, native amount, notes, similar transactions, **This is a transfer** toggle (sets/clears `transfer` / `savings_transfer`). |
 | F5.9 | Search filters by merchant/name. Filters: account (multi), category (multi), amount, pending. |
 | F5.10 | **Edit multiple:** select rows → bulk assign a category, a group, or both. |
-| F5.11 | **Category management** from settings or a gear in filters: list with color/icon; create (name + color + icon); edit; delete (reassign to Uncategorized). Uncategorized is a seeded Category and cannot be deleted. |
+| F5.11 | **Category management** from settings or a gear in filters: list with icon; create (name + icon) and edit in a small popover; chart color is picked automatically; delete (reassign to Uncategorized). Uncategorized is a seeded Category and cannot be deleted. |
 | F5.12 | **+ Add** opens a right drawer: date, amount, merchant/description, category, account. |
 | F5.13 | On Plaid ingest, if Category is Uncategorized, best-effort map Plaid’s primary category onto a seeded Category **name**. Never overwrite a User-set Category on later syncs. |
 | F5.13a | **Groups** (Travel, one trip, a set of people): a Transaction can join one group from its drawer or Edit multiple. It keeps its category but counts only under the group in Budget and Reports. A group with dates offers the Transactions from those days to review and add. Groups are created and edited like categories (Kind: Group); a finished one can be archived. |

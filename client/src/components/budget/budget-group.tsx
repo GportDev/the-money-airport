@@ -61,7 +61,13 @@ export function BudgetGroup({
 								size="icon-sm"
 								aria-label={`Add category to ${label}`}
 								className="absolute top-2 right-2.5 text-muted-foreground hover:text-foreground"
-								onClick={() => onCategoryAction({ type: "create", group: group.key })}
+								onClick={(event) =>
+									onCategoryAction({
+										type: "create",
+										group: group.key,
+										anchor: event.currentTarget,
+									})
+								}
 							>
 								<Plus aria-hidden className="size-4" />
 							</Button>

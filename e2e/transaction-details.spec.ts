@@ -117,13 +117,14 @@ test("the category manager creates a Transfer-kind category", async ({ page }) =
 	await page.goto("/transactions");
 	await page.getByRole("button", { name: "Filters" }).click();
 	await page.getByRole("button", { name: "Manage categories" }).click();
-	const manager = page.getByRole("dialog");
+	const manager = page.getByRole("dialog", { name: "Categories" });
+	const form = page.getByRole("dialog", { name: "New category" });
 	await expect(manager.getByRole("heading", { name: "Transfer", exact: true })).toBeVisible();
 	await manager.getByRole("button", { name: "New category" }).click();
-	await manager.getByLabel("Name").fill("Card payment");
-	await chooseOption(page, manager.getByLabel("Kind"), "Transfer");
-	await expect(manager.getByLabel("Budget group")).toHaveCount(0);
-	await manager.getByRole("button", { name: "Create category" }).click();
+	await form.getByLabel("Name").fill("Card payment");
+	await chooseOption(page, form.getByLabel("Kind"), "Transfer");
+	await expect(form.getByLabel("Budget group")).toHaveCount(0);
+	await form.getByRole("button", { name: "Create category" }).click();
 	await expect
 		.poll(async () => (await categories(page)).find((row) => row.name === "Card payment")?.kind)
 		.toBe("transfer");

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type Ref, useState } from "react";
 import { ApiError } from "@/api/client";
 import { type GroupDraft, GroupFields } from "@/components/categories/group-fields";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,8 @@ type Props = {
 	defaults?: CategoryFormDefaults;
 	onSaved: (category: Category) => void;
 	onCancel: () => void;
+	/** The Name field, for the card to focus when it opens. */
+	nameRef?: Ref<HTMLInputElement>;
 };
 
 /** Only an expense Category can turn into a group. */
@@ -46,12 +48,11 @@ function kindOptions(category: Category | null) {
 }
 
 /** Create or edit form for one Category. */
-export function CategoryForm({ category, defaults, onSaved, onCancel }: Props) {
+export function CategoryForm({ category, defaults, onSaved, onCancel, nameRef }: Props) {
 	const create = useCreateCategory();
 	const update = useUpdateCategory();
 	const initial = category ?? defaults;
 	const [name, setName] = useState(initial?.name ?? "");
-	const [color, setColor] = useState(category?.color ?? "#6B7280");
 	const [icon, setIcon] = useState(category ? toEmoji(category.icon) : DEFAULT_CATEGORY_EMOJI);
 	const [kind, setKind] = useState<FormKind>(
 		initial?.isGroup ? "group" : (initial?.kind ?? "expense"),
@@ -72,7 +73,6 @@ export function CategoryForm({ category, defaults, onSaved, onCancel }: Props) {
 		setError(null);
 		const body = {
 			name,
-			color,
 			icon,
 			kind: isGroup ? ("expense" as const) : kind,
 			budgetGroup: kind === "expense" || isGroup ? budgetGroup : null,
@@ -93,34 +93,27 @@ export function CategoryForm({ category, defaults, onSaved, onCancel }: Props) {
 	}
 
 	return (
-		<form
-			className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3"
-			onSubmit={onSubmit}
-		>
-			<label className="flex flex-col gap-1 text-sm" htmlFor="category-name">
-				Name
-				<Input
-					id="category-name"
-					value={name}
-					onChange={(event) => setName(event.target.value)}
-					required
-				/>
-			</label>
-			<div className="flex gap-3">
-				<label className="flex flex-col gap-1 text-sm" htmlFor="category-color">
-					Color
-					<input
-						id="category-color"
-						type="color"
-						className="h-10 w-14 rounded-md border border-border bg-card"
-						value={color}
-						onChange={(event) => setColor(event.target.value)}
-					/>
-				</label>
+		<form className="flex flex-col gap-3" onSubmit={onSubmit}>
+			<div className="flex gap-2">
 				<div className="flex flex-col gap-1 text-sm">
 					<span id="category-icon-label">Icon</span>
-					<EmojiSelect aria-labelledby="category-icon-label" value={icon} onValueChange={setIcon} />
+					<EmojiSelect
+						aria-labelledby="category-icon-label"
+						value={icon}
+						onValueChange={setIcon}
+						className="h-9"
+					/>
 				</div>
+				<label className="flex min-w-0 flex-1 flex-col gap-1 text-sm" htmlFor="category-name">
+					Name
+					<Input
+						ref={nameRef}
+						id="category-name"
+						value={name}
+						onChange={(event) => setName(event.target.value)}
+						required
+					/>
+				</label>
 			</div>
 			{category?.isUncategorized || category?.isGroup ? null : (
 				<div className="flex flex-col gap-1 text-sm">

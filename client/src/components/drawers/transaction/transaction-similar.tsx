@@ -26,9 +26,7 @@ export function TransactionSimilar({ transaction, onOpen }: Props) {
 							onClick={() => onOpen?.(item.id)}
 						>
 							<span className="flex min-w-0 items-center gap-2">
-								{item.category ? (
-									<CategoryIcon icon={item.category.icon} color={item.category.color} />
-								) : null}
+								{item.category ? <CategoryIcon icon={item.category.icon} /> : null}
 								<span className="truncate">{formatLongDate(item.date)}</span>
 							</span>
 							<Amount className={cn(item.amount > 0 && "text-positive")}>

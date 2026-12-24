@@ -1,4 +1,5 @@
 import { Ellipsis } from "lucide-react";
+import { useRef } from "react";
 import type { BudgetCategoryAction } from "@/components/budget/budget-category-dialogs";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +21,22 @@ type Props = {
 /** Edit and Delete for the Category in a Budget row, plus filling a group from its days. */
 export function BudgetCategoryMenu({ categoryId, categoryName, onAction, className }: Props) {
 	const category = useCategories().data?.find((row) => row.id === categoryId);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const chosen = useRef<BudgetCategoryAction | null>(null);
+
+	/** Waits for the menu to be gone: its focus return would dismiss a popover opened sooner. */
+	function onMenuClosed(event: Event) {
+		if (!chosen.current) return;
+		event.preventDefault();
+		onAction(chosen.current);
+		chosen.current = null;
+	}
+
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
+					ref={triggerRef}
 					variant="ghost"
 					size="icon-sm"
 					aria-label={`Options for ${categoryName}`}
@@ -34,19 +47,29 @@ export function BudgetCategoryMenu({ categoryId, categoryName, onAction, classNa
 				</Button>
 			</DropdownMenuTrigger>
 			{category ? (
-				<DropdownMenuContent align="end" className="min-w-36">
-					<DropdownMenuItem onSelect={() => onAction({ type: "edit", category })}>
+				<DropdownMenuContent align="end" className="min-w-36" onCloseAutoFocus={onMenuClosed}>
+					<DropdownMenuItem
+						onSelect={() => {
+							chosen.current = { type: "edit", category, anchor: triggerRef.current };
+						}}
+					>
 						Edit
 					</DropdownMenuItem>
 					{isDatedGroup(category) ? (
-						<DropdownMenuItem onSelect={() => onAction({ type: "fill", group: category })}>
+						<DropdownMenuItem
+							onSelect={() => {
+								chosen.current = { type: "fill", group: category };
+							}}
+						>
 							Add transactions
 						</DropdownMenuItem>
 					) : null}
 					{category.isUncategorized ? null : (
 						<DropdownMenuItem
 							className="text-negative"
-							onSelect={() => onAction({ type: "delete", category })}
+							onSelect={() => {
+								chosen.current = { type: "delete", category };
+							}}
 						>
 							Delete
 						</DropdownMenuItem>

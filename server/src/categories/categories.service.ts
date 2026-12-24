@@ -10,6 +10,7 @@ import {
 	budgetGroupFor,
 	type CategoryKind,
 	DEFAULT_CATEGORIES,
+	nextCategoryColor,
 	TRANSFER,
 } from "./category-defaults";
 import { assertCanChangeGroup, assertGroupFields, moveIntoGroup } from "./category-groups";
@@ -33,7 +34,8 @@ export type CategoryDto = {
 
 type CategoryInput = {
 	name: string;
-	color: string;
+	/** Picked for a new Category when left out. */
+	color?: string;
 	icon: string;
 	kind: CategoryKind;
 	budgetGroup?: BudgetGroup | null;
@@ -134,6 +136,14 @@ export class CategoriesService {
 		}
 	}
 
+	private async unusedColor(userId: string) {
+		const rows = await this.db
+			.select({ color: category.color })
+			.from(category)
+			.where(eq(category.userId, userId));
+		return nextCategoryColor(rows.map((row) => row.color ?? ""));
+	}
+
 	async create(userId: string, input: CategoryInput) {
 		await this.ensureDefaults(userId);
 		const group = {
@@ -149,7 +159,7 @@ export class CategoriesService {
 			.values({
 				userId,
 				name: input.name.trim(),
-				color: input.color,
+				color: input.color ?? (await this.unusedColor(userId)),
 				icon: input.icon,
 				...group,
 				budgetGroup: budgetGroupFor(input.kind, input.budgetGroup),

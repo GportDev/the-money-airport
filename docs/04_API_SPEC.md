@@ -480,11 +480,11 @@ Transaction list items carry `installment: { number, count, installmentAmount, f
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/categories` | — | `{ data: Category[] }` |
-| POST | `/categories` | `{ name, color, icon, kind, budgetGroup?, isGroup?, startsOn?, endsOn?, isArchived? }` | `{ data: Category }` |
+| POST | `/categories` | `{ name, color?, icon, kind, budgetGroup?, isGroup?, startsOn?, endsOn?, isArchived? }` | `{ data: Category }` |
 | PATCH | `/categories/:id` | `{ name?, color?, icon?, kind?, budgetGroup?, isGroup?, startsOn?, endsOn?, isArchived? }` | `{ data: Category }` |
 | DELETE | `/categories/:id` | — | `{ success }` |
 
-Category and Goal `icon` is a single emoji (skin tones, ZWJ sequences, and flags allowed); anything else is a 400.
+A new Category without a `color` gets the default Category color the User's Categories use least; charts use it. Category and Goal `icon` is a single emoji (skin tones, ZWJ sequences, and flags allowed); anything else is a 400.
 
 `kind` is `income`, `expense`, or `transfer`; only `expense` Categories have a `budgetGroup`, and `transfer` Categories stay out of the Budget. Every User keeps at least one `transfer` Category (Transfer is re-seeded when none is left). Renaming a category, or changing its `kind` or `budgetGroup`, does the same to its own plan line. Deleting a category reassigns its transactions to Uncategorized and deletes its own plan line. Uncategorized cannot be deleted.
 

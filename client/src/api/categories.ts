@@ -3,7 +3,6 @@ import type { BudgetGroup, Category, CategoryKind } from "@/types";
 
 export type CategoryInput = {
 	name: string;
-	color: string;
 	icon: string;
 	kind: CategoryKind;
 	budgetGroup?: BudgetGroup | null;

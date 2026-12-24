@@ -36,7 +36,7 @@ export function TopCategoriesCard({ range, onSelect }: Props) {
 						>
 							<span className="flex w-full items-center gap-2">
 								<span className="w-4 text-xs text-muted-foreground">{index + 1}</span>
-								<CategoryIcon icon={row.icon} color={row.color} />
+								<CategoryIcon icon={row.icon} />
 								<span className="min-w-0 flex-1 truncate font-medium">{row.categoryName}</span>
 								<Amount>{formatMoney(row.total, currency)}</Amount>
 							</span>

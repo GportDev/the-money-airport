@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { CategoryDrawer } from "@/components/drawers/category-drawer";
+import { CategoryPopover } from "@/components/categories/category-popover";
 import { CategoryCombobox } from "@/components/transactions/category-combobox";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
 import { cn } from "@/lib/cn";
@@ -25,6 +25,7 @@ export function CategorySelect({
 	onSaved?: () => void;
 }) {
 	const update = useUpdateTransaction();
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const saved = category?.id ?? null;
 	const [value, setValue] = useState<string | null>(saved);
 	const [newCategoryName, setNewCategoryName] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function CategorySelect({
 	return (
 		<>
 			<CategoryCombobox
+				ref={triggerRef}
 				aria-label={label}
 				value={value}
 				fallback={category}
@@ -64,7 +66,8 @@ export function CategorySelect({
 				)}
 			/>
 			{newCategoryName !== null ? (
-				<CategoryDrawer
+				<CategoryPopover
+					anchor={triggerRef.current}
 					category={null}
 					defaults={{ name: newCategoryName }}
 					description="The transaction moves to it once it is created."

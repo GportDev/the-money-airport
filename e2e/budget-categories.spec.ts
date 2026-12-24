@@ -70,10 +70,10 @@ test("a group's add button creates a Category in that group", async ({ page }) =
 	const { group, planned } = budget(page);
 
 	await group("Fixed").getByRole("button", { name: "Add category to Fixed" }).click();
-	const drawer = page.getByRole("dialog", { name: "New category" });
-	await expect(drawer.getByLabel("Budget group")).toHaveText("Fixed");
-	await drawer.getByLabel("Name").fill("Internet");
-	await drawer.getByRole("button", { name: "Create category" }).click();
+	const form = page.getByRole("dialog", { name: "New category" });
+	await expect(form.getByLabel("Budget group")).toHaveText("Fixed");
+	await form.getByLabel("Name").fill("Internet");
+	await form.getByRole("button", { name: "Create category" }).click();
 	await expect(page.getByText("Internet created")).toBeVisible();
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(group("Fixed").getByLabel("Internet planned")).toHaveValue("$0.00");
@@ -83,10 +83,10 @@ test("a group's add button creates a Category in that group", async ({ page }) =
 	await expect(planned("Internet")).toHaveValue("$60.00");
 
 	await group("Income").getByRole("button", { name: "Add category to Income" }).click();
-	await expect(drawer.getByLabel("Kind")).toHaveText("Income");
-	await drawer.getByLabel("Name").fill("Salary");
-	await drawer.getByRole("button", { name: "Create category" }).click();
-	await expect(drawer.getByRole("alert")).toContainText("A Category with that name already exists");
+	await expect(form.getByLabel("Kind")).toHaveText("Income");
+	await form.getByLabel("Name").fill("Salary");
+	await form.getByRole("button", { name: "Create category" }).click();
+	await expect(form.getByRole("alert")).toContainText("A Category with that name already exists");
 });
 
 test("a Category is renamed and moved to another group from its row, keeping its plan", async ({
@@ -97,12 +97,12 @@ test("a Category is renamed and moved to another group from its row, keeping its
 	const { group, planned, choose } = budget(page);
 
 	await choose("Dining", "Edit");
-	const drawer = page.getByRole("dialog", { name: "Edit category" });
-	await expect(drawer.getByLabel("Name")).toHaveValue("Dining");
-	await drawer.getByLabel("Name").fill("Eating out");
-	await drawer.getByLabel("Budget group").click();
+	const form = page.getByRole("dialog", { name: "Edit category" });
+	await expect(form.getByLabel("Name")).toHaveValue("Dining");
+	await form.getByLabel("Name").fill("Eating out");
+	await form.getByLabel("Budget group").click();
 	await page.getByRole("option", { name: "Fixed" }).click();
-	await drawer.getByRole("button", { name: "Save category" }).click();
+	await form.getByRole("button", { name: "Save category" }).click();
 	await expect(page.getByText("Eating out updated")).toBeVisible();
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -196,4 +196,53 @@ test("another User cannot edit or delete someone else's Category or its plan", a
 	expect((await otherPage.request.delete(url)).status()).toBe(404);
 	await other.close();
 	expect((await forecastRows(page)).map((row) => row.name)).toContain("Dining");
+});
+
+test("editing a Category opens a small card by its row, with no color to pick", async ({
+	page,
+}) => {
+	await page.goto(`/budget?month=${MONTH}`);
+	const { choose } = budget(page);
+	const row = page
+		.getByRole("main")
+		.getByRole("listitem")
+		.filter({ has: page.getByRole("button", { name: "Options for Dining" }) });
+	await choose("Dining", "Edit");
+	const form = page.getByRole("dialog", { name: "Edit category" });
+	await expect(form.getByLabel("Name")).toBeFocused();
+	await expect(form.getByLabel("Color")).toHaveCount(0);
+
+	const rowBox = await row.boundingBox();
+	const formBox = await form.boundingBox();
+	if (!rowBox || !formBox) throw new Error("Nothing on screen");
+	const isUnder = Math.abs(formBox.y - (rowBox.y + rowBox.height)) < 24;
+	const isOver = Math.abs(formBox.y + formBox.height - rowBox.y) < 24;
+	expect(isUnder || isOver).toBe(true);
+	expect(formBox.width).toBeLessThan(360);
+
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await choose("Dining", "Edit");
+	await expect(form).toBeVisible();
+	await page.getByRole("heading", { name: "Budget", level: 1 }).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a new Category gets a color of its own for the charts, and keeps it when edited", async ({
+	page,
+}) => {
+	const create = async (name: string) =>
+		json<{ id: string; color: string }>(
+			await page.request.post(`${API}/categories`, { data: { name } }),
+			201,
+		);
+	const pets = await create("Pets");
+	const hobbies = await create("Hobbies");
+	expect(pets.color).toMatch(/^#[0-9A-F]{6}$/);
+	expect(hobbies.color).not.toBe(pets.color);
+	const renamed = await json<{ color: string }>(
+		await page.request.patch(`${API}/categories/${pets.id}`, { data: { name: "Dogs" } }),
+		200,
+	);
+	expect(renamed.color).toBe(pets.color);
 });

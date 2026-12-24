@@ -33,7 +33,7 @@ export function BudgetCategoryRow({
 				className="flex min-w-0 flex-1 max-sm:pr-9 items-center gap-3 text-left outline-none after:absolute after:inset-x-1 after:inset-y-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-ring"
 				onClick={() => onOpen(row)}
 			>
-				<CategoryIcon icon={row.categoryIcon} color={row.categoryColor} />
+				<CategoryIcon icon={row.categoryIcon} />
 				<span className="w-32 truncate text-sm">{row.categoryName}</span>
 				<BudgetProgress
 					label={`${row.categoryName} budget used`}

@@ -119,16 +119,17 @@ test("the Category form's emoji picker searches every emoji and saves the pick",
 	await page.goto("/transactions");
 	await page.getByRole("button", { name: "Filters" }).click();
 	await page.getByRole("button", { name: "Manage categories" }).click();
-	const manager = page.getByRole("dialog");
+	const manager = page.getByRole("dialog", { name: "Categories" });
+	const form = page.getByRole("dialog", { name: "New category" });
 	await manager.getByRole("button", { name: "New category" }).click();
-	await manager.getByLabel("Name").fill("Pet food");
+	await form.getByLabel("Name").fill("Pet food");
 
-	await manager.getByRole("button", { name: "Icon" }).click();
+	await form.getByRole("button", { name: "Icon" }).click();
 	await page.getByRole("searchbox", { name: "Search emoji" }).fill("paw");
 	await page.getByRole("gridcell", { name: "paw prints" }).click();
-	await expect(manager.getByRole("button", { name: "Icon" })).toHaveText("🐾");
+	await expect(form.getByRole("button", { name: "Icon" })).toHaveText("🐾");
 
-	await manager.getByRole("button", { name: "Create category" }).click();
+	await form.getByRole("button", { name: "Create category" }).click();
 	await expect(manager.getByRole("button", { name: "Pet food", exact: true })).toBeVisible();
 	const res = await page.request.get(`${API}/categories`);
 	const rows = ((await res.json()) as { data: { name: string; icon: string }[] }).data;
@@ -208,7 +209,7 @@ test("a row's Category picker offers no create option for an existing name", asy
 	await expect(page.getByRole("option", { name: /^Create/ })).toHaveCount(0);
 });
 
-test("cancelling the new Category drawer leaves the transaction's Category alone", async ({
+test("cancelling the new Category card leaves the transaction's Category alone", async ({
 	page,
 }) => {
 	await page.request.post(`${API}/transactions`, {

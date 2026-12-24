@@ -20,6 +20,7 @@ type Props<T extends string> = {
 	icon?: React.ReactNode;
 	disabled?: boolean;
 	className?: string;
+	ref?: React.Ref<HTMLButtonElement>;
 };
 
 // Radix Select reserves "" for "no selection", so an empty option value travels under this key.
@@ -36,6 +37,7 @@ export function SelectField<T extends string>({
 	icon,
 	disabled,
 	className,
+	ref,
 	...props
 }: Props<T>) {
 	return (
@@ -48,6 +50,7 @@ export function SelectField<T extends string>({
 			disabled={disabled}
 		>
 			<SelectTrigger
+				ref={ref}
 				id={id}
 				aria-label={props["aria-label"]}
 				variant={variant}

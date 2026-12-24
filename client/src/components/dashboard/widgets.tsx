@@ -331,11 +331,7 @@ export function TransactionsWidget({
 										<span className="block truncate">{title}</span>
 										{item.category ? (
 											<span className="flex items-center gap-1 text-xs text-muted-foreground">
-												<CategoryIcon
-													icon={item.category.icon}
-													color={item.category.color}
-													className="size-3"
-												/>
+												<CategoryIcon icon={item.category.icon} className="size-3" />
 												<span className="truncate">{item.category.name}</span>
 											</span>
 										) : null}

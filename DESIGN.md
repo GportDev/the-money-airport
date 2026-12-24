@@ -193,7 +193,7 @@ The right summary is 320px from `desk` up, with a 1px gray left edge. Below `des
 
 Pages with filters put them in one floating **Toolbar** (`ui/toolbar.tsx`): `rounded-2xl`, white, hairline, sticky at the top of the scroll area, gaining `shadow-float` only once content scrolls under it. Controls inside are ghost buttons, ghost selects, and segmented clusters split by thin vertical dividers.
 
-Create and edit open in a right Sheet. The drawer uses a 1px gray left edge and does not cover the left nav. One drawer at a time.
+Create and edit open in a right Sheet, except a Category or group, whose short form opens in a popover. The drawer uses a 1px gray left edge and does not cover the left nav. One drawer at a time.
 
 Spacing rhythm is 4 / 8 / 12 / 16 / 24px. Cards use 24px gap and 24px inset on header, body, and footer.
 
@@ -290,6 +290,10 @@ A 4px full-round bar under a row label (`ui/share-bar.tsx`) shows the row's shar
 ### Modals
 
 Quick, single-purpose actions launched from a list row (splitting a Transaction) open a centered Base UI Dialog (`ui/dialog.tsx`): 480px, `rounded-2xl`, `shadow-pop`, 40% Ink backdrop. Edit and detail flows stay in the right Sheet.
+
+### Category card
+
+Creating or editing a Category or group opens a 320px popover (`categories/category-popover.tsx`) next to the row, button, or picker that asked for it: `rounded-xl`, hairline, `shadow-pop`, no backdrop, flipping above when there is no room below. Focus starts on Name; Escape or a click outside closes it without saving. Category emoji sit directly on the surface, with no tinted chip behind them. Categories have no color field: each new one gets the least used Category color, which only charts show. Goals keep their color chip.
 
 ### Motion
 

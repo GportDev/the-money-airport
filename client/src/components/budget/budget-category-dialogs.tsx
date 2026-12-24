@@ -1,7 +1,6 @@
-import { useRef } from "react";
 import { toast } from "sonner";
+import { CategoryPopover } from "@/components/categories/category-popover";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CategoryDrawer } from "@/components/drawers/category-drawer";
 import { GroupTransactionsDrawer } from "@/components/drawers/group-transactions-drawer";
 import { useDeleteCategory } from "@/hooks/use-categories";
 import {
@@ -13,8 +12,8 @@ import {
 import type { BudgetMonthGroupKey, Category } from "@/types";
 
 export type BudgetCategoryAction =
-	| { type: "create"; group: BudgetMonthGroupKey }
-	| { type: "edit"; category: Category }
+	| { type: "create"; group: BudgetMonthGroupKey; anchor: HTMLElement }
+	| { type: "edit"; category: Category; anchor: HTMLElement | null }
 	| { type: "delete"; category: Category }
 	| { type: "fill"; group: DatedGroup };
 
@@ -23,17 +22,10 @@ type Props = {
 	onAction: (action: BudgetCategoryAction | null) => void;
 };
 
-/** The drawer or confirm for the Category action picked in the Budget. */
+/** The form, drawer, or confirm for the Category action picked in the Budget. */
 export function BudgetCategoryDialogs({ action, onAction }: Props) {
-	const newGroup = useRef<DatedGroup | null>(null);
 	const remove = useDeleteCategory();
 	const onClose = () => onAction(null);
-
-	/** A new group with days goes straight on to the Transactions from them. */
-	function onCreateClosed() {
-		onAction(newGroup.current ? { type: "fill", group: newGroup.current } : null);
-		newGroup.current = null;
-	}
 
 	async function onDelete(category: Category) {
 		onClose();
@@ -59,22 +51,25 @@ export function BudgetCategoryDialogs({ action, onAction }: Props) {
 	}
 	if (action.type === "edit") {
 		return (
-			<CategoryDrawer
+			<CategoryPopover
+				anchor={action.anchor}
+				align="end"
 				category={action.category}
-				description={`Changes show on every month and transaction in this ${action.category.isGroup ? "group" : "category"}.`}
 				onClose={onClose}
 			/>
 		);
 	}
 	return (
-		<CategoryDrawer
+		<CategoryPopover
+			anchor={action.anchor}
+			align="end"
 			category={null}
 			defaults={newCategoryDefaults(action.group)}
-			description="It joins the Budget in the group you pick, with nothing planned yet."
 			onSaved={(created) => {
-				newGroup.current = isDatedGroup(created) ? created : null;
+				// A new group with days goes straight on to the Transactions from them.
+				if (isDatedGroup(created)) onAction({ type: "fill", group: created });
 			}}
-			onClose={onCreateClosed}
+			onClose={onClose}
 		/>
 	);
 }

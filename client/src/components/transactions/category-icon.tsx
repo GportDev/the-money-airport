@@ -3,11 +3,12 @@ import { toEmoji } from "@/lib/emoji-icon";
 
 type Props = {
 	icon: string;
-	color: string;
+	/** Draws a soft chip of this color behind the emoji (Goals). Categories have none. */
+	color?: string;
 	className?: string;
 };
 
-/** The Category (or Goal) emoji on a soft chip of its color. */
+/** The emoji of a Category or Goal. */
 export function CategoryIcon({ icon, color, className }: Props) {
 	return (
 		// The emoji is drawn from data-emoji in CSS so it stays out of the text around it (row
@@ -16,11 +17,13 @@ export function CategoryIcon({ icon, color, className }: Props) {
 			aria-hidden
 			data-emoji={toEmoji(icon)}
 			className={cn(
-				"inline-flex size-5 shrink-0 items-center justify-center rounded-md text-xs leading-none before:content-[attr(data-emoji)]",
+				"inline-flex size-5 shrink-0 items-center justify-center rounded-md text-base leading-none before:content-[attr(data-emoji)]",
 				className,
 			)}
-			// Inline style: the chip tint is the user's Category color.
-			style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)` }}
+			// Inline style: the chip tint is the color the User picked.
+			style={
+				color ? { backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined
+			}
 		/>
 	);
 }
