@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 const withPanel = ["/accounts", "/budget", "/goals"];
 const withoutPanel = ["/", "/transactions", "/reports", "/investments", "/forecast", "/settings"];
 
-test("the expanded footer shows the avatar beside the User's name and Free plan", async ({
+test("the expanded footer shows the Free plan over the User's name, beside the avatar", async ({
 	page,
 }) => {
 	await page.goto("/");
@@ -11,9 +11,11 @@ test("the expanded footer shows the avatar beside the User's name and Free plan"
 	const profile = sidebar.getByRole("button", { name: "Profile" });
 	const avatar = await profile.getByText("G", { exact: true }).boundingBox();
 	const name = await profile.getByText("Gabriel", { exact: true }).boundingBox();
-	if (!avatar || !name) throw new Error("Footer not laid out");
+	const plan = await profile.getByText("Free", { exact: true }).boundingBox();
+	if (!avatar || !name || !plan) throw new Error("Footer not laid out");
+	expect(plan.y + plan.height).toBeLessThanOrEqual(name.y);
+	expect(plan.x).toBeGreaterThan(avatar.x + avatar.width);
 	expect(name.x).toBeGreaterThan(avatar.x + avatar.width);
-	await expect(profile.getByText("Free", { exact: true })).toBeVisible();
 	await profile.hover();
 	await expect(page.getByRole("tooltip")).toHaveCount(0);
 	await expect(page.getByText("Trial")).toHaveCount(0);

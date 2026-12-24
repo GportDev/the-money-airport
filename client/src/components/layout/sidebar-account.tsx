@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
- * The User's avatar, name, and plan; pressing it opens the profile menu. While the sidebar is
+ * The User's avatar beside their plan and name; pressing it opens the profile menu. While the sidebar is
  * compact the plan sits over the avatar and the name shows as a tooltip instead.
  */
 export function SidebarAccount({ isCompact }: { isCompact: boolean }) {
@@ -30,10 +30,10 @@ export function SidebarAccount({ isCompact }: { isCompact: boolean }) {
 							<ProfileAvatar name={name} className="size-8 text-xs" />
 							{isCompact ? null : (
 								<span className="flex w-26 shrink-0 flex-col items-start gap-0.5">
+									<PlanBadge />
 									<span className="max-w-full truncate text-sm font-medium text-foreground">
 										{name}
 									</span>
-									<PlanBadge />
 								</span>
 							)}
 						</DropdownMenuTrigger>
