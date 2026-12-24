@@ -63,7 +63,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 					/>
 				))}
 			</nav>
-			<SidebarAccount />
+			<SidebarAccount isCompact={isCompact} />
 		</aside>
 	);
 }

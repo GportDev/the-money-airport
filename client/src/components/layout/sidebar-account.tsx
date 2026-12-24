@@ -5,30 +5,43 @@ import { ProfileAvatar } from "@/components/settings/profile-avatar";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-/** The User's avatar under their plan; pressing it opens the profile menu. */
-export function SidebarAccount() {
+/**
+ * The User's avatar, name, and plan; pressing it opens the profile menu. While the sidebar is
+ * compact the plan sits over the avatar and the name shows as a tooltip instead.
+ */
+export function SidebarAccount({ isCompact }: { isCompact: boolean }) {
 	const { data } = useSession();
 	const name = data?.user.name ?? "";
 
 	return (
-		<div className="mt-auto border-t border-border px-3.75 py-3">
-			<div className="flex w-8 flex-col items-center gap-1.5">
-				<PlanBadge />
-				<DropdownMenu>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<DropdownMenuTrigger
-								aria-label="Profile"
-								className="rounded-full transition-[opacity,scale] duration-150 ease-out hover:opacity-80 active:scale-[0.96] data-[state=open]:opacity-80 motion-reduce:active:scale-100"
-							>
-								<ProfileAvatar name={name} className="size-8 text-xs" />
-							</DropdownMenuTrigger>
-						</TooltipTrigger>
-						{name ? <TooltipContent side="right">{name}</TooltipContent> : null}
-					</Tooltip>
-					<ProfileMenuContent />
-				</DropdownMenu>
-			</div>
+		<div className="mt-auto flex flex-col gap-1 border-t border-border p-2">
+			{isCompact ? (
+				<span className="flex justify-center">
+					<PlanBadge />
+				</span>
+			) : null}
+			<DropdownMenu>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<DropdownMenuTrigger
+							aria-label={name ? `Profile, ${name}` : "Profile"}
+							className="flex w-full items-center gap-2 overflow-hidden rounded-md py-1.5 pl-1.75 text-left transition-colors hover:bg-muted data-[state=open]:bg-muted"
+						>
+							<ProfileAvatar name={name} className="size-8 text-xs" />
+							{isCompact ? null : (
+								<span className="flex w-26 shrink-0 flex-col items-start gap-0.5">
+									<span className="max-w-full truncate text-sm font-medium text-foreground">
+										{name}
+									</span>
+									<PlanBadge />
+								</span>
+							)}
+						</DropdownMenuTrigger>
+					</TooltipTrigger>
+					{isCompact && name ? <TooltipContent side="right">{name}</TooltipContent> : null}
+				</Tooltip>
+				<ProfileMenuContent />
+			</DropdownMenu>
 		</div>
 	);
 }

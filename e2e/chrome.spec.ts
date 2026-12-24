@@ -3,19 +3,36 @@ import { expect, test } from "./fixtures";
 const withPanel = ["/accounts", "/budget", "/goals"];
 const withoutPanel = ["/", "/transactions", "/reports", "/investments", "/forecast", "/settings"];
 
-test("footer shows the Free plan over the profile avatar, not Trial or assistant chrome", async ({
+test("the expanded footer shows the avatar beside the User's name and Free plan", async ({
 	page,
 }) => {
 	await page.goto("/");
 	const sidebar = page.getByRole("complementary", { name: "Workspace" });
-	await expect(sidebar.getByText("Free", { exact: true })).toBeVisible();
-	const avatar = sidebar.getByRole("button", { name: "Profile" });
-	await expect(avatar).toHaveText("G");
-	await avatar.hover();
-	await expect(page.getByRole("tooltip")).toHaveText("Gabriel");
+	const profile = sidebar.getByRole("button", { name: "Profile" });
+	const avatar = await profile.getByText("G", { exact: true }).boundingBox();
+	const name = await profile.getByText("Gabriel", { exact: true }).boundingBox();
+	if (!avatar || !name) throw new Error("Footer not laid out");
+	expect(name.x).toBeGreaterThan(avatar.x + avatar.width);
+	await expect(profile.getByText("Free", { exact: true })).toBeVisible();
+	await profile.hover();
+	await expect(page.getByRole("tooltip")).toHaveCount(0);
 	await expect(page.getByText("Trial")).toHaveCount(0);
 	await expect(page.getByText("AI Assistant")).toHaveCount(0);
 	await expect(page.getByText("Help", { exact: true })).toHaveCount(0);
+});
+
+test("the collapsed footer keeps the Free plan over the avatar, with the name in a tooltip", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.getByRole("button", { name: "Collapse sidebar" }).click();
+	const sidebar = page.getByRole("complementary", { name: "Workspace" });
+	await expect(sidebar).toHaveCSS("width", "64px");
+	await expect(sidebar.getByText("Free", { exact: true })).toBeVisible();
+	const profile = sidebar.getByRole("button", { name: "Profile" });
+	await expect(profile).toHaveText("G");
+	await profile.hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Gabriel");
 });
 
 test("sidebar collapse still navigates", async ({ page }) => {

@@ -53,7 +53,7 @@ Single-user app with authentication (future multi-user household support possibl
 8. **Investments**
 9. **Forecasting**
 
-**Sidebar footer:** user profile and a **Free** chip (not Trial).
+**Sidebar footer:** user avatar with the name and a **Free** chip (not Trial) beside it; collapsed, the chip sits over the avatar and the name is a tooltip.
 
 ---
 

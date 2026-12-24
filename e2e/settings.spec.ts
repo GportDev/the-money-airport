@@ -39,12 +39,11 @@ test("Profile shows email read-only and saves a new name", async ({ page }) => {
 	await expect(page.getByRole("region", { name: "Profile" }).getByLabel("Name")).toHaveValue(
 		"Ana Souza",
 	);
-	const avatar = page
+	const account = page
 		.getByRole("complementary", { name: "Workspace" })
 		.getByRole("button", { name: "Profile" });
-	await expect(avatar).toHaveText("AS");
-	await avatar.hover();
-	await expect(page.getByRole("tooltip")).toHaveText("Ana Souza");
+	await expect(account.getByText("AS", { exact: true })).toBeVisible();
+	await expect(account.getByText("Ana Souza", { exact: true })).toBeVisible();
 });
 
 test("Profile changes the password and reports a wrong current password", async ({ page }) => {
