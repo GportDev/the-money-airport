@@ -6,6 +6,7 @@ import { user } from "../db/schema/auth";
 import { householdPerson } from "../db/schema/household-person";
 import type { HouseholdDto, HouseholdPersonDto } from "./household.types";
 import { listPeople } from "./household-people";
+import { transactionCounts } from "./person-marks";
 
 const MAX_PEOPLE = 10;
 
@@ -17,11 +18,12 @@ export class HouseholdService {
 
 	async get(ownerId: string, loginId: string): Promise<HouseholdDto> {
 		const people = await listPeople(this.db, ownerId);
-		return { people: people.map((row) => toDto(row, loginId)) };
+		const counts = await transactionCounts(this.db, ownerId);
+		return { people: people.map((row) => toDto(row, loginId, counts.get(row.id) ?? 0)) };
 	}
 
 	async addPerson(ownerId: string, loginId: string, name: string) {
-		return this.db.transaction(async (tx) => {
+		const id = await this.db.transaction(async (tx) => {
 			const people = await lockedPeople(tx, ownerId);
 			if (people.length >= MAX_PEOPLE) {
 				throw new BadRequestException(`A household has at most ${MAX_PEOPLE} people`);
@@ -29,21 +31,22 @@ export class HouseholdService {
 			assertNameIsFree(people, name);
 			const [row] = await tx.insert(householdPerson).values({ userId: ownerId, name }).returning();
 			if (!row) throw new Error("Could not add the person");
-			return toDto(row, loginId);
+			return row.id;
 		});
+		return this.person(ownerId, loginId, id);
 	}
 
 	async renamePerson(ownerId: string, loginId: string, id: string, name: string) {
-		return this.db.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			const people = await lockedPeople(tx, ownerId);
-			const person = findPerson(people, id);
+			findPerson(people, id);
 			assertNameIsFree(
 				people.filter((row) => row.id !== id),
 				name,
 			);
 			await tx.update(householdPerson).set({ name }).where(ownedPerson(ownerId, id));
-			return toDto({ ...person, name }, loginId);
 		});
+		return this.person(ownerId, loginId, id);
 	}
 
 	async removePerson(ownerId: string, id: string) {
@@ -55,6 +58,10 @@ export class HouseholdService {
 			await tx.delete(householdPerson).where(ownedPerson(ownerId, id));
 		});
 		return { success: true };
+	}
+
+	private async person(ownerId: string, loginId: string, id: string) {
+		return findPerson((await this.get(ownerId, loginId)).people, id);
 	}
 }
 
@@ -68,7 +75,7 @@ async function lockedPeople(tx: PostgresJsDatabase, ownerId: string) {
 	return listPeople(tx, ownerId);
 }
 
-function findPerson(people: PersonRow[], id: string) {
+function findPerson<T extends { id: string }>(people: T[], id: string) {
 	const person = people.find((row) => row.id === id);
 	if (!person) throw new NotFoundException("Person not found");
 	return person;
@@ -80,12 +87,13 @@ function assertNameIsFree(others: PersonRow[], name: string) {
 	}
 }
 
-function toDto(row: PersonRow, loginId: string): HouseholdPersonDto {
+function toDto(row: PersonRow, loginId: string, transactionCount: number): HouseholdPersonDto {
 	return {
 		id: row.id,
 		name: row.name,
 		isYou: row.loginUserId === loginId,
 		isOwner: row.loginUserId === row.userId,
 		hasLogin: row.loginUserId !== null,
+		transactionCount,
 	};
 }

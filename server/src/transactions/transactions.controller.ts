@@ -49,6 +49,7 @@ const createBody = z.object({
 	date: isoDate,
 	categoryId: z.string().uuid().nullable().optional(),
 	bankAccountId: z.string().uuid().nullable().optional(),
+	personId: z.string().uuid().nullable().optional(),
 	notes: z.string().max(2000).nullable().optional(),
 	isoCurrencyCode: z.string().min(3).max(4).optional(),
 });
@@ -56,6 +57,7 @@ const createBody = z.object({
 const updateBody = z.object({
 	categoryId: z.string().uuid().optional(),
 	groupId: z.string().uuid().nullable().optional(),
+	personId: z.string().uuid().nullable().optional(),
 	notes: z.string().max(2000).nullable().optional(),
 	tags: z.array(z.enum(TRANSFER_TAGS)).max(1).optional(),
 	name: z.string().trim().min(1).max(200).optional(),
@@ -73,7 +75,13 @@ const MAX_SPLIT_PARTS = 50;
 
 const splitBody = z.object({
 	parts: z
-		.array(z.object({ categoryId: z.string().uuid(), amount: z.number().int() }))
+		.array(
+			z.object({
+				categoryId: z.string().uuid(),
+				amount: z.number().int(),
+				personId: z.string().uuid().nullable().optional(),
+			}),
+		)
 		.min(2)
 		.max(MAX_SPLIT_PARTS),
 });
@@ -86,6 +94,11 @@ const bulkBody = z.object({
 const bulkGroupBody = z.object({
 	transactionIds: z.array(z.string().uuid()).min(1).max(500),
 	groupId: z.string().uuid().nullable(),
+});
+
+const bulkPersonBody = z.object({
+	transactionIds: z.array(z.string().uuid()).min(1).max(500),
+	personId: z.string().uuid().nullable(),
 });
 
 @Controller("transactions")
@@ -143,6 +156,21 @@ export class TransactionsController {
 				user.id,
 				parsed.data.transactionIds,
 				parsed.data.groupId,
+			),
+		};
+	}
+
+	@Patch("bulk-person")
+	async bulkPerson(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+		const parsed = bulkPersonBody.safeParse(body);
+		if (!parsed.success) {
+			throw new BadRequestException(parsed.error.message);
+		}
+		return {
+			data: await this.transactions.bulkPerson(
+				user.id,
+				parsed.data.transactionIds,
+				parsed.data.personId,
 			),
 		};
 	}

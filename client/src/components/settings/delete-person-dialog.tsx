@@ -6,6 +6,13 @@ import type { HouseholdPerson } from "@/types/household";
 
 type Props = { person: HouseholdPerson; onClose: () => void };
 
+/** What happens to their Transactions; says nothing when there are none. */
+function markedTransactions({ name, transactionCount }: HouseholdPerson) {
+	if (transactionCount === 0) return undefined;
+	if (transactionCount === 1) return `1 Transaction marked to ${name} becomes Shared.`;
+	return `${transactionCount} Transactions marked to ${name} become Shared.`;
+}
+
 export function DeletePersonDialog({ person, onClose }: Props) {
 	const remove = useDeletePerson();
 
@@ -23,6 +30,7 @@ export function DeletePersonDialog({ person, onClose }: Props) {
 	return (
 		<ConfirmDialog
 			title={`Delete ${person.name}?`}
+			description={markedTransactions(person)}
 			isPending={remove.isPending}
 			onCancel={onClose}
 			onConfirm={() => void onConfirm()}

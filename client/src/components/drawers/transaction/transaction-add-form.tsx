@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { PersonSelect } from "@/components/household/person-select";
 import { CategoryCombobox } from "@/components/transactions/category-combobox";
 import { Button } from "@/components/ui/button";
 import { inlineFieldVariants } from "@/components/ui/inline-text";
@@ -7,6 +8,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { SelectField } from "@/components/ui/select-field";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAccounts } from "@/hooks/use-accounts";
+import { useMarkablePeople } from "@/hooks/use-household";
 import { useCreateTransaction } from "@/hooks/use-transactions";
 import { cn } from "@/lib/cn";
 import { majorUnitsToCents, todayIso } from "@/lib/format";
@@ -30,6 +32,8 @@ export function TransactionAddForm({ categories, onDone }: Props) {
 	const [date, setDate] = useState(todayIso());
 	const [categoryId, setCategoryId] = useState("");
 	const [bankAccountId, setBankAccountId] = useState("");
+	const [personId, setPersonId] = useState("");
+	const canMarkPerson = useMarkablePeople().length > 0;
 	const [notes, setNotes] = useState("");
 	const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +52,7 @@ export function TransactionAddForm({ categories, onDone }: Props) {
 				date,
 				categoryId: categoryId === "" ? null : categoryId,
 				bankAccountId: bankAccountId === "" ? null : bankAccountId,
+				personId: personId || null,
 				notes: notes.trim() === "" ? null : notes,
 			});
 			onDone();
@@ -126,6 +131,16 @@ export function TransactionAddForm({ categories, onDone }: Props) {
 						onValueChange={setBankAccountId}
 					/>
 				</PropertyRow>
+				{canMarkPerson ? (
+					<PropertyRow label="Person">
+						<PersonSelect
+							variant="ghost"
+							className="-ml-2.5 w-full [&>span:first-child]:font-normal"
+							value={personId}
+							onValueChange={setPersonId}
+						/>
+					</PropertyRow>
+				) : null}
 				<PropertyRow label="Date">
 					<input
 						aria-label="Date"

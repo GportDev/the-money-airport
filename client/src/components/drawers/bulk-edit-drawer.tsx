@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { PersonSelect } from "@/components/household/person-select";
 import { CategoryCombobox } from "@/components/transactions/category-combobox";
 import { GroupSelect } from "@/components/transactions/group-select";
 import { Button } from "@/components/ui/button";
@@ -10,11 +11,14 @@ import {
 	SheetTitle,
 	useSheetClose,
 } from "@/components/ui/sheet";
-import { useBulkCategorize, useBulkGroup } from "@/hooks/use-transactions";
+import { useMarkablePeople } from "@/hooks/use-household";
+import { useBulkCategorize, useBulkGroup, useBulkPerson } from "@/hooks/use-transactions";
+import { errorText } from "@/lib/error-text";
 
-const KEEP_GROUP = "keep";
+const KEEP = "keep";
+const KEEP_OPTION = { value: KEEP, label: "Keep as is" };
 
-/** Gives the selected Transactions one Category, one group, or both. */
+/** Gives the selected Transactions one Category, one group, one person, or any of them. */
 export function BulkEditDrawer({
 	transactionIds,
 	onClose,
@@ -26,28 +30,34 @@ export function BulkEditDrawer({
 }) {
 	const bulkCategorize = useBulkCategorize();
 	const bulkGroup = useBulkGroup();
+	const bulkPerson = useBulkPerson();
+	const canMarkPerson = useMarkablePeople().length > 0;
 	const { sheet, close } = useSheetClose(onClose);
 	const [categoryId, setCategoryId] = useState("");
-	const [groupId, setGroupId] = useState(KEEP_GROUP);
+	const [groupId, setGroupId] = useState(KEEP);
+	const [personId, setPersonId] = useState(KEEP);
 	const [error, setError] = useState<string | null>(null);
 	const count = transactionIds.length;
 
 	async function onSubmit(event: FormEvent) {
 		event.preventDefault();
-		if (!categoryId && groupId === KEEP_GROUP) {
-			setError("Pick a category or a group.");
+		if (!categoryId && groupId === KEEP && personId === KEEP) {
+			setError(`Pick a category${canMarkPerson ? ", a group, or a person" : " or a group"}.`);
 			return;
 		}
 		try {
 			if (categoryId) {
 				await bulkCategorize.mutateAsync({ ids: transactionIds, categoryId });
 			}
-			if (groupId !== KEEP_GROUP) {
+			if (groupId !== KEEP) {
 				await bulkGroup.mutateAsync({ ids: transactionIds, groupId: groupId || null });
 			}
+			if (personId !== KEEP) {
+				await bulkPerson.mutateAsync({ ids: transactionIds, personId: personId || null });
+			}
 			close(onDone);
-		} catch {
-			setError("Could not update. Try again.");
+		} catch (cause) {
+			setError(errorText(cause, "Could not update. Try again."));
 		}
 	}
 
@@ -57,7 +67,9 @@ export function BulkEditDrawer({
 				<SheetHeader>
 					<SheetTitle>Edit {count === 1 ? "1 transaction" : `${count} transactions`}</SheetTitle>
 					<SheetDescription>
-						Set the category, the group, or both on every selected transaction.
+						{canMarkPerson
+							? "Set the category, the group, or the person on every selected transaction."
+							: "Set the category, the group, or both on every selected transaction."}
 					</SheetDescription>
 				</SheetHeader>
 				<form className="flex flex-col gap-3 px-4" onSubmit={onSubmit}>
@@ -75,19 +87,30 @@ export function BulkEditDrawer({
 						<GroupSelect
 							id="bulk-group"
 							value={groupId}
-							emptyOptions={[
-								{ value: KEEP_GROUP, label: "Keep as is" },
-								{ value: "", label: "No group" },
-							]}
+							emptyOptions={[KEEP_OPTION, { value: "", label: "No group" }]}
 							onValueChange={setGroupId}
 						/>
 					</div>
+					{canMarkPerson ? (
+						<div className="flex flex-col gap-1 text-sm">
+							<label htmlFor="bulk-person">Person</label>
+							<PersonSelect
+								id="bulk-person"
+								value={personId}
+								extraOptions={[KEEP_OPTION]}
+								onValueChange={setPersonId}
+							/>
+						</div>
+					) : null}
 					{error ? (
 						<p role="alert" className="text-sm text-negative">
 							{error}
 						</p>
 					) : null}
-					<Button type="submit" disabled={bulkCategorize.isPending || bulkGroup.isPending}>
+					<Button
+						type="submit"
+						disabled={bulkCategorize.isPending || bulkGroup.isPending || bulkPerson.isPending}
+					>
 						Apply
 					</Button>
 				</form>

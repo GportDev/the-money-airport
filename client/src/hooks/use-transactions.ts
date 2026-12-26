@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import {
 	bulkCategorize,
 	bulkGroup,
+	bulkPerson,
 	createTransaction,
 	deleteTransaction,
 	getMerchants,
@@ -48,6 +49,8 @@ function useTransactionMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TRe
 			void client.invalidateQueries({ queryKey: ["budgets"] });
 			void client.invalidateQueries({ queryKey: ["reports"] });
 			void client.invalidateQueries({ queryKey: ["forecast"] });
+			// Only Settings shows how many Transactions each person has, so nothing refetches now.
+			void client.invalidateQueries({ queryKey: ["household"], refetchType: "none" });
 		},
 	});
 }
@@ -71,6 +74,12 @@ export function useBulkCategorize() {
 export function useBulkGroup() {
 	return useTransactionMutation(({ ids, groupId }: { ids: string[]; groupId: string | null }) =>
 		bulkGroup(ids, groupId),
+	);
+}
+
+export function useBulkPerson() {
+	return useTransactionMutation(({ ids, personId }: { ids: string[]; personId: string | null }) =>
+		bulkPerson(ids, personId),
 	);
 }
 

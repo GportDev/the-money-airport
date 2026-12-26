@@ -21,6 +21,7 @@ import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { category } from "../db/schema/category";
+import { householdPerson } from "../db/schema/household-person";
 import { installmentPlan } from "../db/schema/installment-plan";
 import { plaidItem } from "../db/schema/plaid-item";
 import { transaction } from "../db/schema/transaction";
@@ -28,6 +29,7 @@ import { userSettings } from "../db/schema/user-settings";
 import { todayIso } from "../forecast/dates";
 import { lastInstallmentMonth } from "../forecast/installments";
 import { FundEntriesService } from "../goals/fund-entries.service";
+import { assertPeople, markPerson } from "../household/person-marks";
 import { currentNumber } from "../installments/installment-schedule";
 import { tagsAfterRecategorize, tagsAfterRecategorizeSql } from "./category-tags";
 import { countedCategoryId } from "./counted-category";
@@ -205,10 +207,12 @@ export class TransactionsService {
 			date: string;
 			categoryId?: string | null;
 			bankAccountId?: string | null;
+			personId?: string | null;
 			notes?: string | null;
 			isoCurrencyCode?: string;
 		},
 	) {
+		await assertPeople(this.db, userId, [input.personId]);
 		const lookup = await this.categories.lookup(userId);
 		const categoryId = input.categoryId ?? lookup.uncategorized.id;
 		if (!lookup.byId.has(categoryId)) {
@@ -226,6 +230,7 @@ export class TransactionsService {
 				userId,
 				bankAccountId: input.bankAccountId ?? null,
 				categoryId,
+				personId: input.personId ?? null,
 				name: input.name.trim(),
 				amount: input.amount,
 				isoCurrencyCode: currency,
@@ -248,6 +253,7 @@ export class TransactionsService {
 		input: {
 			categoryId?: string;
 			groupId?: string | null;
+			personId?: string | null;
 			notes?: string | null;
 			tags?: TransferTag[];
 			name?: string;
@@ -274,6 +280,7 @@ export class TransactionsService {
 		if (input.groupId) {
 			await this.categories.assertGroup(userId, input.groupId);
 		}
+		await assertPeople(this.db, userId, [input.personId]);
 		let currency = existing.isoCurrencyCode;
 		if (input.bankAccountId) {
 			currency = (await this.ownedAccount(userId, input.bankAccountId)).isoCurrencyCode;
@@ -288,26 +295,31 @@ export class TransactionsService {
 		const name = input.name?.trim() ?? existing.name;
 		const merchant = await this.merchantFields(userId, existing, input.merchantName);
 
-		await this.db
-			.update(transaction)
-			.set({
-				categoryId,
-				categoryLocked: input.categoryId !== undefined ? true : existing.categoryLocked,
-				groupId: input.groupId === undefined ? existing.groupId : input.groupId,
-				notes: input.notes === undefined ? existing.notes : input.notes,
-				tags,
-				tagsLocked: isTagChange ? true : existing.tagsLocked,
-				name,
-				nameLocked: existing.nameLocked || name !== existing.name,
-				...merchant,
-				amount: input.amount ?? existing.amount,
-				date: input.date ?? existing.date,
-				bankAccountId:
-					input.bankAccountId === undefined ? existing.bankAccountId : input.bankAccountId,
-				isoCurrencyCode: currency,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(transaction.userId, userId), eq(transaction.id, id)));
+		await this.db.transaction(async (tx) => {
+			await tx
+				.update(transaction)
+				.set({
+					categoryId,
+					categoryLocked: input.categoryId !== undefined ? true : existing.categoryLocked,
+					groupId: input.groupId === undefined ? existing.groupId : input.groupId,
+					notes: input.notes === undefined ? existing.notes : input.notes,
+					tags,
+					tagsLocked: isTagChange ? true : existing.tagsLocked,
+					name,
+					nameLocked: existing.nameLocked || name !== existing.name,
+					...merchant,
+					amount: input.amount ?? existing.amount,
+					date: input.date ?? existing.date,
+					bankAccountId:
+						input.bankAccountId === undefined ? existing.bankAccountId : input.bankAccountId,
+					isoCurrencyCode: currency,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(transaction.userId, userId), eq(transaction.id, id)));
+			if (input.personId !== undefined) {
+				await markPerson(tx, userId, [id], input.personId);
+			}
+		});
 		return this.get(userId, id);
 	}
 
@@ -336,6 +348,13 @@ export class TransactionsService {
 			.where(and(eq(transaction.userId, userId), inArray(transaction.id, transactionIds)))
 			.returning({ id: transaction.id });
 		return { updated: updated.length };
+	}
+
+	async bulkPerson(userId: string, transactionIds: string[], personId: string | null) {
+		await assertPeople(this.db, userId, [personId]);
+		return {
+			updated: await this.db.transaction((tx) => markPerson(tx, userId, transactionIds, personId)),
+		};
 	}
 
 	async remove(userId: string, id: string) {
@@ -377,6 +396,7 @@ export class TransactionsService {
 					color: category.color,
 				},
 				group: { id: group.id, name: group.name, icon: group.icon, color: group.color },
+				person: { id: householdPerson.id, name: householdPerson.name },
 				account: {
 					id: bankAccount.id,
 					name: bankAccount.name,
@@ -393,6 +413,7 @@ export class TransactionsService {
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
 			.leftJoin(group, eq(transaction.groupId, group.id))
+			.leftJoin(householdPerson, eq(transaction.personId, householdPerson.id))
 			.leftJoin(bankAccount, eq(transaction.bankAccountId, bankAccount.id))
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
 			.leftJoin(installmentPlan, eq(installmentPlan.transactionId, transaction.id))
@@ -437,6 +458,7 @@ type ItemRow = {
 	tx: typeof transaction.$inferSelect;
 	category: { id: string; name: string; icon: string; color: string } | null;
 	group: { id: string; name: string; icon: string; color: string } | null;
+	person: { id: string; name: string } | null;
 	account: { id: string; name: string; mask: string | null } | null;
 	institutionLogo: string | null;
 	plan: { count: number; firstMonth: string; installmentAmount: number } | null;
@@ -458,6 +480,7 @@ function toListItem(row: ItemRow, betterCard: BetterCardFinder): TransactionList
 		isSplit: row.tx.splitParentId !== null || row.hasSplitParts,
 		category: row.category,
 		group: row.group,
+		person: row.person,
 		account: row.account ? { ...row.account, institutionLogo: row.institutionLogo } : null,
 		betterCard: betterCard(row.tx),
 		isRefund: row.tx.refundOfId !== null,

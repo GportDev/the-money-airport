@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addPerson, deletePerson, getHousehold, renamePerson } from "@/api/household";
+import { invalidateLedger } from "@/lib/invalidate";
+import type { HouseholdPerson } from "@/types/household";
+
+const NOBODY: HouseholdPerson[] = [];
 
 export function useHousehold() {
 	return useQuery({
@@ -9,12 +13,22 @@ export function useHousehold() {
 	});
 }
 
+/** The people to choose from. Empty while the User is alone, which hides every Person control. */
+export function useMarkablePeople() {
+	const people = useHousehold().data?.people ?? NOBODY;
+	return people.length > 1 ? people : NOBODY;
+}
+
 function useHouseholdMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: fn,
-		// Waited on, so a row shows its saved state before the control stops being busy.
-		onSuccess: () => client.invalidateQueries({ queryKey: ["household"] }),
+		onSuccess: () => {
+			// Transactions carry the person's name, and lose it when the person is deleted.
+			void invalidateLedger(client);
+			// Waited on, so a row shows its saved state before the control stops being busy.
+			return client.invalidateQueries({ queryKey: ["household"] });
+		},
 	});
 }
 

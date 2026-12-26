@@ -47,6 +47,7 @@ export type TransactionCreateInput = {
 	date: string;
 	categoryId?: string | null;
 	bankAccountId?: string | null;
+	personId?: string | null;
 	notes?: string | null;
 };
 
@@ -57,6 +58,7 @@ export function createTransaction(body: TransactionCreateInput) {
 export type TransactionUpdateInput = {
 	categoryId?: string;
 	groupId?: string | null;
+	personId?: string | null;
 	notes?: string | null;
 	tags?: TransferTag[];
 	name?: string;
@@ -84,6 +86,13 @@ export function bulkGroup(transactionIds: string[], groupId: string | null) {
 	return api<{ updated: number }>("/transactions/bulk-group", {
 		method: "PATCH",
 		body: JSON.stringify({ transactionIds, groupId }),
+	});
+}
+
+export function bulkPerson(transactionIds: string[], personId: string | null) {
+	return api<{ updated: number }>("/transactions/bulk-person", {
+		method: "PATCH",
+		body: JSON.stringify({ transactionIds, personId }),
 	});
 }
 
