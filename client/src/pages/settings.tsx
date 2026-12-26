@@ -5,6 +5,7 @@ import { CsvDownloadButton } from "@/components/csv-download-button";
 import { CustomizeDrawer } from "@/components/dashboard/customize-drawer";
 import { CategoryManagerDrawer } from "@/components/drawers/category-manager-drawer";
 import { PageHeader } from "@/components/layout/page-header";
+import { HouseholdSection } from "@/components/settings/household-section";
 import { PreferenceSections } from "@/components/settings/preference-sections";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -21,6 +22,7 @@ export function SettingsPage() {
 			<PageHeader title="Settings" />
 			<div className="flex max-w-3xl flex-col gap-4">
 				<ProfileSection />
+				<HouseholdSection />
 				<SettingsSection
 					title="Accounts"
 					description="Connect, refresh, and disconnect banks on the Accounts page."

@@ -5,15 +5,15 @@ import { ShareBar } from "@/components/ui/share-bar";
 import { useTopCategories } from "@/hooks/use-reports";
 import { formatMoney } from "@/lib/format";
 import { reportStatus } from "@/lib/report-status";
-import type { CategoryTotal, ReportRange } from "@/types";
+import type { CategoryTotal, ReportScope } from "@/types";
 
 type Props = {
-	range: ReportRange;
+	scope: ReportScope;
 	onSelect: (category: CategoryTotal) => void;
 };
 
-export function TopCategoriesCard({ range, onSelect }: Props) {
-	const top = useTopCategories(range);
+export function TopCategoriesCard({ scope, onSelect }: Props) {
+	const top = useTopCategories(scope);
 	const categories = top.data?.categories ?? [];
 	const currency = top.data?.baseCurrency ?? "USD";
 	const largest = categories[0]?.total ?? 0;

@@ -36,9 +36,15 @@ export function updateAccount(
 		payAheadDays?: number;
 		paymentRule?: PaymentRule;
 		fixedPayment?: number | null;
+		usualPersonId?: string | null;
 	},
 ) {
 	return api<BankAccount>(`/accounts/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+/** Marks the BankAccount's Shared Transactions to its usual person. */
+export function markPastTransactions(id: string) {
+	return api<{ updated: number }>(`/accounts/${id}/mark-past`, { method: "POST" });
 }
 
 export function deleteAccount(id: string) {

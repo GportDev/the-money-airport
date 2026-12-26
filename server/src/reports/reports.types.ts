@@ -1,6 +1,10 @@
 import type { BudgetGroup } from "../categories/category-defaults";
+import type { PersonFilter } from "../household/person-filter";
 
 export type ReportRange = { dateFrom: string; dateTo: string };
+
+/** A range, read for the whole household or for one person. */
+export type ReportScope = ReportRange & { person?: PersonFilter };
 
 type ReportEnvelope = {
 	baseCurrency: string;

@@ -6,6 +6,7 @@ import { AccountsService } from "../accounts/accounts.service";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { category } from "../db/schema/category";
+import { householdPerson } from "../db/schema/household-person";
 import { plaidItem } from "../db/schema/plaid-item";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
@@ -25,6 +26,7 @@ const TRANSACTION_HEADER = [
 	"Pending",
 	"Notes",
 	"Group",
+	"Person",
 ];
 const ACCOUNT_HEADER = ["Name", "Institution", "Type", "Group", "Balance", "Currency", "Hidden"];
 
@@ -46,25 +48,30 @@ export class ExportService {
 				categoryName: category.name,
 				groupName: group.name,
 				accountName: bankAccount.name,
+				personName: householdPerson.name,
 			})
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
 			.leftJoin(group, eq(transaction.groupId, group.id))
 			.leftJoin(bankAccount, eq(transaction.bankAccountId, bankAccount.id))
+			.leftJoin(householdPerson, eq(transaction.personId, householdPerson.id))
 			.where(and(...where))
 			.orderBy(desc(transaction.date), desc(transaction.createdAt));
-		const body: CsvCell[][] = rows.map(({ tx, categoryName, groupName, accountName }) => [
-			tx.date,
-			textCell(tx.name),
-			textCell(tx.merchantName),
-			centsCell(tx.amount),
-			tx.isoCurrencyCode,
-			textCell(categoryName),
-			textCell(accountName),
-			tx.pending,
-			textCell(tx.notes),
-			textCell(groupName),
-		]);
+		const body: CsvCell[][] = rows.map(
+			({ tx, categoryName, groupName, accountName, personName }) => [
+				tx.date,
+				textCell(tx.name),
+				textCell(tx.merchantName),
+				centsCell(tx.amount),
+				tx.isoCurrencyCode,
+				textCell(categoryName),
+				textCell(accountName),
+				tx.pending,
+				textCell(tx.notes),
+				textCell(groupName),
+				textCell(personName),
+			],
+		);
 		return toCsv([TRANSACTION_HEADER, ...body]);
 	}
 

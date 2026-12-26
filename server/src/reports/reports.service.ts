@@ -8,6 +8,7 @@ import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
+import { assertPersonFilter, markedTo } from "../household/person-filter";
 import { countedCategoryId } from "../transactions/counted-category";
 import { carryForward, eachDay, eachMonth } from "./report-dates";
 import type {
@@ -16,6 +17,7 @@ import type {
 	CategoryTotal,
 	IncomeVsExpensesReport,
 	ReportRange,
+	ReportScope,
 	SpendingByCategoryReport,
 	SpendingReport,
 } from "./reports.types";
@@ -24,12 +26,13 @@ const notTransfer = sql`not (${transaction.tags} && array['transfer','savings_tr
 
 type RateLookup = (currency: string, onDate?: string) => Promise<number | null>;
 
-function inRange(userId: string, range: ReportRange) {
+function inScope(userId: string, scope: ReportScope) {
 	return and(
 		eq(transaction.userId, userId),
-		gte(transaction.date, range.dateFrom),
-		lte(transaction.date, range.dateTo),
+		gte(transaction.date, scope.dateFrom),
+		lte(transaction.date, scope.dateTo),
 		notTransfer,
+		markedTo(scope.person),
 	);
 }
 
@@ -66,8 +69,8 @@ export class ReportsService {
 	) {}
 
 	/** Expense Categories with their budget group, and the income Categories that paid for them. */
-	async spendingByCategory(userId: string, range: ReportRange): Promise<SpendingByCategoryReport> {
-		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, range);
+	async spendingByCategory(userId: string, scope: ReportScope): Promise<SpendingByCategoryReport> {
+		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, scope);
 		const groups = new Map(categories.map((row) => [row.id, row.budgetGroup ?? "flexible"]));
 		return {
 			baseCurrency: base,
@@ -83,8 +86,8 @@ export class ReportsService {
 		};
 	}
 
-	async topCategories(userId: string, range: ReportRange, limit: number): Promise<SpendingReport> {
-		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, range);
+	async topCategories(userId: string, scope: ReportScope, limit: number): Promise<SpendingReport> {
+		const { base, omittedCurrencies, categories, net } = await this.netByCategory(userId, scope);
 		return {
 			baseCurrency: base,
 			omittedCurrencies,
@@ -93,7 +96,8 @@ export class ReportsService {
 	}
 
 	/** Net Base cents per Category, like Budget actuals: refunds net against spend, no Transfers. */
-	private async netByCategory(userId: string, range: ReportRange) {
+	private async netByCategory(userId: string, scope: ReportScope) {
+		await assertPersonFilter(this.db, userId, scope.person);
 		const [base, categories] = await Promise.all([
 			this.accounts.baseCurrency(userId),
 			this.categories.list(userId),
@@ -108,7 +112,7 @@ export class ReportsService {
 				amount: sql<string>`sum(${transaction.amount})`,
 			})
 			.from(transaction)
-			.where(inRange(userId, range))
+			.where(inScope(userId, scope))
 			.groupBy(countedCategoryId, transaction.isoCurrencyCode, transaction.date);
 
 		const net = new Map<string, number>();
@@ -128,12 +132,13 @@ export class ReportsService {
 	}
 
 	/** Cash Flow rules: positive amounts are income, negative are expenses, Transfers excluded. */
-	async incomeVsExpenses(userId: string, range: ReportRange): Promise<IncomeVsExpensesReport> {
+	async incomeVsExpenses(userId: string, scope: ReportScope): Promise<IncomeVsExpensesReport> {
+		await assertPersonFilter(this.db, userId, scope.person);
 		const base = await this.accounts.baseCurrency(userId);
 		const rateInto = this.rateLookup(base);
 		const omitted = new Set<string>();
 		const months = new Map(
-			eachMonth(range.dateFrom, range.dateTo).map((month) => [
+			eachMonth(scope.dateFrom, scope.dateTo).map((month) => [
 				month,
 				{ month, income: 0, expenses: 0 },
 			]),
@@ -146,7 +151,7 @@ export class ReportsService {
 				expenses: sql<string>`coalesce(-sum(${transaction.amount}) filter (where ${transaction.amount} < 0), 0)`,
 			})
 			.from(transaction)
-			.where(inRange(userId, range))
+			.where(inScope(userId, scope))
 			.groupBy(transaction.date, transaction.isoCurrencyCode);
 
 		for (const row of rows) {
@@ -168,8 +173,8 @@ export class ReportsService {
 		};
 	}
 
-	async cashFlowTrend(userId: string, range: ReportRange): Promise<CashFlowTrendReport> {
-		const flow = await this.incomeVsExpenses(userId, range);
+	async cashFlowTrend(userId: string, scope: ReportScope): Promise<CashFlowTrendReport> {
+		const flow = await this.incomeVsExpenses(userId, scope);
 		return {
 			baseCurrency: flow.baseCurrency,
 			omittedCurrencies: flow.omittedCurrencies,

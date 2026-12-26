@@ -1,10 +1,9 @@
-import { Landmark, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
-import { ConnectPlaidButton } from "@/components/accounts/connect-plaid-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CustomizeDrawer } from "@/components/dashboard/customize-drawer";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
+import { NoAccounts } from "@/components/dashboard/no-accounts";
 import {
 	BudgetWidget,
 	NetWorthWidget,
@@ -13,12 +12,14 @@ import {
 	TransactionsWidget,
 } from "@/components/dashboard/widgets";
 import { TransactionDrawer } from "@/components/drawers/transaction-drawer";
+import { HouseholdTag } from "@/components/household/household-tag";
+import { PersonPicker } from "@/components/household/person-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { QueryError } from "@/components/ui/query-error";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { type PersonView, usePersonView } from "@/hooks/use-person-view";
 import { useDeleteTransaction } from "@/hooks/use-transactions";
 import { DESK_QUERY } from "@/lib/constants";
 import type { Dashboard, DashboardWidget, NetWorthRange, TransactionDetail } from "@/types";
@@ -31,7 +32,8 @@ function greeting(hour: number) {
 
 export function DashboardPage() {
 	const [range, setRange] = useState<NetWorthRange>("1m");
-	const dashboard = useDashboard(range);
+	const view = usePersonView();
+	const dashboard = useDashboard(range, view.person);
 	const remove = useDeleteTransaction();
 	const [customizing, setCustomizing] = useState(false);
 	const [drawer, setDrawer] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export function DashboardPage() {
 	return (
 		<>
 			<PageHeader title="Dashboard">
+				<PersonPicker view={view} variant="outline" />
 				<Button
 					variant="outline"
 					type="button"
@@ -72,6 +75,7 @@ export function DashboardPage() {
 			) : (
 				<Widgets
 					data={data}
+					view={view}
 					isFirstLoad={isFirstLoad}
 					onRangeChange={setRange}
 					onOpenTransaction={setDrawer}
@@ -108,11 +112,13 @@ export function DashboardPage() {
 
 function Widgets({
 	data,
+	view,
 	isFirstLoad,
 	onRangeChange,
 	onOpenTransaction,
 }: {
 	data: Dashboard;
+	view: PersonView;
 	isFirstLoad: boolean;
 	onRangeChange: (range: NetWorthRange) => void;
 	onOpenTransaction: (id: string) => void;
@@ -121,6 +127,7 @@ function Widgets({
 		.sort((a, b) => a.order - b.order)
 		.filter((widget) => widget.visible);
 	const currency = data.baseCurrency;
+	const householdTag = view.person ? <HouseholdTag /> : null;
 	const wide = useMediaQuery(DESK_QUERY);
 	// Two independent stacks (1st, 3rd, … left; 2nd, 4th, … right) so tall widgets leave no gaps.
 	const columns = wide
@@ -139,6 +146,7 @@ function Widgets({
 						netWorth={data.netWorth}
 						currency={currency}
 						onRangeChange={onRangeChange}
+						tag={householdTag}
 					/>
 				) : null;
 			case "spending":
@@ -147,11 +155,11 @@ function Widgets({
 				) : null;
 			case "transactions":
 				return data.transactions ? (
-					<TransactionsWidget items={data.transactions} onOpen={onOpenTransaction} />
+					<TransactionsWidget items={data.transactions} view={view} onOpen={onOpenTransaction} />
 				) : null;
 			case "recurring":
 				return data.recurring ? (
-					<RecurringWidget recurring={data.recurring} currency={currency} />
+					<RecurringWidget recurring={data.recurring} currency={currency} tag={householdTag} />
 				) : null;
 		}
 	}
@@ -192,19 +200,4 @@ const STAGGER_MAX_STEPS = 5;
 
 function staggerDelay(index: number) {
 	return Math.min(index, STAGGER_MAX_STEPS) * STAGGER_STEP_MS;
-}
-
-function NoAccounts() {
-	return (
-		<EmptyState
-			icon={Landmark}
-			title="Connect an account"
-			description="Link a bank to see your budget, spending, and net worth here."
-			action={<ConnectPlaidButton onDone={() => undefined} label="Connect an account" />}
-		>
-			<Link to="/accounts" className="text-sm underline hover:text-primary">
-				Or add a manual account
-			</Link>
-		</EmptyState>
-	);
 }

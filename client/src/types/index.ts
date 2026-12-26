@@ -38,6 +38,10 @@ export type BankAccount = {
 	loan: LoanTerms | null;
 	funds: FundSummary[];
 	unassigned: number | null;
+	/** New Transactions arrive marked to this person; null leaves them Shared. */
+	usualPersonId: string | null;
+	/** Shared Transactions its usual person could take; 0 when it has none. */
+	sharedCount: number;
 	plaidItemId?: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;
@@ -113,6 +117,8 @@ export type InstallmentPlan = {
 	isoCurrencyCode: string;
 };
 
+export type TransactionPerson = { id: string; name: string };
+
 export type TransactionListItem = {
 	id: string;
 	date: string;
@@ -129,6 +135,8 @@ export type TransactionListItem = {
 	category: TransactionCategory | null;
 	/** The group its Money counts under instead of its Category. */
 	group: TransactionCategory | null;
+	/** Who it is marked to; null when it is Shared. */
+	person: TransactionPerson | null;
 	account: {
 		id: string;
 		name: string;
@@ -172,13 +180,18 @@ export type TransactionRule = {
 	category: TransactionCategory;
 };
 
-export type SplitPartInput = { categoryId: string; amount: number };
+export type SplitPartInput = { categoryId: string; amount: number; personId: string | null };
 
 /** The parts of a split Transaction, parent part first. `total` is the original amount. */
 export type TransactionSplit = {
 	parentId: string;
 	total: number;
-	parts: { id: string; amount: number; category: TransactionCategory | null }[];
+	parts: {
+		id: string;
+		amount: number;
+		category: TransactionCategory | null;
+		person: TransactionPerson | null;
+	}[];
 };
 
 export type TransactionPage = {
@@ -199,6 +212,8 @@ export type TransactionFilters = {
 	pending?: boolean;
 	amountMin?: number;
 	amountMax?: number;
+	/** One person's id, or "shared". */
+	person?: string;
 };
 
 export const DASHBOARD_WIDGET_IDS = [
@@ -239,7 +254,14 @@ export type Dashboard = {
 	widgets: DashboardWidget[];
 	budget: {
 		hasBudget: boolean;
-		groups: { key: BudgetGroupKey; planned: number; spent: number; remaining: number }[];
+		groups: {
+			key: BudgetGroupKey;
+			planned: number;
+			spent: number;
+			/** The picked person's part of `spent`, missing for everyone. */
+			personSpent?: number;
+			remaining: number;
+		}[];
 	} | null;
 	netWorth: {
 		range: NetWorthRange;
@@ -270,6 +292,8 @@ export type BudgetCategoryRow = {
 	group: BudgetMonthGroupKey;
 	planned: number;
 	actual: number;
+	/** The picked person's part of `actual`, missing for everyone. */
+	personActual?: number;
 	remaining: number;
 	percentUsed: number;
 };
@@ -278,6 +302,7 @@ export type BudgetGroupSummary = {
 	key: BudgetMonthGroupKey;
 	planned: number;
 	actual: number;
+	personActual?: number;
 	remaining: number;
 	categories: BudgetCategoryRow[];
 };
@@ -292,6 +317,9 @@ export type BudgetMonth = {
 };
 
 export type ReportRange = { dateFrom: string; dateTo: string };
+
+/** A range, read for the whole household, one person's id, or "shared". */
+export type ReportScope = ReportRange & { person?: string };
 
 type ReportEnvelope = { baseCurrency: string; omittedCurrencies: string[] };
 

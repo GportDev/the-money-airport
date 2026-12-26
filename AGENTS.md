@@ -34,7 +34,8 @@ After every change: `pnpm exec biome check --write <changed files>`. Before hand
 
 ### Security
 
-- Every user-owned row carries `userId`, and every query filters on it. Take it from `@CurrentUser()`, never from client input.
+- Every user-owned row carries `userId`, and every query filters on it. `userId` is the Owner of the books, who may not be the login: a Member works in someone else's. Take it from `@BooksOwner()`, never from client input. Use `@CurrentUser()` only for data that belongs to the login itself (billing, greeting, Dashboard widget layout, joining or leaving a household).
+- Routes only the Owner may call (connecting banks, people, invites, access) carry `@OwnerOnly()`; the guard returns 403 to Members. Add new endpoints to the Access table in `docs/04_API_SPEC.md`.
 - `AuthGuard` is global (`APP_GUARD`). Only health and webhook routes opt out with `@Public()`.
 - Plaid access tokens are encrypted (`server/src/crypto/token-crypto.ts`) before storage. Never log tokens or PII.
 - Never read, print, or commit `.env` values. Tests, seeds, and `db:push` run against the local Docker DB only.
@@ -118,7 +119,7 @@ client/src/
 server/src/
   [domain]/             [domain].module.ts, .controller.ts, .service.ts, .types.ts
   db/schema/            One Drizzle table file per entity, re-exported from index.ts
-  auth/                 better-auth instance, global AuthGuard, @CurrentUser, @Public
+  auth/                 better-auth instance, global AuthGuard, @BooksOwner, @CurrentUser, @OwnerOnly, @Public
   plaid/                plaid.port.ts + real-plaid.ts + fake-plaid.ts
 server/scripts/         One-off tsx scripts (seed-demo)
 e2e/                    Playwright specs, fixtures, helpers
@@ -190,7 +191,7 @@ e2e/                    Playwright specs, fixtures, helpers
 ## Server — API
 
 - One Nest module per domain: `module`, `controller`, `service`, `types`. No repository layer.
-- Controllers stay thin: validate the body with a Zod schema (`safeParse`, then `throw new BadRequestException(...)`), pass `user.id` from `@CurrentUser()` to the service, return `{ data: ... }`. File downloads (`export/`) return CSV text with `Content-Disposition` instead.
+- Controllers stay thin: validate the body with a Zod schema (`safeParse`, then `throw new BadRequestException(...)`), pass `owner.id` from `@BooksOwner()` to the service, return `{ data: ... }`. File downloads (`export/`) return CSV text with `Content-Disposition` instead.
 - Services get `userId` as an argument and never touch the request object.
 - Errors: throw Nest exceptions (`BadRequestException`, `NotFoundException`, `ForbiddenException`). Never hand-build error payloads.
 - Routes are REST under the `/api` global prefix (see `docs/04_API_SPEC.md`). The transaction feed uses cursor pagination. Aggregates (net worth, cash flow, dashboard) are computed on the server, not in the client.

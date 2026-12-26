@@ -1,3 +1,4 @@
+import { TransactionPerson } from "@/components/drawers/transaction/transaction-person";
 import { BetterCardBadge } from "@/components/transactions/better-card-badge";
 import { CategorySelect } from "@/components/transactions/category-select";
 import { GroupSelect } from "@/components/transactions/group-select";
@@ -7,6 +8,7 @@ import { InlineText } from "@/components/ui/inline-text";
 import { PropertyList, PropertyRow } from "@/components/ui/property-list";
 import { SelectField } from "@/components/ui/select-field";
 import { useAccounts } from "@/hooks/use-accounts";
+import { useMarkablePeople } from "@/hooks/use-household";
 import { useSaveTransaction } from "@/hooks/use-save-transaction";
 import type { TransactionDetail } from "@/types";
 
@@ -17,6 +19,7 @@ export function TransactionProperties({ transaction, onSaved }: Props) {
 	const { save, saveOrThrow } = useSaveTransaction(transaction.id, onSaved);
 	// The ledger fields of a split part are fixed; unsplit to change them.
 	const canEditLedger = transaction.isManual && !transaction.split;
+	const canMarkPerson = useMarkablePeople().length > 0;
 	return (
 		<PropertyList aria-label="Details" className="mx-4">
 			<PropertyRow
@@ -48,6 +51,11 @@ export function TransactionProperties({ transaction, onSaved }: Props) {
 					onValueChange={(id) => save({ groupId: id === "" ? null : id })}
 				/>
 			</PropertyRow>
+			{canMarkPerson ? (
+				<PropertyRow label="Person">
+					<TransactionPerson transaction={transaction} onSaved={onSaved} />
+				</PropertyRow>
+			) : null}
 			{transaction.merchantName ? (
 				<PropertyRow label="Name">
 					<InlineText

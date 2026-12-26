@@ -11,6 +11,7 @@ import {
 	isSplitComplete,
 	MIN_SPLIT_PARTS,
 	newSplitDraft,
+	originalPersonId,
 	remainingCents,
 	type SplitDraft,
 	toSplitParts,
@@ -39,7 +40,10 @@ export function SplitEditor({ transaction, onDone, onSaved, className }: Props) 
 
 	function addDraft() {
 		const remaining = Math.max(remainingCents(total, drafts), 0);
-		setDrafts((current) => [...current, newSplitDraft(null, remaining)]);
+		setDrafts((current) => [
+			...current,
+			newSplitDraft(originalPersonId(transaction), null, remaining),
+		]);
 	}
 
 	async function onSubmit(event: FormEvent) {

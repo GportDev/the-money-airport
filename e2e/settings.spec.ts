@@ -3,6 +3,7 @@ import { logOut, openProfileMenu } from "./helpers/auth";
 
 const SECTIONS = [
 	"Profile",
+	"Household",
 	"Accounts",
 	"Categories",
 	"Dashboard",

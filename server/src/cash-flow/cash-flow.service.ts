@@ -6,6 +6,7 @@ import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
+import { markedTo, type PersonFilter } from "../household/person-filter";
 import type { CashFlowDay, CashFlowResponse, RunningBalanceKind } from "./cash-flow.types";
 
 type Account = typeof bankAccount.$inferSelect;
@@ -29,7 +30,7 @@ export class CashFlowService {
 		year: number,
 		month: number,
 		accountId?: string,
-		options: { runningBalance?: boolean } = {},
+		options: { runningBalance?: boolean; person?: PersonFilter } = {},
 	): Promise<CashFlowResponse> {
 		const base = await this.accounts.baseCurrency(userId);
 		const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -74,6 +75,7 @@ export class CashFlowService {
 					lte(transaction.date, monthEnd),
 					notTransfer,
 					accountId ? eq(transaction.bankAccountId, accountId) : undefined,
+					markedTo(options.person),
 				),
 			)
 			.groupBy(transaction.date, transaction.isoCurrencyCode);

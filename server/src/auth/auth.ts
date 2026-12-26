@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema/auth";
+import { hasUsableInvite } from "../household/open-invites";
 import { assertSignupAllowed } from "./signup-allowlist";
 
 type AuthEnv = {
@@ -44,7 +45,9 @@ export function createAuth(db: PostgresJsDatabase, env: AuthEnv) {
 			user: {
 				create: {
 					before: async (user) => {
-						assertSignupAllowed(user.email, env.allowedEmails);
+						await assertSignupAllowed(user.email, env.allowedEmails, (email) =>
+							hasUsableInvite(db, email),
+						);
 					},
 					after: async (user) => {
 						try {

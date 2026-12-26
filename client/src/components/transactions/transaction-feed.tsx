@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeftRight, ChevronRight, Split as SplitIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PersonAvatar } from "@/components/household/person-avatar";
 import { useScrollElement } from "@/components/layout/scroll-container";
 import { BetterCardBadge } from "@/components/transactions/better-card-badge";
 import { CategorySelect } from "@/components/transactions/category-select";
@@ -9,6 +10,7 @@ import { MerchantLogo } from "@/components/transactions/merchant-logo";
 import { Amount } from "@/components/ui/amount";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useMarkablePeople } from "@/hooks/use-household";
 import { cn } from "@/lib/cn";
 import { formatLongDate, formatSignedMoney } from "@/lib/format";
 import type { TransactionListItem } from "@/types";
@@ -90,6 +92,7 @@ export function TransactionFeed({
 	emptyMessage?: string;
 }) {
 	const rows = useMemo(() => groupByDate(items), [items]);
+	const showsPeople = useMarkablePeople().length > 0;
 	const listRef = useRef<HTMLDivElement>(null);
 	const container = useScrollElement();
 	const [scrollMargin, setScrollMargin] = useState(0);
@@ -167,6 +170,7 @@ export function TransactionFeed({
 									checked={selected?.has(row.item.id) ?? false}
 									onClick={() => (selecting ? onToggle?.(row.item.id) : onOpen(row.item))}
 									onSplit={onSplit}
+									showsPerson={showsPeople}
 									isFlashing={flashIds?.has(row.item.id) ?? false}
 								/>
 							)}
@@ -188,9 +192,12 @@ function FeedRow({
 	checked,
 	onClick,
 	onSplit,
+	showsPerson,
 	isFlashing,
 }: {
 	item: TransactionListItem;
+	/** False while the User is alone in the household. */
+	showsPerson: boolean;
 	isFlashing: boolean;
 	columns: FeedColumns;
 	selecting: boolean;
@@ -203,6 +210,7 @@ function FeedRow({
 		? `${item.account.name}${item.account.mask ? ` …${item.account.mask}` : ""}`
 		: "Manual";
 	const amount = formatSignedMoney(item.amount, item.isoCurrencyCode);
+	const person = showsPerson ? item.person : null;
 	// The row is one big button laid under the cells, so the Category picker can sit on top
 	// of it without nesting interactive elements. Its name reads the row like the old button.
 	const rowLabel = [
@@ -216,6 +224,7 @@ function FeedRow({
 		item.betterCard ? `Better with ${item.betterCard.name}` : null,
 		item.category?.name,
 		item.group ? `Group ${item.group.name}` : null,
+		person ? `Marked to ${person.name}` : null,
 		accountLabel,
 		amount,
 	]
@@ -262,6 +271,7 @@ function FeedRow({
 				) : null}
 				{item.group ? <Badge tone="accent">{item.group.name}</Badge> : null}
 				{item.isNotOnStatement ? <Badge tone="warning">Not on statement</Badge> : null}
+				{person ? <PersonAvatar name={person.name} onClick={onClick} /> : null}
 				{isTransfer(item) ? (
 					<ArrowLeftRight
 						aria-label="Transfer"

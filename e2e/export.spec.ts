@@ -5,7 +5,7 @@ import { signUp } from "./helpers/auth";
 
 const API = "http://localhost:3000/api";
 const TRANSACTIONS_HEADER =
-	"Date,Name,Merchant,Amount,Currency,Category,Account,Pending,Notes,Group";
+	"Date,Name,Merchant,Amount,Currency,Category,Account,Pending,Notes,Group,Person";
 const ACCOUNTS_HEADER = "Name,Institution,Type,Group,Balance,Currency,Hidden";
 
 async function createAccount(
@@ -75,8 +75,8 @@ test("transactions CSV lists rows newest first with signed amounts", async ({ pa
 	const lines = await csvLines(page, "/export/transactions");
 	signedExpect(lines).toEqual([
 		TRANSACTIONS_HEADER,
-		'2026-03-05,Paycheck,,3000.00,USD,Uncategorized,Checking,false,"said ""thanks""",',
-		'2026-03-02,"Coffee, large",,-12.50,USD,Uncategorized,Checking,false,,',
+		'2026-03-05,Paycheck,,3000.00,USD,Uncategorized,Checking,false,"said ""thanks""",,',
+		'2026-03-02,"Coffee, large",,-12.50,USD,Uncategorized,Checking,false,,,',
 	]);
 });
 
@@ -97,7 +97,7 @@ test("transactions CSV defuses spreadsheet formulas in text cells", async ({ pag
 		notes: "@risk",
 	});
 	const lines = await csvLines(page, "/export/transactions");
-	signedExpect(lines[1]).toBe("2026-03-10,'=HYPERLINK(1),,-1.00,USD,Uncategorized,,false,'@risk,");
+	signedExpect(lines[1]).toBe("2026-03-10,'=HYPERLINK(1),,-1.00,USD,Uncategorized,,false,'@risk,,");
 });
 
 test("exports only include the signed-in user's rows", async ({ page, browser }) => {

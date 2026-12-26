@@ -48,6 +48,7 @@ export function BudgetGroup({
 						<BudgetAmounts
 							planned={<Amount>{formatMoney(group.planned, currency)}</Amount>}
 							actual={group.actual}
+							personActual={group.personActual}
 							remaining={group.remaining}
 							isAwaited={isAwaited}
 							currency={currency}

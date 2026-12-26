@@ -242,6 +242,7 @@ async function insertLines(
 				name: line.name,
 				amount: line.amount,
 				isoCurrencyCode: account.isoCurrencyCode,
+				personId: account.usualPersonId,
 				date: line.date,
 				externalId: line.fitId,
 				statementConfirmed: true,

@@ -1,4 +1,5 @@
-export function BudgetColumnLabels() {
+/** `actual` names whose Money the middle column shows, like "Ana spent". */
+export function BudgetColumnLabels({ actual = "Actual" }: { actual?: string }) {
 	return (
 		<div
 			aria-hidden
@@ -6,7 +7,7 @@ export function BudgetColumnLabels() {
 		>
 			<span className="grid w-80 grid-cols-3 gap-3 text-right">
 				<span>Planned</span>
-				<span>Actual</span>
+				<span className="truncate">{actual}</span>
 				<span>Remaining</span>
 			</span>
 		</div>

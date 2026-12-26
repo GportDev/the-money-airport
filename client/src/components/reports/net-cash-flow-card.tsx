@@ -22,15 +22,15 @@ import {
 import { formatSignedMoney } from "@/lib/format";
 import { reportMonthLabel } from "@/lib/report-range";
 import { reportStatus } from "@/lib/report-status";
-import type { ReportRange } from "@/types";
+import type { ReportScope } from "@/types";
 
 type Props = {
-	range: ReportRange;
+	scope: ReportScope;
 	onSelectMonth: (month: string) => void;
 };
 
-export function NetCashFlowCard({ range, onSelectMonth }: Props) {
-	const trend = useCashFlowTrend(range);
+export function NetCashFlowCard({ scope, onSelectMonth }: Props) {
+	const trend = useCashFlowTrend(scope);
 	const currency = trend.data?.baseCurrency ?? "USD";
 	return (
 		<ReportCard

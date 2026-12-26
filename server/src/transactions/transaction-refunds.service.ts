@@ -14,7 +14,7 @@ const merchantKey = sql`lower(coalesce(${transaction.merchantName}, ${transactio
 export class TransactionRefundsService {
 	constructor(@Inject(DATABASE) private readonly db: PostgresJsDatabase) {}
 
-	/** The refund takes the expense's Category, so the two net out in Budget and Reports. */
+	/** The refund takes the expense's Category and person, so the two net out in Budget and Reports. */
 	async link(userId: string, refundId: string, originalId: string) {
 		if (refundId === originalId) {
 			throw new BadRequestException("A Transaction cannot refund itself");
@@ -38,6 +38,7 @@ export class TransactionRefundsService {
 				refundOfId: original.id,
 				categoryId: original.categoryId,
 				groupId: original.groupId,
+				personId: original.personId,
 				categoryLocked: true,
 				updatedAt: new Date(),
 			})

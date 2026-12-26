@@ -14,17 +14,17 @@ import {
 import { formatMoney } from "@/lib/format";
 import { reportMonthLabel } from "@/lib/report-range";
 import { reportStatus } from "@/lib/report-status";
-import type { ReportRange } from "@/types";
+import type { ReportScope } from "@/types";
 
 const SERIES_NAMES: Record<string, string> = { income: "Income", expenses: "Expenses" };
 
 type Props = {
-	range: ReportRange;
+	scope: ReportScope;
 	onSelectMonth: (month: string) => void;
 };
 
-export function IncomeExpensesCard({ range, onSelectMonth }: Props) {
-	const report = useIncomeVsExpenses(range);
+export function IncomeExpensesCard({ scope, onSelectMonth }: Props) {
+	const report = useIncomeVsExpenses(scope);
 	const currency = report.data?.baseCurrency ?? "USD";
 	const selectBar = (bar: { payload?: { month: string } }) => {
 		if (bar.payload) onSelectMonth(bar.payload.month);

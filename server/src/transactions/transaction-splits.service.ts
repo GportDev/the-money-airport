@@ -4,13 +4,15 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { category } from "../db/schema/category";
+import { householdPerson } from "../db/schema/household-person";
 import { transaction } from "../db/schema/transaction";
+import { assertPeople, markPerson } from "../household/person-marks";
 import type { SplitPartInput, TransactionSplit } from "./transactions.types";
 
 type TransactionRow = typeof transaction.$inferSelect;
 
 /**
- * Splits one Transaction into parts with their own Category and amount. The original row
+ * Splits one Transaction into parts with their own Category, amount, and person. The original row
  * keeps the first part; the others are child rows. Every total stays a plain sum of rows.
  */
 @Injectable()
@@ -26,6 +28,11 @@ export class TransactionSplitsService {
 		const children = await this.childrenOf(userId, parent.id);
 		const total = sumAmounts([parent, ...children]);
 		await this.assertValidParts(userId, parts, total);
+		await assertPeople(
+			this.db,
+			userId,
+			parts.map((part) => part.personId),
+		);
 
 		const [first, ...rest] = parts as [SplitPartInput, ...SplitPartInput[]];
 		await this.db.transaction(async (tx) => {
@@ -41,6 +48,9 @@ export class TransactionSplitsService {
 					updatedAt: new Date(),
 				})
 				.where(and(eq(transaction.userId, userId), eq(transaction.id, parent.id)));
+			if (first.personId !== undefined) {
+				await markPerson(tx, userId, [parent.id], first.personId);
+			}
 			const now = Date.now();
 			await tx
 				.insert(transaction)
@@ -82,9 +92,11 @@ export class TransactionSplitsService {
 					icon: category.icon,
 					color: category.color,
 				},
+				person: { id: householdPerson.id, name: householdPerson.name },
 			})
 			.from(transaction)
 			.leftJoin(category, eq(transaction.categoryId, category.id))
+			.leftJoin(householdPerson, eq(transaction.personId, householdPerson.id))
 			.where(
 				and(
 					eq(transaction.userId, userId),
@@ -102,11 +114,7 @@ export class TransactionSplitsService {
 		return {
 			parentId,
 			total: sumAmounts(ordered),
-			parts: ordered.map(({ id: partId, amount, category: partCategory }) => ({
-				id: partId,
-				amount,
-				category: partCategory,
-			})),
+			parts: ordered.map(({ splitParentId: _splitParentId, ...part }) => part),
 		};
 	}
 
@@ -163,6 +171,7 @@ function childRow(parent: TransactionRow, part: SplitPartInput, createdAt: Date)
 		bankAccountId: parent.bankAccountId,
 		categoryId: part.categoryId,
 		groupId: parent.groupId,
+		personId: part.personId === undefined ? parent.personId : part.personId,
 		splitParentId: parent.id,
 		name: parent.name,
 		merchantName: parent.merchantName,

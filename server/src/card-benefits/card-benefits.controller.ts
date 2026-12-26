@@ -7,7 +7,7 @@ import {
 	ParseUUIDPipe,
 	Put,
 } from "@nestjs/common";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { cardBenefitsBody } from "./card-benefits.schemas";
 import { CardBenefitsService } from "./card-benefits.service";
 
@@ -18,17 +18,17 @@ export class CardBenefitsController {
 
 	@Put(":id/card-benefits")
 	async upsert(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
 		const parsed = cardBenefitsBody.safeParse(body);
 		if (!parsed.success) throw new BadRequestException(parsed.error.message);
-		return { data: await this.benefits.upsert(user.id, id, parsed.data) };
+		return { data: await this.benefits.upsert(owner.id, id, parsed.data) };
 	}
 
 	@Delete(":id/card-benefits")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.benefits.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.benefits.remove(owner.id, id) };
 	}
 }

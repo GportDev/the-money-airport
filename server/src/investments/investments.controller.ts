@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { InvestmentsService } from "./investments.service";
 import { INVESTMENT_RANGES } from "./investments.types";
 
@@ -11,11 +11,11 @@ export class InvestmentsController {
 	constructor(private readonly investments: InvestmentsService) {}
 
 	@Get()
-	async get(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async get(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const parsed = investmentsQuery.safeParse(query);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.investments.get(user.id, parsed.data.range) };
+		return { data: await this.investments.get(owner.id, parsed.data.range) };
 	}
 }

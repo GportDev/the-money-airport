@@ -1,6 +1,6 @@
 # Money Airport
 
-Personal finance for one User: where money went this month, and whether the month is on track. The product is a widget dashboard, not a spreadsheet and not a household ledger.
+Personal finance for one User and the people they share Money with: where money went this month, and whether the month is on track. The product is a widget dashboard, not a spreadsheet.
 
 ## Language
 
@@ -11,8 +11,38 @@ The product. The shipping name everywhere.
 _Avoid_: CashPilot, Cash Pilot
 
 **User**:
-The authenticated person who owns the books. V1 is one User, one login.
-_Avoid_: customer (except Stripe Customer), household, member, account holder
+Someone who signs in. Every User has their own books: BankAccounts, Transactions, Budget, Goals, and plan. While a User is a Member of a household, they work in its Owner's books and their own are set aside, unchanged.
+_Avoid_: customer (except Stripe Customer), account holder
+
+### Household
+
+**Household**:
+The people whose Money one set of books covers. It starts as the Owner alone and holds up to 10 Persons.
+_Avoid_: family, team, workspace, group (that is a kind of Category)
+
+**Owner**:
+The User whose books the household uses. Only the Owner connects, disconnects, or reconnects a bank, changes the people, and gives or takes away access.
+_Avoid_: admin, primary user
+
+**Member**:
+A User who accepted an Invite and works in the Owner's books. A Member sees and edits everything there except what only the Owner may do. A User is a Member of one household at most.
+_Avoid_: guest, collaborator, viewer
+
+**Person**:
+Someone in the household a Transaction can be marked to. A Person may have no login; the Owner is always one. Deleting a Person makes their Transactions Shared.
+_Avoid_: user (for someone without a login), profile, contact
+
+**Shared**:
+A Transaction marked to no Person: it belongs to the household. It is never divided among people.
+_Avoid_: unassigned, joint, "Shared account"
+
+**Usual person**:
+The Person a BankAccount's new Transactions are marked to. None means they come in Shared. Changing it never touches past Transactions; marking the past ones is a separate action that only takes Shared ones.
+_Avoid_: account owner, cardholder
+
+**Invite**:
+A link that lets one email join the household as a given Person. It works once, for 7 days, and a new one replaces the old. The app shows the link once and sends no email.
+_Avoid_: share link, referral
 
 ### Money
 
@@ -40,7 +70,7 @@ _Avoid_: bank, connection (when you mean the PlaidItem or the BankAccount — pi
 
 **BankAccount**:
 A Plaid-linked or manual account (cash, credit, investment, loan, vehicle, property). Hidden BankAccounts are omitted from net worth, Budget account-scope, and Goals.
-_Avoid_: account (alone), Shared account, goal account as a global flag
+_Avoid_: account (alone), goal account as a global flag
 
 **Operating cash**:
 The BankAccounts the plan pays bills from and receives income into. Defaults to visible `checking` BankAccounts; each cash BankAccount has an "in cash plan" toggle. The Forecast's projected balance and the Safety buffer apply to Operating cash only, not to savings that host Funds. Operating cash in more than one currency splits into one **ledger** per currency: the Forecast Month shows each currency in its own Money (no conversion), with the plan items paid from that currency's accounts. Plan items paid from Operating cash (no account) belong to the first ledger (Base first).
@@ -149,7 +179,7 @@ A User's instruction that files every Transaction with a merchant, and optionall
 _Avoid_: auto-categorization (alone), filter
 
 **Refund**:
-A positive Transaction linked to the expense it pays back. It takes the expense's Category, so the two net out.
+A positive Transaction linked to the expense it pays back. It takes the expense's Category and Person, so the two net out.
 _Avoid_: reversal, chargeback (the bank's process)
 
 **Transaction**:
@@ -157,7 +187,7 @@ A dated movement of Money on a BankAccount (or a manual entry). Pending Transact
 _Avoid_: row, cell, ledger line, transfer (unless it is a Transfer)
 
 **Split**:
-A Transaction divided into parts, each with its own Category and amount, that add up to the original amount to the cent. The original keeps the first part; each other part shows as its own Transaction in the feed, marked Split.
+A Transaction divided into parts, each with its own Category and amount, that add up to the original amount to the cent. The original keeps the first part; each other part shows as its own Transaction in the feed, marked Split. Each part can be marked to its own Person.
 _Avoid_: sub-transaction, child transaction (in User-facing copy)
 
 **Transfer**:
@@ -167,7 +197,7 @@ _Avoid_: all Plaid TRANSFER_* as Transfers; cross-currency auto-pairs in V1
 ### Planning
 
 **Budget**:
-The month's plan, read by Category: a Category's planned Money is the sum of its Plan lines that month, in Base currency. Groups: Income, Savings, Fixed, Flexible, Non-monthly (from the Category). Setting a Category's planned amount keeps its other lines and puts the rest on the Category's own line (the one named after it, with no day). Left to budget = income planned − expense planned. Copy-forward copies non-Recurring lines to the next month. There is no remaining/overage rollover in V1.
+The month's plan, read by Category: a Category's planned Money is the sum of its Plan lines that month, in Base currency. Groups: Income, Savings, Fixed, Flexible, Non-monthly (from the Category). Setting a Category's planned amount keeps its other lines and puts the rest on the Category's own line (the one named after it, with no day). Left to budget = income planned − expense planned. The plan belongs to the household; actuals can be read for one Person or for Shared, next to the household's. Copy-forward copies non-Recurring lines to the next month. There is no remaining/overage rollover in V1.
 _Avoid_: rollover, envelope carry, zero-based as a religion name
 
 **Recurring**:
@@ -234,4 +264,4 @@ _Avoid_: overwriting the Plan amount with Actuals
 
 These are not domain objects in V1. Do not put them on screens or in the schema as live features.
 
-**Advice**, **AI Assistant**, **Weekly Recap**, **Shared** (household), **rollover**, **remittance and tax calculators** (Remessa Online / Wise fees, IOF, pro-labore, INSS, IRRF), **spreadsheet or CSV import** of history or opening balances (a Statement import of an OFX/QFX/QBO file into a manual card is in), **payroll audit** (checking paychecks against hours, rate, and withholding).
+**Advice**, **AI Assistant**, **Weekly Recap**, **rollover**, **remittance and tax calculators** (Remessa Online / Wise fees, IOF, pro-labore, INSS, IRRF), **spreadsheet or CSV import** of history or opening balances (a Statement import of an OFX/QFX/QBO file into a manual card is in), **payroll audit** (checking paychecks against hours, rate, and withholding).

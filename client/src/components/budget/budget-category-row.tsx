@@ -53,6 +53,7 @@ export function BudgetCategoryRow({
 					/>
 				}
 				actual={row.actual}
+				personActual={row.personActual}
 				remaining={row.remaining}
 				isAwaited={isAwaited}
 				currency={currency}

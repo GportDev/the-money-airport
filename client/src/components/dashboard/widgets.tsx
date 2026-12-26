@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Area, AreaChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { BudgetProgress } from "@/components/budget/budget-progress";
+import { NoRecentTransactions } from "@/components/dashboard/no-recent-transactions";
 import { RecurringUpcoming } from "@/components/dashboard/recurring-upcoming";
 import { CategoryIcon } from "@/components/transactions/category-icon";
 import { MerchantLogo } from "@/components/transactions/merchant-logo";
@@ -11,6 +12,7 @@ import { CardInfo } from "@/components/ui/card";
 import { ChartGradient } from "@/components/ui/chart-gradient";
 import { ChartTooltip } from "@/components/ui/chart-tooltip";
 import { SelectField } from "@/components/ui/select-field";
+import type { PersonView } from "@/hooks/use-person-view";
 import { BUDGET_GROUP_LABELS } from "@/lib/budget";
 import { ACTIVE_DOT, areaFill, LINE_CURSOR, TOOLTIP_PROPS } from "@/lib/chart";
 import { cn } from "@/lib/cn";
@@ -50,11 +52,16 @@ const WIDGET_LINKS: Record<DashboardWidgetId, string> = {
 
 function WidgetCard({
 	id,
+	tag,
+	to = WIDGET_LINKS[id],
 	subtitle,
 	action,
 	children,
 }: {
 	id: DashboardWidgetId;
+	/** Shown after the title, for numbers that do not follow the person picker. */
+	tag?: ReactNode;
+	to?: string;
 	subtitle?: ReactNode;
 	action?: ReactNode;
 	children: ReactNode;
@@ -70,7 +77,7 @@ function WidgetCard({
 					<div className="flex items-center gap-1">
 						<h2 id={headingId} className="text-[15px] font-semibold">
 							<Link
-								to={WIDGET_LINKS[id]}
+								to={to}
 								className="group inline-flex items-center gap-0.5 rounded-md transition-colors hover:text-foreground/80"
 							>
 								{WIDGET_LABELS[id]}
@@ -81,6 +88,7 @@ function WidgetCard({
 							</Link>
 						</h2>
 						<CardInfo label={`About ${WIDGET_LABELS[id]}`}>{WIDGET_INFO[id]}</CardInfo>
+						{tag}
 					</div>
 					{subtitle ? <div className="mt-1">{subtitle}</div> : null}
 				</div>
@@ -89,6 +97,17 @@ function WidgetCard({
 			{children}
 		</section>
 	);
+}
+
+type WidgetBudgetGroup = NonNullable<Dashboard["budget"]>["groups"][number];
+
+/** Spent against the plan, or with a person picked, their part of what the household spent. */
+function groupProgress(group: WidgetBudgetGroup, hasBudget: boolean, currency: string) {
+	const spent = formatMoney(group.spent, currency);
+	if (group.personSpent !== undefined) {
+		return `${formatMoney(group.personSpent, currency)} of ${spent} household`;
+	}
+	return hasBudget ? `${spent} of ${formatMoney(group.planned, currency)}` : `${spent} spent`;
 }
 
 export function BudgetWidget({
@@ -113,9 +132,7 @@ export function BudgetWidget({
 							<div className="flex items-baseline justify-between gap-2">
 								<span>{BUDGET_GROUP_LABELS[group.key]}</span>
 								<Amount className="text-muted-foreground">
-									{budget.hasBudget
-										? `${formatMoney(group.spent, currency)} of ${formatMoney(group.planned, currency)}`
-										: `${formatMoney(group.spent, currency)} spent`}
+									{groupProgress(group, budget.hasBudget, currency)}
 								</Amount>
 							</div>
 							<BudgetProgress
@@ -145,15 +162,18 @@ export function NetWorthWidget({
 	netWorth,
 	currency,
 	onRangeChange,
+	tag,
 }: {
 	netWorth: NonNullable<Dashboard["netWorth"]>;
 	currency: string;
 	onRangeChange: (range: NetWorthRange) => void;
+	tag?: ReactNode;
 }) {
 	const { change, changePercent } = netWorth;
 	return (
 		<WidgetCard
 			id="net_worth"
+			tag={tag}
 			subtitle={
 				<>
 					<p className="text-[28px] leading-tight font-normal tracking-[-0.03em]">
@@ -306,15 +326,20 @@ export function SpendingWidget({
 
 export function TransactionsWidget({
 	items,
+	view,
 	onOpen,
 }: {
 	items: TransactionListItem[];
+	view: PersonView;
 	onOpen: (id: string) => void;
 }) {
 	return (
-		<WidgetCard id="transactions">
+		<WidgetCard
+			id="transactions"
+			to={view.person ? `${WIDGET_LINKS.transactions}?person=${view.person}` : undefined}
+		>
 			{items.length === 0 ? (
-				<p className="text-sm text-muted-foreground">No transactions yet.</p>
+				<NoRecentTransactions view={view} />
 			) : (
 				<ul aria-label="Recent transactions" className="-my-2 flex flex-col">
 					{items.map((item) => {
@@ -352,13 +377,16 @@ export function TransactionsWidget({
 export function RecurringWidget({
 	recurring,
 	currency,
+	tag,
 }: {
 	recurring: NonNullable<Dashboard["recurring"]>;
 	currency: string;
+	tag?: ReactNode;
 }) {
 	return (
 		<WidgetCard
 			id="recurring"
+			tag={tag}
 			subtitle={
 				<p className="text-sm text-muted-foreground">
 					<Amount className="text-foreground">

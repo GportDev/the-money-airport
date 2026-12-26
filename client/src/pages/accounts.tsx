@@ -20,6 +20,7 @@ import {
 	useNetWorth,
 	useUpdateAccount,
 } from "@/hooks/use-accounts";
+import { useIsMember } from "@/hooks/use-household";
 import { isUnofficialCurrency } from "@/lib/format";
 import { invalidateLedger } from "@/lib/invalidate";
 import { type BankAccount, DISPLAY_GROUPS } from "@/types";
@@ -34,6 +35,7 @@ export function AccountsPage() {
 	const create = useCreateAccount();
 	const update = useUpdateAccount();
 	const remove = useDeleteAccount();
+	const isMember = useIsMember();
 	const queryClient = useQueryClient();
 	const [drawer, setDrawer] = useState<"closed" | "create" | BankAccount>("closed");
 	const [chooser, setChooser] = useState(false);
@@ -138,7 +140,7 @@ export function AccountsPage() {
 						className="gap-2"
 						onFocusOutside={(event) => event.preventDefault()}
 					>
-						<ConnectPlaidButton onDone={() => setChooser(false)} />
+						{isMember ? null : <ConnectPlaidButton onDone={() => setChooser(false)} />}
 						<Button
 							type="button"
 							onClick={() => {

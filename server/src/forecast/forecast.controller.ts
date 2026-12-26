@@ -12,7 +12,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import type { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { DebtPlanService } from "./debt-plan.service";
 import {
 	amountsBody,
@@ -56,47 +56,47 @@ export class ForecastController {
 	) {}
 
 	@Get("sections")
-	async listSections(@CurrentUser() user: User, @Query() query: unknown) {
+	async listSections(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { year } = parse(yearQuery, query);
-		return { data: await this.year.sectionsFor(user.id, year) };
+		return { data: await this.year.sectionsFor(owner.id, year) };
 	}
 
 	@Post("sections")
-	async createSection(@CurrentUser() user: User, @Body() body: unknown) {
-		return { data: await this.sections.create(user.id, parse(sectionBody, body)) };
+	async createSection(@BooksOwner() owner: User, @Body() body: unknown) {
+		return { data: await this.sections.create(owner.id, parse(sectionBody, body)) };
 	}
 
 	@Patch("sections/:id")
 	async updateSection(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.sections.update(user.id, id, parse(sectionPatch, body)) };
+		return { data: await this.sections.update(owner.id, id, parse(sectionPatch, body)) };
 	}
 
 	@Delete("sections/:id")
-	removeSection(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
-		return this.sections.remove(user.id, id);
+	removeSection(@BooksOwner() owner: User, @Param("id", ParseUUIDPipe) id: string) {
+		return this.sections.remove(owner.id, id);
 	}
 
 	@Post("rows")
-	async createRow(@CurrentUser() user: User, @Body() body: unknown) {
-		return { data: await this.rows.create(user.id, parse(rowBody, body)) };
+	async createRow(@BooksOwner() owner: User, @Body() body: unknown) {
+		return { data: await this.rows.create(owner.id, parse(rowBody, body)) };
 	}
 
 	@Patch("rows/:id")
 	async updateRow(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.rows.update(user.id, id, parse(rowPatch, body)) };
+		return { data: await this.rows.update(owner.id, id, parse(rowPatch, body)) };
 	}
 
 	@Put("rows/:id/amounts")
 	async setAmounts(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -104,66 +104,66 @@ export class ForecastController {
 		const amounts = Object.fromEntries(
 			Object.entries(input.amounts).map(([month, amount]) => [Number(month), amount]),
 		);
-		return { data: await this.rows.setAmounts(user.id, id, { ...input, amounts }) };
+		return { data: await this.rows.setAmounts(owner.id, id, { ...input, amounts }) };
 	}
 
 	@Delete("rows/:id")
-	removeRow(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
-		return this.rows.remove(user.id, id);
+	removeRow(@BooksOwner() owner: User, @Param("id", ParseUUIDPipe) id: string) {
+		return this.rows.remove(owner.id, id);
 	}
 
 	@Get("one-offs")
-	async listOneOffs(@CurrentUser() user: User, @Query() query: unknown) {
+	async listOneOffs(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { year, status } = parse(oneOffQuery, query);
-		return { data: await this.oneOffs.list(user.id, year, status) };
+		return { data: await this.oneOffs.list(owner.id, year, status) };
 	}
 
 	@Post("one-offs")
-	async createOneOff(@CurrentUser() user: User, @Body() body: unknown) {
-		return { data: await this.oneOffs.create(user.id, parse(oneOffBody, body)) };
+	async createOneOff(@BooksOwner() owner: User, @Body() body: unknown) {
+		return { data: await this.oneOffs.create(owner.id, parse(oneOffBody, body)) };
 	}
 
 	@Patch("one-offs/:id")
 	async updateOneOff(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.oneOffs.update(user.id, id, parse(oneOffPatch, body)) };
+		return { data: await this.oneOffs.update(owner.id, id, parse(oneOffPatch, body)) };
 	}
 
 	@Delete("one-offs/:id")
-	removeOneOff(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
-		return this.oneOffs.remove(user.id, id);
+	removeOneOff(@BooksOwner() owner: User, @Param("id", ParseUUIDPipe) id: string) {
+		return this.oneOffs.remove(owner.id, id);
 	}
 
 	@Get("summary")
-	async summary(@CurrentUser() user: User, @Query() query: unknown) {
+	async summary(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { year } = parse(yearQuery, query);
-		return { data: await this.views.summary(user.id, year) };
+		return { data: await this.views.summary(owner.id, year) };
 	}
 
 	@Get("debt")
-	async debtPlan(@CurrentUser() user: User, @Query() query: unknown) {
+	async debtPlan(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { months } = parse(debtQuery, query);
-		return { data: await this.debt.plan(user.id, months) };
+		return { data: await this.debt.plan(owner.id, months) };
 	}
 
 	@Get("debt/section")
-	async debtSection(@CurrentUser() user: User, @Query() query: unknown) {
+	async debtSection(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { year } = parse(yearQuery, query);
-		return { data: await this.debt.section(user.id, year) };
+		return { data: await this.debt.section(owner.id, year) };
 	}
 
 	@Put("debt/order")
-	async debtOrder(@CurrentUser() user: User, @Body() body: unknown) {
+	async debtOrder(@BooksOwner() owner: User, @Body() body: unknown) {
 		const { bankAccountIds } = parse(debtOrderBody, body);
-		return { data: await this.debt.order(user.id, bankAccountIds) };
+		return { data: await this.debt.order(owner.id, bankAccountIds) };
 	}
 
 	@Get("month")
-	async month(@CurrentUser() user: User, @Query() query: unknown) {
+	async month(@BooksOwner() owner: User, @Query() query: unknown) {
 		const { year, month, currency } = parse(monthViewQuery, query);
-		return { data: await this.views.month(user.id, year, month, currency) };
+		return { data: await this.views.month(owner.id, year, month, currency) };
 	}
 }

@@ -20,6 +20,7 @@ export type AccountPatchInput = {
 	paymentRule?: PaymentRule;
 	fixedPayment?: number | null;
 	payAheadDays?: number;
+	usualPersonId?: string | null;
 };
 
 /** Fields only a credit card has; APR also applies to loans. */

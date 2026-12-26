@@ -4,6 +4,7 @@ import type {
 	CashFlowTrendReport,
 	IncomeVsExpensesReport,
 	ReportRange,
+	ReportScope,
 	SpendingByCategoryReport,
 	SpendingReport,
 } from "@/types";
@@ -12,20 +13,25 @@ function rangeQuery(range: ReportRange) {
 	return new URLSearchParams({ dateFrom: range.dateFrom, dateTo: range.dateTo }).toString();
 }
 
-export function getSpendingByCategory(range: ReportRange) {
-	return api<SpendingByCategoryReport>(`/reports/spending-by-category?${rangeQuery(range)}`);
+function scopeQuery({ person, ...range }: ReportScope) {
+	const query = rangeQuery(range);
+	return person ? `${query}&person=${person}` : query;
 }
 
-export function getTopCategories(range: ReportRange, limit = 5) {
-	return api<SpendingReport>(`/reports/top-categories?${rangeQuery(range)}&limit=${limit}`);
+export function getSpendingByCategory(scope: ReportScope) {
+	return api<SpendingByCategoryReport>(`/reports/spending-by-category?${scopeQuery(scope)}`);
 }
 
-export function getIncomeVsExpenses(range: ReportRange) {
-	return api<IncomeVsExpensesReport>(`/reports/income-vs-expenses?${rangeQuery(range)}`);
+export function getTopCategories(scope: ReportScope, limit = 5) {
+	return api<SpendingReport>(`/reports/top-categories?${scopeQuery(scope)}&limit=${limit}`);
 }
 
-export function getCashFlowTrend(range: ReportRange) {
-	return api<CashFlowTrendReport>(`/reports/cash-flow-trend?${rangeQuery(range)}`);
+export function getIncomeVsExpenses(scope: ReportScope) {
+	return api<IncomeVsExpensesReport>(`/reports/income-vs-expenses?${scopeQuery(scope)}`);
+}
+
+export function getCashFlowTrend(scope: ReportScope) {
+	return api<CashFlowTrendReport>(`/reports/cash-flow-trend?${scopeQuery(scope)}`);
 }
 
 export function getBalanceHistory(range: ReportRange) {

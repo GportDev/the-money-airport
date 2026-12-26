@@ -4,11 +4,11 @@ import { type SettingsPatch, updateSettings } from "@/api/settings";
 import { useHideSlowPlaceholder } from "@/hooks/use-hide-slow-placeholder";
 import type { NetWorthRange } from "@/types";
 
-export function useDashboard(netWorthRange: NetWorthRange) {
+export function useDashboard(netWorthRange: NetWorthRange, person?: string) {
 	return useHideSlowPlaceholder(
 		useQuery({
-			queryKey: ["dashboard", netWorthRange],
-			queryFn: () => getDashboard(netWorthRange),
+			queryKey: ["dashboard", netWorthRange, person],
+			queryFn: () => getDashboard(netWorthRange, person),
 			staleTime: 5 * 60 * 1000,
 			placeholderData: keepPreviousData,
 		}),

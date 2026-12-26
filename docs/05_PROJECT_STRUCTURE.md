@@ -252,7 +252,7 @@ Each domain folder is `*.module.ts` + `*.controller.ts` + `*.service.ts`.
 2. **Drizzle directly in services** — inject the Drizzle instance; write queries inline.
 3. **Zod for validation** — not `class-validator`. Zod schemas define DTOs and pipe validates.
 4. **Auth guard on every controller** except auth and webhook routes (`/plaid/webhook`, `/billing/webhook`).
-5. **All services receive `userId`** from the controller (extracted by `@CurrentUser()` decorator). Services never access the request object.
+5. **All services receive `userId`** from the controller (extracted by the `@BooksOwner()` decorator, or `@CurrentUser()` for data that belongs to the login itself). Services never access the request object.
 6. **Encryption module** — Plaid access tokens encrypted with AES-256-GCM before storage.
 7. **DashboardModule composes** Accounts, Budgets, Transactions, Recurring — it does not own extra tables.
 8. **FxModule** caches Frankfurter daily rates; totals convert at read. **BillingModule** creates Customer + $0 Subscription after signup and retries if Stripe is down.

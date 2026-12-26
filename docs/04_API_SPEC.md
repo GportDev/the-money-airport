@@ -2,6 +2,7 @@
 
 **Base URL:** `/api`
 **Auth:** All routes (except `/api/auth/*`, `/api/plaid/webhook`, and `/api/billing/webhook`) require a valid session cookie.
+**Whose data:** Every route is in one of the three groups in [Access](#access). No request can name the books it wants.
 **Amounts:** Request/response KPI totals are **Base** cents (integer). Transaction rows include native `amount` + `isoCurrencyCode`. Frontend converts for display.
 **Dates:** ISO 8601. Date-only fields use `YYYY-MM-DD`.
 **Transfers:** Totals on dashboard spending, budgets, cash-flow, and reports income/expense **exclude** `transfer` / `savings_transfer` tags. Pending **counts**.
@@ -22,6 +23,60 @@ Endpoints return **widget-ready aggregates and grouped lists**. The client does 
 // Error
 { error: { code: string, message: string } }
 ```
+
+---
+
+## Access
+
+The server works out on every request whose books a login uses: its own, or the Owner's while it is a Member of a household. Another household's ids return 404.
+
+| Group | Who | Endpoints |
+|-------|-----|-----------|
+| **Household books** | The Owner and Members, on the Owner's data | Every route not listed below |
+| **Own login** | Whoever is signed in, on their own data | `/billing`, `POST /household/invites/accept`, `POST /household/leave`; in shared routes, the Dashboard greeting and widget layout |
+| **Owner only** | 403 for a Member | `POST /plaid/create-link-token`, `POST /plaid/exchange-token`, `DELETE /plaid/items/:itemId`, `POST /plaid/items/:itemId/reconnect`, `POST /household/people`, `PATCH` and `DELETE /household/people/:id`, `POST` and `DELETE /household/people/:id/invite`, `DELETE /household/people/:id/access` |
+
+No session: `/auth/*`, `/health`, the Plaid and Stripe webhooks, and `POST /household/invites/preview`.
+
+**`person`** is an optional query on `GET /transactions`, `/budgets`, `/dashboard`, and the reports that say so: a person's id, or `shared` for Transactions marked to nobody. Missing means everyone. A person outside the household returns 404. For any range, the people plus Shared add up to everyone.
+
+---
+
+## Household — `/api/household`
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/household` | — | `{ data: Household }` |
+| POST | `/household/people` | `{ name }` (1-50, unique ignoring case, at most 10 people) | `{ data: HouseholdPerson }` (201) |
+| PATCH | `/household/people/:id` | `{ name }` | `{ data: HouseholdPerson }` |
+| DELETE | `/household/people/:id` | — | `{ data: { success } }`. Their Transactions become Shared. 400 for the Owner's own person, 409 while they have a login |
+| POST | `/household/people/:id/invite` | `{ email }` | `{ data: { token, email, expiresAt } }` (201). The only time the token is returned. Replaces an open invite |
+| DELETE | `/household/people/:id/invite` | — | `{ data: { success } }` |
+| DELETE | `/household/people/:id/access` | — | `{ data: HouseholdPerson }`. Takes effect on that login's next request |
+| POST | `/household/leave` | — | `{ data: { success } }`. 409 for the Owner |
+| POST | `/household/invites/preview` | `{ token }` | `{ data: { ownerName, personName, email } }` |
+| POST | `/household/invites/accept` | `{ token }` | `{ data: { ownerName } }` |
+
+```typescript
+interface Household {
+  role: "owner" | "member";
+  ownerName: string;
+  people: HouseholdPerson[]; // the Owner first, then in the order added
+}
+
+interface HouseholdPerson {
+  id: string;
+  name: string;
+  isYou: boolean;
+  isOwner: boolean;
+  hasLogin: boolean;
+  email: string | null;       // the login's
+  transactionCount: number;   // Transactions marked to them
+  invite: { email: string; expiresAt: string; isExpired: boolean } | null; // Owner only
+}
+```
+
+An invite that is expired, used, cancelled, or replaced returns 410. Accepting returns 403 when the login's email is not the invited one, and 409 when the login is already a Member or owns a household with Members. The token travels in the body, never in a path, so it stays out of request logs; the link carries it after `#`, which browsers do not send. An email with an open invite may sign up even when `ALLOWED_EMAILS` does not list it; `DISABLE_EMAIL_SIGNUP` still applies.
 
 ---
 
@@ -58,19 +113,19 @@ Single payload for the home widget grid. Honors `dashboard_widgets` visibility; 
 
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
-| GET | `/dashboard` | `?month=YYYY-MM` (default: current UTC month), `?netWorthRange` (`1m`, `3m`, `1y`, or `ytd`; default `1m`) | `{ data: DashboardPayload }` |
+| GET | `/dashboard` | `?month=YYYY-MM` (default: current UTC month), `?netWorthRange` (`1m`, `3m`, `1y`, or `ytd`; default `1m`), `?person` (Spending, Transactions, and `personSpent`) | `{ data: DashboardPayload }` |
 
 ```typescript
 interface DashboardPayload {
   month: string;          // YYYY-MM
   baseCurrency: string;
-  greetingName: string;   // first word of the User's name
+  greetingName: string;   // first word of the login's own name
   hasAccounts: boolean;   // false: the client shows the Connect an account empty state
   widgets: { id: WidgetId; visible: boolean; order: number }[];
   // Each widget below is null when the User hid it; hidden widgets are not computed.
   budget: {
     hasBudget: boolean;   // false until the month has at least one plan; planned is then 0
-    groups: { key: "fixed" | "flexible" | "non_monthly"; planned: number; spent: number; remaining: number }[];
+    groups: { key: "fixed" | "flexible" | "non_monthly"; planned: number; spent: number; personSpent?: number; remaining: number }[];
   } | null;
   netWorth: {
     range: "1m" | "3m" | "1y" | "ytd";
@@ -105,8 +160,9 @@ interface DashboardPayload {
 | GET | `/accounts/net-worth` | `?range=1m\|3m\|1y\|ytd` | `{ data: NetWorthResponse }` |
 | GET | `/accounts/:id` | — | `{ data: AccountDetail }` |
 | POST | `/accounts` | `{ name, type, displayGroup, currentBalance, creditLimit? }` | `{ data: Account }` | Manual account |
-| PATCH | `/accounts/:id` | `{ name?, currentBalance?, creditLimit?, isHidden?, apyBps? (0–100000, null clears), inCashPlan?, inDebtPlan?, debtPriority?, aprBps?, apyBps?, statementCloseDay?, paymentDueDay?, paymentRule?, fixedPayment?, payAheadDays? (0–10, credit only) }` | `{ data: Account }` | Card-term fields and a changed `name` are added to `overriddenFields`, so Plaid syncs keep them. `creditLimit` and other card terms are credit-only (400 elsewhere); non-credit accounts return `creditLimit: null` |
+| PATCH | `/accounts/:id` | `{ name?, currentBalance?, creditLimit?, isHidden?, usualPersonId? (null clears), apyBps? (0–100000, null clears), inCashPlan?, inDebtPlan?, debtPriority?, aprBps?, apyBps?, statementCloseDay?, paymentDueDay?, paymentRule?, fixedPayment?, payAheadDays? (0–10, credit only) }` | `{ data: Account }` | Card-term fields and a changed `name` are added to `overriddenFields`, so Plaid syncs keep them. `creditLimit` and other card terms are credit-only (400 elsewhere); non-credit accounts return `creditLimit: null` |
 | DELETE | `/accounts/:id` | — | `{ success }` | Manual accounts only |
+| POST | `/accounts/:id/mark-past` | — | `{ data: { updated } }` (200) | Marks the account's Shared Transactions to its usual person; `Account.sharedCount` says how many there are |
 | GET | `/accounts/:id/statements` | `?periodEnd?` (default latest) | `{ data: StatementPeriod }` | Credit only. Transactions grouped by Statement period |
 | POST | `/accounts/:id/statements` | `{ periodStart, periodEnd, statementBalance, minimumPayment?, dueDate? }` | `{ data: CardStatement }` | Manual Statement |
 | POST | `/accounts/:id/statement-import/preview` | `{ file }` (OFX/QFX/QBO text, ≤ 1 MB) | `{ data: StatementImportPreview }` (200) | Manual credit only; writes nothing |
@@ -361,24 +417,27 @@ interface BetterCard {
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/transactions` | `?cursor&limit&dateFrom&dateTo&accountId&categoryId&countedIn&grouped&search&pending&amountMin&amountMax&sortDir` | `{ data: TransactionListItem[], meta }` |
+| GET | `/transactions` | `?cursor&limit&dateFrom&dateTo&accountId&categoryId&countedIn&grouped&person&search&pending&amountMin&amountMax&sortDir` | `{ data: TransactionListItem[], meta }` |
 | GET | `/transactions/:id` | — | `{ data: TransactionDetail }` |
-| POST | `/transactions` | `{ name, amount, date, categoryId?, bankAccountId?, notes? }` | `{ data: Transaction }` |
-| PATCH | `/transactions/:id` | `{ categoryId?, groupId?, notes?, tags?, name?, merchantName?, amount?, date?, bankAccountId? }` | `{ data: TransactionDetail }` |
+| POST | `/transactions` | `{ name, amount, date, categoryId?, bankAccountId?, personId?, notes? }` | `{ data: Transaction }` |
+| PATCH | `/transactions/:id` | `{ categoryId?, groupId?, personId?, notes?, tags?, name?, merchantName?, amount?, date?, bankAccountId? }` | `{ data: TransactionDetail }` |
 | GET | `/transactions/merchants` | — | `{ data: { name, logoUrl }[] }` (most used first) |
 | GET | `/transactions/:id/refund-candidates` | — | `{ data: TransactionListItem[] }` |
 | PUT | `/transactions/:id/refund` | `{ originalId }` | `{ data: TransactionDetail }` (the refund) |
 | DELETE | `/transactions/:id/refund` | — | `{ data: TransactionDetail }` |
-| PUT | `/transactions/:id/split` | `{ parts: { categoryId, amount }[] }` (2–50 parts) | `{ data: TransactionDetail }` (the parent part) |
+| PUT | `/transactions/:id/split` | `{ parts: { categoryId, amount, personId? }[] }` (2–50 parts) | `{ data: TransactionDetail }` (the parent part) |
 | DELETE | `/transactions/:id/split` | — | `{ data: TransactionDetail }` (the parent, whole again) |
 | PATCH | `/transactions/bulk-categorize` | `{ transactionIds: string[], categoryId: string }` | `{ data: { updated: number } }` |
 | PATCH | `/transactions/bulk-group` | `{ transactionIds: string[], groupId: string \| null }` | `{ data: { updated: number } }` |
+| PATCH | `/transactions/bulk-person` | `{ transactionIds: string[], personId: string \| null }` | `{ data: { updated: number } }` |
 | DELETE | `/transactions/:id` | — | `{ data: { success } }` |
 | DELETE | `/transactions/:id/not-on-statement` | — | `{ data: { success } }` | Keep: clears the Not on statement badge |
 
 `limit` default 50, max 200. `nextCursor` is an opaque `(date, id)` key; the feed sorts by date (`sortDir` `desc` default). `accountId` and `categoryId` accept repeated params (multi-select). `amountMin` / `amountMax` compare absolute cents. `search` matches name, merchant, and notes. `categoryId` matches a Transaction's Category or its group. `countedIn` (repeatable) matches only the Category or group it counts under in the Budget, so a grouped Transaction is left out of its own Category. `grouped=true|false` keeps the Transactions in a group, or in none.
 
 **Group:** `groupId` must be one of the User's groups (`isGroup` Categories), and `categoryId` never can be; `null` takes the Transaction out. The Category does not change. New split parts and linked refunds join their original's group.
+
+**Person:** `personId` is someone in the household, or `null` for Shared; anyone else returns 400. A new Transaction without `personId` takes its BankAccount's usual person. Linked refunds follow the expense they pay back.
 
 `amount`, `date`, and `bankAccountId` change only on manual Transactions, and only manual Transactions can be deleted (400 otherwise). `name` and `merchantName` change on any Transaction and are locked against later syncs; a picked merchant takes the logo another Transaction of that merchant already has. Setting `categoryId` locks the Category against later syncs; setting `tags` locks the transfer flag against automatic pairing. Moving a Transaction into a `transfer`-kind Category tags it `transfer`; moving it out of one clears the tag. A Transfer whose Category is Savings Transfer is stored as `savings_transfer`.
 
@@ -496,7 +555,7 @@ A new Category without a `color` gets the default Category color the User's Cate
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/budgets` | `?year&month` (default: current UTC month) | `{ data: BudgetMonth }` |
+| GET | `/budgets` | `?year&month` (default: current UTC month)`&person` | `{ data: BudgetMonth }` |
 | POST | `/budgets` | `{ categoryId, month (YYYY-MM-01), amount }` | `{ data: Budget }` (201) |
 | PATCH | `/budgets/:id` | `{ amount }` | `{ data: Budget }` |
 | DELETE | `/budgets/:id` | — | `{ data: { success: true } }` |
@@ -521,6 +580,7 @@ interface BudgetMonth {
     key: "income" | "fixed" | "flexible" | "non_monthly";
     planned: number;     // planned Categories only
     actual: number;      // every Category in the group, planned or not (matches the Dashboard widget)
+    personActual?: number; // only with `person`: their part of `actual`, negative when refunds outweigh spending
     remaining: number;
     categories: BudgetCategoryRow[]; // planned Categories only
   }[];
@@ -713,7 +773,7 @@ The range starts 29 / 89 / 364 days before today. An account's start balance is 
 
 ## Reports — `/api/reports`
 
-Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's FX rate (latest when the day has none); a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts.
+Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's FX rate (latest when the day has none); a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts. Every route except `balance-history` also takes `?person`.
 
 | Method | Path | Extra query | Response |
 |--------|------|-------------|----------|
@@ -949,6 +1009,7 @@ Engine rules are PRD F12.14–F12.19. One service (`ProjectionService`) computes
 | PATCH | `/settings` | `{ currency?, dashboardWidgets?, budgetCopyForward?, safetyBuffer?, safetyBuffers?, remittanceFixedFee?, remittanceFeeBps?, paybackDay?, debtStrategy? }` | `{ data: UserSettings }` |
 
 - `currency` (official ISO code, uppercase), `dashboardWidgets`, `budgetCopyForward`, `safetyBuffer` (Base cents, 0 or more), `safetyBuffers` (`{ [ISO code]: cents }`, merged into the stored ones), `remittanceFixedFee` (Base cents), `remittanceFeeBps` (0–10000), `paybackDay` (1-31, null = last day), `debtStrategy`. Unknown keys return 400.
+- `dashboardWidgets` belongs to the login; everything else belongs to the household.
 - `dashboardWidgets` is normalized on save and read: unknown ids and duplicates are rejected or dropped, missing widgets are appended visible, and `order` is renumbered from 0.
 
 ---
@@ -968,5 +1029,5 @@ V1: Free $0 Subscription. No Checkout. Customer Portal and paid Prices are later
 
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
-| GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download; the last column is the group |
+| GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download; the last columns are the group and the person |
 | GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals |

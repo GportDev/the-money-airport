@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Post } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { RemittancesService } from "./remittances.service";
 
 type User = { id: string };
@@ -21,9 +21,9 @@ export class RemittancesController {
 	constructor(private readonly remittances: RemittancesService) {}
 
 	@Post()
-	async plan(@CurrentUser() user: User, @Body() body: unknown) {
+	async plan(@BooksOwner() owner: User, @Body() body: unknown) {
 		const parsed = remittanceBody.safeParse(body);
 		if (!parsed.success) throw new BadRequestException(parsed.error.message);
-		return { data: await this.remittances.plan(user.id, parsed.data) };
+		return { data: await this.remittances.plan(owner.id, parsed.data) };
 	}
 }

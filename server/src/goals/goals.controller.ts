@@ -12,7 +12,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { emojiIcon } from "../categories/emoji-icon";
 import { FundEntriesService } from "./fund-entries.service";
 import { GoalsService } from "./goals.service";
@@ -87,63 +87,63 @@ export class GoalsController {
 	) {}
 
 	@Get()
-	async list(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.goals.list(user.id, parse(listQuery, query).type) };
+	async list(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.goals.list(owner.id, parse(listQuery, query).type) };
 	}
 
 	@Post()
-	async create(@CurrentUser() user: { id: string }, @Body() body: unknown) {
-		return { data: await this.goals.create(user.id, parse(createBody, body)) };
+	async create(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
+		return { data: await this.goals.create(owner.id, parse(createBody, body)) };
 	}
 
 	@Patch(":id")
 	async update(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.goals.update(user.id, id, parse(updateBody, body)) };
+		return { data: await this.goals.update(owner.id, id, parse(updateBody, body)) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.goals.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.goals.remove(owner.id, id) };
 	}
 
 	@Put(":id/accounts")
 	async setAccounts(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
 		const { bankAccountIds } = parse(accountsBody, body);
-		return { data: await this.goals.setAccounts(user.id, id, bankAccountIds) };
+		return { data: await this.goals.setAccounts(owner.id, id, bankAccountIds) };
 	}
 
 	@Get(":id/entries")
 	async listEntries(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query() query: unknown,
 	) {
-		return this.entries.list(user.id, id, parse(entriesQuery, query).cursor);
+		return this.entries.list(owner.id, id, parse(entriesQuery, query).cursor);
 	}
 
 	@Post(":id/entries")
 	async createEntry(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.entries.create(user.id, id, parse(entryBody, body)) };
+		return { data: await this.entries.create(owner.id, id, parse(entryBody, body)) };
 	}
 
 	@Delete(":id/entries/:entryId")
 	async removeEntry(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Param("entryId", ParseUUIDPipe) entryId: string,
 	) {
-		return { data: await this.entries.remove(user.id, id, entryId) };
+		return { data: await this.entries.remove(owner.id, id, entryId) };
 	}
 }

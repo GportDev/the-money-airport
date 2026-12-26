@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { authClient } from "@/auth/auth-client";
+import { safeNextPath, withNext } from "@/auth/safe-next-path";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 export function SignupPage() {
+	const [searchParams] = useSearchParams();
+	const next = safeNextPath(searchParams.get("next"));
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -21,7 +24,7 @@ export function SignupPage() {
 			setError(result.error.message ?? "Could not sign up");
 			return;
 		}
-		window.location.assign("/");
+		window.location.assign(next);
 	}
 
 	return (
@@ -72,9 +75,12 @@ export function SignupPage() {
 						) : null}
 						<Button type="submit">Sign up</Button>
 					</form>
-					<GoogleSignInButton next="/" />
+					<GoogleSignInButton next={next} />
 					<p className="mt-4 text-sm text-muted-foreground">
-						<Link className="text-foreground underline hover:text-primary" to="/login">
+						<Link
+							className="text-foreground underline hover:text-primary"
+							to={withNext("/login", next)}
+						>
 							Log in
 						</Link>
 					</p>

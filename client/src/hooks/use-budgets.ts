@@ -10,11 +10,12 @@ import {
 import { useHideSlowPlaceholder } from "@/hooks/use-hide-slow-placeholder";
 import { invalidatePlan } from "@/lib/invalidate";
 
-export function useBudgetMonth(year: number, month: number) {
+/** The household's month; with a person, their own actuals come next to the household's. */
+export function useBudgetMonth(year: number, month: number, person?: string) {
 	return useHideSlowPlaceholder(
 		useQuery({
-			queryKey: ["budgets", year, month],
-			queryFn: () => getBudgetMonth(year, month),
+			queryKey: ["budgets", year, month, person],
+			queryFn: () => getBudgetMonth(year, month, person),
 			staleTime: 5 * 60 * 1000,
 			placeholderData: keepPreviousData,
 		}),

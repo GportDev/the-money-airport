@@ -12,6 +12,7 @@ import { sectionIdFor } from "../forecast/forecast-sections.service";
 import { planAmounts } from "../forecast/plan-amounts";
 import type { LineRow } from "../forecast/recurring-line";
 import { FxService } from "../fx/fx.service";
+import { assertPersonFilter, markedTo, type PersonFilter } from "../household/person-filter";
 import { SettingsService } from "../settings/settings.service";
 import { countedCategoryId } from "../transactions/counted-category";
 import {
@@ -79,7 +80,14 @@ export class BudgetsService {
 		private readonly fx: FxService,
 	) {}
 
-	async month(userId: string, year: number, month: number): Promise<BudgetMonth> {
+	/** The household's month; with a person, their own actuals come next to the household's. */
+	async month(
+		userId: string,
+		year: number,
+		month: number,
+		person?: PersonFilter,
+	): Promise<BudgetMonth> {
+		await assertPersonFilter(this.db, userId, person);
 		const monthStart = monthStartOf(year, month);
 		const [categories, base] = await Promise.all([
 			this.categories.list(userId),
@@ -89,11 +97,19 @@ export class BudgetsService {
 		const plans = await this.plans(userId, base, categories, year, month);
 		const omitted = new Set<string>();
 		const actuals = await this.actuals(userId, year, month, base, omitted);
+		const personActuals = person
+			? await this.actuals(userId, year, month, base, omitted, person)
+			: undefined;
 
 		const archivedIds = new Set(categories.filter((row) => row.isArchived).map((row) => row.id));
 		const rows = categories
 			.filter((row) => row.kind !== "transfer")
-			.map((row) => toRow(row, plans.get(row.id), actuals.get(row.id) ?? 0))
+			.map((row) => ({
+				...toRow(row, plans.get(row.id), actuals.get(row.id) ?? 0),
+				...(personActuals
+					? { personActual: signedActual(groupOf(row), personActuals.get(row.id) ?? 0) }
+					: {}),
+			}))
 			.filter((row) => !archivedIds.has(row.categoryId) || isPlanned(row) || row.actual > 0);
 		const groups = GROUP_ORDER.map((key) => summarize(key, rows));
 		const plannedIncome = groups.find((row) => row.key === "income")?.planned ?? 0;
@@ -265,6 +281,7 @@ export class BudgetsService {
 		month: number,
 		base: string,
 		omitted: Set<string>,
+		person?: PersonFilter,
 	) {
 		const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 		const rows = await this.db
@@ -281,6 +298,7 @@ export class BudgetsService {
 					gte(transaction.date, monthStartOf(year, month)),
 					lte(transaction.date, `${year}-${pad(month)}-${pad(daysInMonth)}`),
 					notTransfer,
+					markedTo(person),
 				),
 			)
 			.groupBy(countedCategoryId, transaction.isoCurrencyCode, transaction.date);
@@ -307,10 +325,15 @@ function isPlanned(row: BudgetCategoryRow) {
 	return row.id !== null || row.planned > 0;
 }
 
+/** Money received for income, spent for the rest. */
+function signedActual(group: BudgetGroupKey, net: number) {
+	return group === "income" ? net : 0 - net;
+}
+
 /** Refunds net against spend; a Category that took in more than it spent reads as 0. */
 function toRow(row: CategoryDto, plan: CategoryPlan | undefined, net: number): BudgetCategoryRow {
 	const group = groupOf(row);
-	const actual = Math.max(0, group === "income" ? net : -net);
+	const actual = Math.max(0, signedActual(group, net));
 	const planned = plan?.planned ?? 0;
 	return {
 		id: plan?.id ?? null,
@@ -331,5 +354,18 @@ function summarize(key: BudgetGroupKey, rows: BudgetCategoryRow[]): BudgetGroupS
 	const categories = inGroup.filter(isPlanned);
 	const planned = categories.reduce((sum, row) => sum + row.planned, 0);
 	const actual = inGroup.reduce((sum, row) => sum + row.actual, 0);
-	return { key, planned, actual, remaining: remainingFor(key, planned, actual), categories };
+	return {
+		key,
+		planned,
+		actual,
+		...personTotal(inGroup),
+		remaining: remainingFor(key, planned, actual),
+		categories,
+	};
+}
+
+/** Empty when no person is picked, since then no row carries one. */
+function personTotal(rows: BudgetCategoryRow[]): Pick<BudgetGroupSummary, "personActual"> {
+	if (rows.every((row) => row.personActual === undefined)) return {};
+	return { personActual: rows.reduce((sum, row) => sum + (row.personActual ?? 0), 0) };
 }

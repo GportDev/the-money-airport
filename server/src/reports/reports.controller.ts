@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
+import { personParam } from "../household/person-filter";
 import { daysBetween, isCalendarDate } from "./report-dates";
 import { ReportsService } from "./reports.service";
 
@@ -20,6 +21,7 @@ const rangeQuery = z
 		"Range is longer than 5 years",
 	);
 
+const personQuery = z.object({ person: personParam });
 const topQuery = z.object({ limit: z.coerce.number().int().min(1).max(20).default(5) });
 const balanceQuery = z.object({ accountId: z.string().uuid().optional() });
 
@@ -36,36 +38,40 @@ function rangeOf(query: unknown) {
 	return { dateFrom, dateTo };
 }
 
+function scopeOf(query: unknown) {
+	return { ...rangeOf(query), ...parse(personQuery, query) };
+}
+
 @Controller("reports")
 export class ReportsController {
 	constructor(private readonly reports: ReportsService) {}
 
 	@Get("spending-by-category")
-	async spendingByCategory(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.spendingByCategory(user.id, rangeOf(query)) };
+	async spendingByCategory(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.spendingByCategory(owner.id, scopeOf(query)) };
 	}
 
 	@Get("top-categories")
-	async topCategories(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		const range = rangeOf(query);
+	async topCategories(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		const scope = scopeOf(query);
 		const { limit } = parse(topQuery, query);
-		return { data: await this.reports.topCategories(user.id, range, limit) };
+		return { data: await this.reports.topCategories(owner.id, scope, limit) };
 	}
 
 	@Get("income-vs-expenses")
-	async incomeVsExpenses(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.incomeVsExpenses(user.id, rangeOf(query)) };
+	async incomeVsExpenses(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.incomeVsExpenses(owner.id, scopeOf(query)) };
 	}
 
 	@Get("cash-flow-trend")
-	async cashFlowTrend(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.cashFlowTrend(user.id, rangeOf(query)) };
+	async cashFlowTrend(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.cashFlowTrend(owner.id, scopeOf(query)) };
 	}
 
 	@Get("balance-history")
-	async balanceHistory(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async balanceHistory(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const range = rangeOf(query);
 		const { accountId } = parse(balanceQuery, query);
-		return { data: await this.reports.balanceHistory(user.id, range, accountId) };
+		return { data: await this.reports.balanceHistory(owner.id, range, accountId) };
 	}
 }

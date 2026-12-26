@@ -1,9 +1,12 @@
 import type { BetterCard } from "../card-benefits/card-benefits.types";
+import type { PersonFilter } from "../household/person-filter";
 
 export const TRANSFER_TAGS = ["transfer", "savings_transfer"] as const;
 export type TransferTag = (typeof TRANSFER_TAGS)[number];
 
 type TransactionCategory = { id: string; name: string; icon: string; color: string };
+
+type TransactionPerson = { id: string; name: string };
 
 export type TransactionListItem = {
 	id: string;
@@ -21,6 +24,8 @@ export type TransactionListItem = {
 	category: TransactionCategory | null;
 	/** The group its Money counts under instead of its Category. */
 	group: TransactionCategory | null;
+	/** Who it is marked to; null when it is Shared. */
+	person: TransactionPerson | null;
 	account: {
 		id: string;
 		name: string;
@@ -73,13 +78,19 @@ export type TransactionRuleDto = {
 	category: TransactionCategory;
 };
 
-export type SplitPartInput = { categoryId: string; amount: number };
+/** A missing `personId` keeps the original's person; null is Shared. */
+export type SplitPartInput = { categoryId: string; amount: number; personId?: string | null };
 
 /** The parts of a split Transaction, parent part first. `total` is the original amount. */
 export type TransactionSplit = {
 	parentId: string;
 	total: number;
-	parts: { id: string; amount: number; category: TransactionCategory | null }[];
+	parts: {
+		id: string;
+		amount: number;
+		category: TransactionCategory | null;
+		person: TransactionPerson | null;
+	}[];
 };
 
 export type TransactionFilters = {
@@ -97,5 +108,7 @@ export type TransactionFilters = {
 	pending?: boolean;
 	amountMin?: number;
 	amountMax?: number;
+	/** One person's Transactions, or the Shared ones. */
+	person?: PersonFilter;
 	sortDir: "asc" | "desc";
 };

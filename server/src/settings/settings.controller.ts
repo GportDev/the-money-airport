@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Patch } from "@nestjs/common";
 import { z } from "zod";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { DASHBOARD_WIDGET_IDS } from "./dashboard-widgets";
 import { SettingsService } from "./settings.service";
@@ -42,16 +43,20 @@ export class SettingsController {
 	constructor(private readonly settings: SettingsService) {}
 
 	@Get()
-	async get(@CurrentUser() user: { id: string }) {
-		return { data: await this.settings.get(user.id) };
+	async get(@BooksOwner() owner: { id: string }, @CurrentUser() login: { id: string }) {
+		return { data: await this.settings.getFor(owner.id, login.id) };
 	}
 
 	@Patch()
-	async update(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async update(
+		@BooksOwner() owner: { id: string },
+		@CurrentUser() login: { id: string },
+		@Body() body: unknown,
+	) {
 		const parsed = patchBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.settings.update(user.id, parsed.data) };
+		return { data: await this.settings.updateFor(owner.id, login.id, parsed.data) };
 	}
 }

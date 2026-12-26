@@ -11,6 +11,7 @@ import { ForecastPage } from "@/pages/forecast";
 import { ForgotPasswordPage } from "@/pages/forgot-password";
 import { GoalsPage } from "@/pages/goals";
 import { InvestmentsPage } from "@/pages/investments";
+import { InvitePage } from "@/pages/invite";
 import { LoginPage } from "@/pages/login";
 import { NotFoundPage } from "@/pages/not-found";
 import { ReportsPage } from "@/pages/reports";
@@ -46,6 +47,8 @@ export const router = createBrowserRouter([
 					{ path: "/forgot-password", element: <ForgotPasswordPage /> },
 				],
 			},
+			// For guests and logged-in Users alike, so it sits outside both guards.
+			{ path: "/invite", element: <InvitePage /> },
 			{
 				element: <RequireSession />,
 				children: [

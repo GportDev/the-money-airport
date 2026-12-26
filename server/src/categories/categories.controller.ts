@@ -10,7 +10,7 @@ import {
 	Post,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { CategoriesService } from "./categories.service";
 import { CATEGORY_KINDS } from "./category-defaults";
 import { emojiIcon } from "./emoji-icon";
@@ -50,22 +50,22 @@ export class CategoriesController {
 	constructor(private readonly categories: CategoriesService) {}
 
 	@Get()
-	async list(@CurrentUser() user: { id: string }) {
-		return { data: await this.categories.list(user.id) };
+	async list(@BooksOwner() owner: { id: string }) {
+		return { data: await this.categories.list(owner.id) };
 	}
 
 	@Post()
-	async create(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async create(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = createBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.categories.create(user.id, parsed.data) };
+		return { data: await this.categories.create(owner.id, parsed.data) };
 	}
 
 	@Patch(":id")
 	async update(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -73,11 +73,11 @@ export class CategoriesController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.categories.update(user.id, id, parsed.data) };
+		return { data: await this.categories.update(owner.id, id, parsed.data) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.categories.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.categories.remove(owner.id, id) };
 	}
 }
