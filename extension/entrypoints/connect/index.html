@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Connect a store</title>
+		<link rel="stylesheet" href="../../lib/page.css" />
+	</head>
+	<body>
+		<main>
+			<h1>Connect a store</h1>
+			<p>
+				Sign in to the store in this browser first. Money Airport never sees your store password. It
+				reads your orders about once a day while Chrome is open.
+			</p>
+			<form id="connect">
+				<label>Store <select id="store" name="store"></select></label>
+				<p id="coverage"></p>
+				<label id="existing-field" hidden>
+					Account <select id="existing" name="existing"></select>
+				</label>
+				<label id="name-field">
+					Account name <input id="label" name="label" required maxlength="60" autocomplete="off" />
+				</label>
+				<button type="submit">Connect</button>
+			</form>
+			<p id="status" role="status"></p>
+		</main>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

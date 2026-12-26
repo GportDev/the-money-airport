@@ -1,0 +1,85 @@
+:root {
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #1d1d1f;
+	background: #ffffff;
+}
+
+body {
+	margin: 0;
+	padding: 24px;
+}
+
+body.popup {
+	width: 300px;
+	padding: 16px;
+}
+
+main {
+	max-width: 460px;
+	margin: 0 auto;
+}
+
+h1 {
+	margin: 0 0 12px;
+	font-size: 18px;
+}
+
+form,
+label {
+	display: grid;
+	gap: 6px;
+}
+
+form {
+	gap: 14px;
+}
+
+[hidden] {
+	display: none;
+}
+
+input,
+select,
+button {
+	font: inherit;
+	padding: 8px 10px;
+	border: 1px solid #c7c7cc;
+	border-radius: 8px;
+	background: #ffffff;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+button:hover {
+	background: #f2f2f4;
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+li,
+footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 0;
+}
+
+li small {
+	display: block;
+	color: #6e6e73;
+}

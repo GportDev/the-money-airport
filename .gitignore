@@ -7,4 +7,5 @@ blob-report
 *.log
 .DS_Store
 *.tsbuildinfo
-
+.wxt
+.output
