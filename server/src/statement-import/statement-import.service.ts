@@ -16,6 +16,7 @@ import { transaction } from "../db/schema/transaction";
 import { addDays, todayIso } from "../forecast/dates";
 import { statementDto } from "../liabilities/liability-details";
 import { ownedAccountOfGroup } from "../liabilities/owned-account";
+import { RetailSyncService } from "../retail/retail-sync.service";
 import { tagsAfterRecategorize } from "../transactions/category-tags";
 import { TransactionRulesService } from "../transactions/transaction-rules.service";
 import { TransactionsService } from "../transactions/transactions.service";
@@ -43,6 +44,7 @@ export class StatementImportService {
 		private readonly categories: CategoriesService,
 		private readonly rules: TransactionRulesService,
 		private readonly transactions: TransactionsService,
+		private readonly retail: RetailSyncService,
 	) {}
 
 	async preview(userId: string, accountId: string, file: string): Promise<StatementImportPreview> {
@@ -87,7 +89,7 @@ export class StatementImportService {
 		const result = reconcile(fresh, rows, parsed, new Set(input.unmatchedFitIds));
 		const categoryFor = await this.categoryPicker(userId);
 
-		return this.db.transaction(async (tx) => {
+		const imported = await this.db.transaction(async (tx) => {
 			for (const { line, row } of result.matched) {
 				await confirmMatch(tx, userId, row.id, line);
 			}
@@ -106,6 +108,8 @@ export class StatementImportService {
 				statement: statementDto(statement),
 			};
 		});
+		await this.retail.afterTransactions(userId);
+		return imported;
 	}
 
 	/** Keep: the User says a Not on statement row is real; it stays and loses the badge. */

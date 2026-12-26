@@ -3,7 +3,7 @@ import type { CategoryDto } from "../categories/categories.service";
 import { SAVINGS_TRANSFER } from "../categories/category-defaults";
 import { transaction } from "../db/schema/transaction";
 
-type CategoryLookup = { byId: Map<string, CategoryDto>; byName: Map<string, CategoryDto> };
+export type CategoryLookup = { byId: Map<string, CategoryDto>; byName: Map<string, CategoryDto> };
 
 function savingsIdOf(lookup: CategoryLookup) {
 	return lookup.byName.get(SAVINGS_TRANSFER.toLowerCase())?.id;

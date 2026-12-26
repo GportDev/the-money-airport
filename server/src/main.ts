@@ -10,6 +10,8 @@ import { AUTH, DEFAULT_CLIENT_URL } from "./auth/auth.constants";
 const DEFAULT_PORT = 3000;
 const STATEMENT_IMPORT_ROUTE = "/api/accounts/:id/statement-import";
 const STATEMENT_IMPORT_BODY_LIMIT = "3mb";
+const RETAIL_ORDERS_ROUTE = "/api/retail/accounts/:id/orders";
+const RETAIL_ORDERS_BODY_LIMIT = "5mb";
 
 async function bootstrap() {
 	const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -27,6 +29,8 @@ async function bootstrap() {
 	http.use("/api/plaid/webhook", raw({ type: () => true, limit: "1mb" }));
 	// A Statement file can be up to 1 MB, over the default JSON limit.
 	http.use(STATEMENT_IMPORT_ROUTE, json({ limit: STATEMENT_IMPORT_BODY_LIMIT }));
+	// A batch can hold 100 orders of 200 items.
+	http.use(RETAIL_ORDERS_ROUTE, json({ limit: RETAIL_ORDERS_BODY_LIMIT }));
 	app.use(json());
 	app.setGlobalPrefix("api");
 	app.enableCors(corsOptions);

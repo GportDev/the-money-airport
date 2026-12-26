@@ -5,6 +5,7 @@ import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { category } from "../db/schema/category";
 import { transaction } from "../db/schema/transaction";
+import { childRow } from "./split-parts";
 import type { SplitPartInput, TransactionSplit } from "./transactions.types";
 
 type TransactionRow = typeof transaction.$inferSelect;
@@ -154,29 +155,4 @@ export class TransactionSplitsService {
 
 function sumAmounts(rows: { amount: number }[]) {
 	return rows.reduce((sum, row) => sum + row.amount, 0);
-}
-
-/** A child part copies what the feed shows; Plaid ids and categories stay on the parent. */
-function childRow(parent: TransactionRow, part: SplitPartInput, createdAt: Date) {
-	return {
-		userId: parent.userId,
-		bankAccountId: parent.bankAccountId,
-		categoryId: part.categoryId,
-		groupId: parent.groupId,
-		splitParentId: parent.id,
-		name: parent.name,
-		merchantName: parent.merchantName,
-		merchantLogoUrl: parent.merchantLogoUrl,
-		amount: part.amount,
-		isoCurrencyCode: parent.isoCurrencyCode,
-		date: parent.date,
-		pending: parent.pending,
-		tags: parent.tags,
-		tagsLocked: parent.tagsLocked,
-		nameLocked: parent.nameLocked,
-		merchantLocked: parent.merchantLocked,
-		categoryLocked: true,
-		// Parts are listed by `createdAt`, so each one gets its own instant in the order given.
-		createdAt,
-	};
 }

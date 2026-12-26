@@ -4,6 +4,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { category } from "../db/schema/category";
+import { retailCharge } from "../db/schema/retail-charge";
 import { transaction } from "../db/schema/transaction";
 import { transactionRule } from "../db/schema/transaction-rule";
 import { tagsAfterRecategorizeSql } from "./category-tags";
@@ -125,13 +126,14 @@ export class TransactionRulesService {
 	}
 }
 
-/** Rows a rule applies to. Split rows keep the Categories the User gave each part. */
+/** Rows a rule applies to. Split rows and rows Retail Sync set keep their Categories. */
 function matching(userId: string, merchant: string, amount: number | null): SQL[] {
 	const where: SQL[] = [
 		eq(transaction.userId, userId),
 		sql`${merchantKey} = ${merchant.toLowerCase()}`,
 		isNull(transaction.splitParentId),
 		sql`not exists (select 1 from ${transaction} as split_part where split_part.split_parent_id = ${transaction.id})`,
+		sql`not exists (select 1 from ${retailCharge} where ${retailCharge.transactionId} = ${transaction.id} and ${retailCharge.state} = 'applied')`,
 	];
 	if (amount !== null) {
 		where.push(eq(transaction.amount, amount));

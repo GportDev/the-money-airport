@@ -11,6 +11,7 @@ import { plaidItem } from "../db/schema/plaid-item";
 import { OneOffsService } from "../forecast/one-offs.service";
 import { FundInterestService } from "../goals/fund-interest.service";
 import { LiabilitiesSyncService } from "../liabilities/liabilities-sync.service";
+import { RetailSyncService } from "../retail/retail-sync.service";
 import {
 	type IngestResult,
 	TransactionIngestService,
@@ -38,6 +39,7 @@ export class PlaidService {
 		private readonly oneOffs: OneOffsService,
 		private readonly liabilities: LiabilitiesSyncService,
 		private readonly backfill: BalanceBackfillService,
+		private readonly retail: RetailSyncService,
 	) {}
 
 	async createLinkToken(userId: string, itemId?: string) {
@@ -274,6 +276,7 @@ export class PlaidService {
 			.update(plaidItem)
 			.set({ cursor: page.nextCursor || cursor, updatedAt: new Date() })
 			.where(eq(plaidItem.id, item.id));
+		await this.retail.afterTransactions(item.userId);
 		return result;
 	}
 
