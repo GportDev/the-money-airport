@@ -12,7 +12,7 @@ Money Airport is a personal finance management app that connects to bank account
 
 ## 2. Users
 
-Single-user app with authentication (future multi-user household support possible). The user has multiple bank accounts (checking, savings, credit cards, investments, loans, vehicles) and wants full visibility into where money goes — at a glance, not in a grid.
+One User owns the books and can share them with their household: people without a login can have Transactions marked to them, and invited Members work in the same books with their own login. The user has multiple bank accounts (checking, savings, credit cards, investments, loans, vehicles) and wants full visibility into where money goes — at a glance, not in a grid.
 
 ---
 
@@ -333,7 +333,7 @@ Opened from the top-chrome gear (not a primary nav item).
 - Receipt OCR / retail-sync ingestion (tabs may exist as empty states)
 - Credit bureau partnership if no provider is wired — hide the Credit Score widget
 - Push / SMS / email bill reminders (Recurring is on-screen only)
-- Household multi-user editing and Shared tags
+- Household extras: sending invites by email, permission levels beyond Owner and Member, planned amounts per person
 - Brokerage trading, tax lots, or full portfolio analytics beyond F11
 - Paid Stripe Prices, Checkout, payment methods, and Stripe Connect (Free $0 Subscription only)
 - Advice, AI Assistant, Weekly Recap

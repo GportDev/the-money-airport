@@ -62,7 +62,8 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 ### Behavior
 
 - Page title stays **Dashboard** (every screen's h1 matches its nav label); the greeting sits under it, by local time of day.
-- **Customize** toggles widget visibility and order (persisted in settings).
+- **Customize** toggles widget visibility and order (persisted in settings, for each login on its own).
+- **Person picker** in the header (see S4). Spending and Transactions follow it, and the Transactions link keeps the person. Budget reads "$180 of $420 household" per group, with the bar on the household's numbers. Net worth and Recurring stay the household's and carry a **Household** tag while someone is picked.
 - Two columns on ≥1280px; single column below. Wide screens stack widgets in two independent columns (1st, 3rd, 5th left; 2nd, 4th right) so tall widgets leave no gaps.
 - Budget widget before Budgets exist: spent per group, empty bars, and a **Set up a budget** link. Recurring widget: "No recurring bills yet." until the User has an active RecurringItem.
 - Recent transaction rows open the transaction drawer.
@@ -106,7 +107,8 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
   - **Loan:** Loan terms form; base payment, payoff date, total interest; **View payoff** goes to the Debt tab, where the loan card opens the loan payoff drawer (S10 Debt).
   - **Savings / investment:** APY field. Fund hosts list Funds + Unassigned (warning style if negative).
   - **All cash:** "In cash plan" toggle. **All liabilities:** "In debt plan" toggle.
-- **+ Add account:** Plaid Link or manual account form in a drawer.
+- The drawer has **Usual person** when the household has two or more people. After it is set, **Mark N past Transactions** offers to mark the account's Shared ones.
+- **+ Add account:** Plaid Link or manual account form in a drawer. Members of a household see only the manual form, and no Disconnect or Reconnect.
 - **Refresh all** calls `/plaid/sync-all`.
 - Right panel: Assets vs Liabilities stacked bars; Totals / Percent toggle.
 
@@ -140,7 +142,9 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**).
 - **Split:** **Split transaction** opens rows of Category + amount (starts with the current Category and full amount, plus an empty row). **Add part** adds a row pre-filled with what is left. A status line shows "Left $x", "Over by $x", or "Adds up"; **Save split** stays disabled until every row has a Category and the parts add up to the total. A split shows its parts in the drawer; **Edit split** reopens the editor with **Unsplit**. A split manual Transaction hides name, amount, date, and account until unsplit.
 - Search (300ms debounce). Filters: account multi, category multi, amount, pending. All in URL search params.
-- **Edit multiple:** checkboxes → drawer that sets a category, a group, or both. While selecting, a click anywhere on a row selects it.
+- **Person** (only with two or more people): a select in the transaction drawer, the add form, **Edit multiple**, and each split part. The feed row shows the person's initial, with nothing for Shared.
+- **Person picker** in the toolbar: Everyone, Shared, and each person, in the URL as `?person=`. It counts in the Filters number and Clear filters resets it. A person who is not in the household falls back to Everyone. With nothing to show: "Nothing marked to Ana here." with **Show everyone**.
+- **Edit multiple:** checkboxes → drawer that sets a category, a group, a person, or any mix. While selecting, a click anywhere on a row selects it.
 - **Columns:** show/hide category and account.
 - **+ Add** → add-transaction drawer.
 - Category manager from Filters gear or Settings.
@@ -171,6 +175,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 - Presets: This Month (default), Last 3 Months, YTD, Last Year, Custom (From / To date inputs). In the URL: `?range=this_month|last_3_months|ytd|last_year|custom&from=YYYY-MM-DD&to=YYYY-MM-DD`. Presets are calendar ranges from the User's local date; a custom range with bad dates falls back to This Month.
 - Cards: **Spending by category** (full-width Sankey: income Categories → Income → budget groups → Categories, each labelled with amount and %; unspent income leaves as "Left over"; when spending is higher the middle bar is Spending and the gap enters as "Over income"; scrolls sideways inside its card on narrow screens), **Income vs expenses** (grouped bars per month), **Top categories** (top 5 ranked, icon + bar), **Net cash flow** (line per month), **Account balances over time** (one line per visible BankAccount, full width).
+- **Person picker** next to the range (see S4). Every card and its drawer follow it except **Account balances over time**, which carries a **Household** tag while someone is picked.
 - Charts first. Ranked lists with category icons — no monthly comparison spreadsheet.
 - Click a category (its bar or band in the Sankey, or a Top categories row) → right drawer titled with the Category, feed filtered to it and the range. Click a month (bar, line point, or month label) → drawer titled with the month, feed for that month's days in range. The balance chart is not clickable. A feed row opens the Transaction drawer; closing it returns to the report drawer.
 - Each card: "Loading…", its own empty line ("No spending in this range.", "No transactions in this range.", "No balance history in this range."), or "Could not load this report.". Currencies with no FX rate are listed under the card.
@@ -217,6 +222,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - **Plan lines** (CAP-57): a Category's Planned is the sum of its lines this month. The All lines view does not list them; Recurring lines show in the Recurring filter and every line in Forecasting. A line shows name, day ("10th"), a Recurring badge with cadence, a status badge (Paid green, Late red, Upcoming grey, "$150 of $400 spent" for no-day lines), and planned.
 - **Add line** (header button) → drawer: Name, Category, Amount, Day of month (optional), Paid from (Operating cash or a cash/credit account), Recurring checkbox → cadence, or "Every month of {year}" → toast "{name} added".
 - Line click → drawer: Status, Planned (edits this month), Paid so far, Still to come; **Mark paid** / **Undo mark paid**, **Skip this month** (amount 0 this month only), **Delete line** (confirm). Each shows a toast.
+- **Person picker** in the toolbar (see S4), hidden in the Recurring filter. With a person picked, Actual becomes "Ana spent" ("Ana received" for Income) and reads "$180.00 of $420.00 household"; Planned, Remaining, the bar, and its color stay the household's. Clicking a row lists only that person's Transactions.
 - Toolbar: **All lines | Recurring** (`?filter=recurring`). Recurring shows only Recurring lines by day with the month's total, and a banner "Found N recurring charges" with **Add as Recurring line** (toast "{name} added as Recurring") or Dismiss. Empty: "No recurring bills this month" with Add line.
 
 ---
@@ -395,6 +401,7 @@ Opened from the top-chrome gear.
 Vertical stacked sections (cards), no sub-nav:
 
 - **Profile** — name, email (read-only), avatar, change password
+- **Household** — people with inline names, **Add person**, delete (confirm; their Transactions become Shared). The Owner can **Invite** a person by email: the link shows once with **Copy link**, then the row reads "Invite pending, expires Jan 1" with **New link** and **Cancel invite**. Rows of people with a login show their email, an **Owner** or **Member** tag, and for the Owner **Remove access** (confirm). A Member sees the list read-only and **Leave household** (confirm).
 - **Accounts shortcut** — link to `/accounts` (connect/disconnect lives there)
 - **Categories** — opens category manager drawer
 - **Dashboard** — widget visibility / order (same as Customize). Defaults omit Advice and Weekly Recap.
@@ -407,6 +414,17 @@ Vertical stacked sections (cards), no sub-nav:
 
 - Disconnect uses a **confirm dialog**, then sets the Plaid item `disconnected` and **keeps** BankAccounts and Transactions.
 - Change password is a small form on the page or a confirm-style dialog.
+
+---
+
+## S11b — Household invite
+
+**Route:** `/invite` (the link carries its token after `#`). Works signed in or out, in the same card as Log in.
+
+- Signed out: "Gabriel invited you", with **Log in** and **Sign up**, Google on both. Either one returns here.
+- Signed in with the invited email: **Join household**, then the Dashboard with toast "You joined Gabriel's household". If the login has its own accounts: "Your own accounts will be set aside while you're in this household. They come back if you leave."
+- Signed in with another email: names the invited email and offers **Log out**.
+- Expired, used, cancelled, or replaced: "This invite no longer works. Ask for a new one."
 
 ---
 

@@ -18,9 +18,9 @@ What's in the repo now: a pnpm monorepo. `client` is the Vite/React shell with t
 
 ## Users
 
-Primary user is the founder, using Money Airport as a daily driver. One authenticated person. Several BankAccounts at once: checking, savings, credit cards, investments, loans, vehicles, cash, property. The job is to see where money went and whether the month is on track, in a glance, not by hunting a grid.
+Primary user is the founder, using Money Airport as a daily driver. The founder and the people they share Money with. Several BankAccounts at once: checking, savings, credit cards, investments, loans, vehicles, cash, property. The job is to see where money went and whether the month is on track, in a glance, not by hunting a grid.
 
-V1 is single-login. Household editing is later. No Shared tags.
+A household is one set of books. The User who owns them can add people, mark Transactions to them or leave them Shared, and invite someone to work in the same books with their own login. Members do everything except connect banks and manage people.
 
 ## Product Purpose
 
@@ -46,9 +46,9 @@ The client and server can run locally (`pnpm dev:client`, `pnpm dev:server`, `pn
 
 **Shell (binding):** left sidebar nav in this order: Dashboard, Accounts, Transactions, Reports, Budget, Recurring, Goals, Investments, Forecasting. Footer is profile with a **Free** chip (not Trial). Settings is a gear in the top chrome, not a nav item. Right summary panel on Accounts, Budget, and Goals only. One drawer at a time; it does not cover the left nav.
 
-**Data (binding):** native Money stored as integer cents plus ISO currency; totals in Base currency; cursor-paginated transaction feeds; dashboard/net-worth/cash-flow/reports consume pre-aggregated series (daily snapshots, category rollups), never a client-side rebuild from the raw ledger. Every query is scoped by `user_id`. Transfers (paired internal legs) are excluded from spend totals. Pending counts. Hidden BankAccounts are omitted from net worth, Budget scope, and Goals.
+**Data (binding):** native Money stored as integer cents plus ISO currency; totals in Base currency; cursor-paginated transaction feeds; dashboard/net-worth/cash-flow/reports consume pre-aggregated series (daily snapshots, category rollups), never a client-side rebuild from the raw ledger. Every query is scoped by `user_id`, the Owner of the books. Transfers (paired internal legs) are excluded from spend totals. Pending counts. Hidden BankAccounts are omitted from net worth, Budget scope, and Goals.
 
-**V1 does not ship:** native apps; receipt OCR / retail-sync ingestion (tabs may exist empty); credit bureau if unwired; push/SMS/email bill reminders; household multi-user editing or Shared tags; brokerage trading or tax lots; Advice; AI Assistant; Weekly Recap; budget rollover; paid Stripe Prices or Checkout; payment methods; Stripe Connect; auto-pairing Transfers across currencies; crypto / unofficial currency totals; remittance and tax calculators (Remessa Online / Wise, IOF, pro-labore, INSS, IRRF); spreadsheet or CSV import of history or opening balances; payroll audit; moving money or paying bills (the plan only projects).
+**V1 does not ship:** native apps; receipt OCR / retail-sync ingestion (tabs may exist empty); credit bureau if unwired; push/SMS/email bill reminders; invites by email, more permission levels, or planned amounts per person; brokerage trading or tax lots; Advice; AI Assistant; Weekly Recap; budget rollover; paid Stripe Prices or Checkout; payment methods; Stripe Connect; auto-pairing Transfers across currencies; crypto / unofficial currency totals; remittance and tax calculators (Remessa Online / Wise, IOF, pro-labore, INSS, IRRF); spreadsheet or CSV import of history or opening balances; payroll audit; moving money or paying bills (the plan only projects).
 
 **Open:** public launch audience beyond the founder; a later paid Product.
 
@@ -66,7 +66,7 @@ Specs and sample UI copy (`CONTEXT.md`, `docs/01_PRD.md` through `docs/07_IMPLEM
 ## Product Principles
 
 1. Glance first. Status is a chart, a bar, or a number on a card, not a row you have to read.
-2. One person's money, one login. Do not design V1 as if a household is already sharing the books.
+2. One set of books per household. Someone on their own never sees a household control outside Settings; Person controls show up once there are two people.
 3. Banks come in through Plaid. Manual BankAccounts fill net worth; they are not a second product.
 4. Never ship a spreadsheet. If a screen wants a grid, the screen is wrong.
 5. Do not recompute the month from the whole ledger on the client. Feeds paginate; charts read snapshots and rollups.

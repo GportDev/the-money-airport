@@ -11,6 +11,8 @@ The schema supports a widget dashboard (snapshots, rollups, goals, recurring) �
 ```
 User (BetterAuth)
  ├── 1:1 → Billing (Stripe Customer + Subscription)
+ ├── 1:N → HouseholdPerson (people Transactions are marked to; may link a Member's login)
+ │         └── 1:N → HouseholdInvite
  ├── 1:N → PlaidItem (bank connections)
  │         └── 1:N → BankAccount
  ├── 1:N → BankAccount (Plaid or manual)
@@ -53,6 +55,45 @@ Managed by BetterAuth. Do not modify directly. BetterAuth creates these tables a
 - `account` — id, userId, providerId, providerAccountId, ...
 
 > **Note:** BetterAuth's `account` table is for OAuth providers (Google, etc.), NOT bank accounts. Bank accounts use `bank_account` below.
+
+---
+
+### Whose rows are whose
+
+`user_id` on every household table is the **Owner** of the books, never the Member who made the change. A Member's login resolves to the Owner through `household_person`. The Member's own rows keep their own `user_id` and are not read while they are in a household. Two things follow the login instead: `billing`, and `dashboard_widgets` in `user_settings`.
+
+---
+
+### `household_person`
+
+Someone Transactions can be marked to. The Owner's own row is made the first time the household is read.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `id` | `uuid` | PK, default `gen_random_uuid()` |
+| `user_id` | `text` | FK → user.id, ON DELETE CASCADE, NOT NULL. The Owner of the books |
+| `name` | `text` | NOT NULL, 1-50 characters |
+| `login_user_id` | `text` | FK → user.id, ON DELETE SET NULL, nullable. The Owner's own id, a Member's id, or null for no login |
+| `created_at` | `timestamp` | default `now()` |
+
+**Indexes:** unique `(user_id, lower(name))`; unique `(user_id, login_user_id)`; unique `(login_user_id)` where it differs from `user_id`, so a login is a Member of one household at most.
+
+---
+
+### `household_invite`
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `id` | `uuid` | PK, default `gen_random_uuid()` |
+| `user_id` | `text` | FK → user.id, ON DELETE CASCADE, NOT NULL. The Owner |
+| `person_id` | `uuid` | FK → household_person.id, ON DELETE CASCADE, NOT NULL |
+| `email` | `text` | NOT NULL, lower case. The only email that can accept |
+| `token_hash` | `text` | UNIQUE, NOT NULL. SHA-256 of the token in the link; the token is never stored |
+| `expires_at` | `timestamp` | NOT NULL, 7 days after it is made |
+| `accepted_at` / `cancelled_at` | `timestamp` | nullable. Open while both are null |
+| `created_at` | `timestamp` | default `now()` |
+
+**Indexes:** `(user_id)`, `(email)`; unique `(person_id)` while open.
 
 ---
 
@@ -113,6 +154,7 @@ Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand
 | `fixed_payment` | `integer` | Cents, nullable — used when `payment_rule = fixed` |
 | `pay_ahead_days` | `integer` | 0-10, default 0 — credit only. Days before the due date the plan pays the card (CONTEXT: Pay ahead) |
 | `overridden_fields` | `text[]` | Card-term columns and `name` the User set by hand; Plaid syncs skip them |
+| `usual_person_id` | `uuid` | FK → household_person.id, ON DELETE SET NULL, nullable. New Transactions are marked to them; null = Shared |
 | `sort_order` | `integer` | Nullable. The User's drag order on the Credit Cards page; null sorts after ordered cards |
 | `last_synced_at` | `timestamptz` | |
 | `created_at` | `timestamptz` | default `now()` |
@@ -272,6 +314,7 @@ All transactions from all accounts + manual entries.
 | `bank_account_id` | `uuid` | FK → bank_account.id, nullable (null = manual, unassigned) |
 | `category_id` | `uuid` | FK → category.id, NOT NULL |
 | `group_id` | `uuid` | FK → category.id (an `is_group` row), ON DELETE SET NULL, nullable. When set, the row counts under it instead of `category_id` |
+| `person_id` | `uuid` | FK → household_person.id, ON DELETE SET NULL, nullable. Who it is marked to; null = Shared |
 | `split_parent_id` | `uuid` | FK → transaction.id, ON DELETE CASCADE, nullable; set on the extra parts of a split |
 | `plaid_transaction_id` | `text` | nullable (null = manual); unique per `(user_id, plaid_transaction_id)` |
 | `pending_transaction_id` | `text` | Plaid id of the pending row this posted row replaced |
