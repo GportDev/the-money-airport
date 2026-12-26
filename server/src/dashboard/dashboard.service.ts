@@ -65,7 +65,7 @@ export class DashboardService {
 			.limit(1);
 
 		const [budget, netWorth, spending, transactions, recurring] = await Promise.all([
-			visible.has("budget") ? this.budget(userId, year, month) : null,
+			visible.has("budget") ? this.budget(userId, year, month, person) : null,
 			visible.has("net_worth") ? this.netWorth(userId, netWorthRange) : null,
 			visible.has("spending") ? this.spending(userId, year, month, person) : null,
 			visible.has("transactions") ? this.recent(userId, person) : null,
@@ -133,17 +133,18 @@ export class DashboardService {
 	}
 
 	/** Expense groups of this month's Budget; `hasBudget` is false until something is planned. */
-	private async budget(userId: string, year: number, month: number) {
-		const result = await this.budgets.month(userId, year, month);
+	private async budget(userId: string, year: number, month: number, person: PersonFilter) {
+		const result = await this.budgets.month(userId, year, month, person);
 		const expenseGroups = result.groups.filter(
 			(group): group is typeof group & { key: BudgetGroupKey } => group.key !== "income",
 		);
 		return {
 			hasBudget: result.groups.some((group) => group.categories.length > 0),
-			groups: expenseGroups.map(({ key, planned, actual, remaining }) => ({
+			groups: expenseGroups.map(({ key, planned, actual, personActual, remaining }) => ({
 				key,
 				planned,
 				spent: actual,
+				...(personActual === undefined ? {} : { personSpent: personActual }),
 				remaining,
 			})),
 		};

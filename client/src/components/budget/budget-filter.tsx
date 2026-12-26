@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { Toolbar, ToolbarGroup } from "@/components/ui/toolbar";
 
@@ -12,14 +13,20 @@ export function parseBudgetFilter(value: string | null): BudgetFilter {
 	return value === "recurring" ? "recurring" : "all";
 }
 
-type Props = { value: BudgetFilter; onChange: (next: BudgetFilter) => void };
+type Props = {
+	value: BudgetFilter;
+	onChange: (next: BudgetFilter) => void;
+	/** Filters that only fit the current view. */
+	children?: ReactNode;
+};
 
-export function BudgetFilterToolbar({ value, onChange }: Props) {
+export function BudgetFilterToolbar({ value, onChange, children }: Props) {
 	return (
 		<Toolbar aria-label="Budget filters">
 			<ToolbarGroup>
 				<Segmented aria-label="Show" value={value} options={OPTIONS} onValueChange={onChange} />
 			</ToolbarGroup>
+			{children}
 		</Toolbar>
 	);
 }

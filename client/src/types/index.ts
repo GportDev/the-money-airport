@@ -254,7 +254,14 @@ export type Dashboard = {
 	widgets: DashboardWidget[];
 	budget: {
 		hasBudget: boolean;
-		groups: { key: BudgetGroupKey; planned: number; spent: number; remaining: number }[];
+		groups: {
+			key: BudgetGroupKey;
+			planned: number;
+			spent: number;
+			/** The picked person's part of `spent`, missing for everyone. */
+			personSpent?: number;
+			remaining: number;
+		}[];
 	} | null;
 	netWorth: {
 		range: NetWorthRange;
@@ -285,6 +292,8 @@ export type BudgetCategoryRow = {
 	group: BudgetMonthGroupKey;
 	planned: number;
 	actual: number;
+	/** The picked person's part of `actual`, missing for everyone. */
+	personActual?: number;
 	remaining: number;
 	percentUsed: number;
 };
@@ -293,6 +302,7 @@ export type BudgetGroupSummary = {
 	key: BudgetMonthGroupKey;
 	planned: number;
 	actual: number;
+	personActual?: number;
 	remaining: number;
 	categories: BudgetCategoryRow[];
 };

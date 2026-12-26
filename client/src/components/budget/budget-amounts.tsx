@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BudgetActual } from "@/components/budget/budget-actual";
 import { Amount } from "@/components/ui/amount";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
@@ -7,6 +8,8 @@ type Props = {
 	/** An amount, or a field that edits it. */
 	planned: ReactNode;
 	actual: number;
+	/** One person's part of `actual`, when the page shows a person. */
+	personActual?: number;
 	remaining: number;
 	/** Money short of plan that can still arrive: greyed, not flagged red. */
 	isAwaited: boolean;
@@ -18,6 +21,7 @@ type Props = {
 export function BudgetAmounts({
 	planned,
 	actual,
+	personActual,
 	remaining,
 	isAwaited,
 	currency,
@@ -33,7 +37,7 @@ export function BudgetAmounts({
 			)}
 		>
 			{planned}
-			<Amount className="text-muted-foreground">{formatMoney(actual, currency)}</Amount>
+			<BudgetActual actual={actual} personActual={personActual} currency={currency} />
 			<Amount
 				className={cn(remaining < 0 && (isAwaited ? "text-muted-foreground" : "text-negative"))}
 			>

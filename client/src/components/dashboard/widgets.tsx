@@ -99,26 +99,31 @@ function WidgetCard({
 	);
 }
 
+type WidgetBudgetGroup = NonNullable<Dashboard["budget"]>["groups"][number];
+
+/** Spent against the plan, or with a person picked, their part of what the household spent. */
+function groupProgress(group: WidgetBudgetGroup, hasBudget: boolean, currency: string) {
+	const spent = formatMoney(group.spent, currency);
+	if (group.personSpent !== undefined) {
+		return `${formatMoney(group.personSpent, currency)} of ${spent} household`;
+	}
+	return hasBudget ? `${spent} of ${formatMoney(group.planned, currency)}` : `${spent} spent`;
+}
+
 export function BudgetWidget({
 	budget,
 	currency,
 	month,
-	tag,
 }: {
 	budget: NonNullable<Dashboard["budget"]>;
 	currency: string;
 	month: string;
-	tag?: ReactNode;
 }) {
 	const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
 		new Date(`${month}-01T00:00:00Z`),
 	);
 	return (
-		<WidgetCard
-			id="budget"
-			tag={tag}
-			subtitle={<p className="text-xs text-muted-foreground">{monthName}</p>}
-		>
+		<WidgetCard id="budget" subtitle={<p className="text-xs text-muted-foreground">{monthName}</p>}>
 			<ul className="flex flex-col gap-4">
 				{budget.groups.map((group) => {
 					const over = budget.hasBudget && group.spent > group.planned;
@@ -127,9 +132,7 @@ export function BudgetWidget({
 							<div className="flex items-baseline justify-between gap-2">
 								<span>{BUDGET_GROUP_LABELS[group.key]}</span>
 								<Amount className="text-muted-foreground">
-									{budget.hasBudget
-										? `${formatMoney(group.spent, currency)} of ${formatMoney(group.planned, currency)}`
-										: `${formatMoney(group.spent, currency)} spent`}
+									{groupProgress(group, budget.hasBudget, currency)}
 								</Amount>
 							</div>
 							<BudgetProgress

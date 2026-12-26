@@ -1,8 +1,9 @@
 import { api } from "@/api/client";
 import type { Budget, BudgetMonth, PlanLineMonth } from "@/types";
 
-export function getBudgetMonth(year: number, month: number) {
-	return api<BudgetMonth>(`/budgets?year=${year}&month=${month}`);
+export function getBudgetMonth(year: number, month: number, person?: string) {
+	const query = person ? `&person=${person}` : "";
+	return api<BudgetMonth>(`/budgets?year=${year}&month=${month}${query}`);
 }
 
 export function saveBudget(body: { categoryId: string; month: string; amount: number }) {

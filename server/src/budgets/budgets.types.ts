@@ -18,6 +18,11 @@ export type BudgetCategoryRow = {
 	group: BudgetGroupKey;
 	planned: number;
 	actual: number;
+	/**
+	 * The picked person's part of `actual`, missing for everyone. It can be negative when their
+	 * refunds outweigh their spending, so people plus Shared still add up.
+	 */
+	personActual?: number;
 	/** Income: actual − planned. Expense: planned − actual. */
 	remaining: number;
 	/** actual / planned as a 0-1+ ratio; 0 when nothing is planned. */
@@ -29,6 +34,7 @@ export type BudgetGroupSummary = {
 	planned: number;
 	/** Every Category in the group, planned or not, so it matches the Dashboard widget. */
 	actual: number;
+	personActual?: number;
 	remaining: number;
 	/** Planned Categories only. */
 	categories: BudgetCategoryRow[];

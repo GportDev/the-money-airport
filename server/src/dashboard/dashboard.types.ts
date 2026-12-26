@@ -14,7 +14,14 @@ export type DashboardPayload = {
 	widgets: DashboardWidget[];
 	budget: {
 		hasBudget: boolean;
-		groups: { key: BudgetGroupKey; planned: number; spent: number; remaining: number }[];
+		groups: {
+			key: BudgetGroupKey;
+			planned: number;
+			spent: number;
+			/** The picked person's part of `spent`, missing for everyone. */
+			personSpent?: number;
+			remaining: number;
+		}[];
 	} | null;
 	netWorth: {
 		range: NetWorthRange;

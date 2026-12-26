@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
-import { BudgetColumnLabels } from "@/components/budget/budget-column-labels";
 import { BudgetFilterToolbar, parseBudgetFilter } from "@/components/budget/budget-filter";
 import { BudgetGroups } from "@/components/budget/budget-groups";
 import { BudgetSettingsMenu } from "@/components/budget/budget-settings-menu";
@@ -15,6 +14,7 @@ import { RecurringLines } from "@/components/budget/recurring-lines";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AddPlanLineDrawer } from "@/components/drawers/add-plan-line-drawer";
 import { PlanLineDrawer } from "@/components/drawers/plan-line-drawer";
+import { PersonPicker } from "@/components/household/person-picker";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import {
 	useSaveBudget,
 } from "@/hooks/use-budgets";
 import { useUpdateSettings } from "@/hooks/use-dashboard";
+import { usePersonView } from "@/hooks/use-person-view";
 import { useRecurringCandidates } from "@/hooks/use-recurring";
 import { useSettings } from "@/hooks/use-settings";
 import { hasNoPlans } from "@/lib/budget";
@@ -36,7 +37,8 @@ export function BudgetPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { year, month } = parseMonth(searchParams.get("month"));
 	const filter = parseBudgetFilter(searchParams.get("filter"));
-	const budget = useBudgetMonth(year, month);
+	const view = usePersonView();
+	const budget = useBudgetMonth(year, month, view.person);
 	const lines = useBudgetLines(year, month);
 	const settings = useSettings();
 	const updateSettings = useUpdateSettings();
@@ -128,7 +130,9 @@ export function BudgetPage() {
 						else params.delete("filter");
 					})
 				}
-			/>
+			>
+				{filter === "recurring" ? null : <PersonPicker view={view} />}
+			</BudgetFilterToolbar>
 
 			{budget.isError ? (
 				<QueryError
@@ -164,10 +168,10 @@ export function BudgetPage() {
 							onCopyPrevious={() => setCopyConfirmOpen(true)}
 						/>
 					) : null}
-					<BudgetColumnLabels />
 					<BudgetGroups
 						budget={data}
 						lines={monthLines}
+						personName={view.person ? view.name : undefined}
 						onOpen={setOpenCategory}
 						onSavePlanned={onSavePlanned}
 					/>
@@ -198,6 +202,7 @@ export function BudgetPage() {
 					category={openCategory}
 					year={year}
 					month={month}
+					person={view.person}
 					onClose={() => setOpenCategory(null)}
 				/>
 			) : null}

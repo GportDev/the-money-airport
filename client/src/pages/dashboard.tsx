@@ -138,12 +138,7 @@ function Widgets({
 		switch (widget.id) {
 			case "budget":
 				return data.budget ? (
-					<BudgetWidget
-						budget={data.budget}
-						currency={currency}
-						month={data.month}
-						tag={householdTag}
-					/>
+					<BudgetWidget budget={data.budget} currency={currency} month={data.month} />
 				) : null;
 			case "net_worth":
 				return data.netWorth ? (

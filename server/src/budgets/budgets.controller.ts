@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 import { BooksOwner } from "../auth/books-owner.decorator";
+import { personParam } from "../household/person-filter";
 import { BudgetsService } from "./budgets.service";
 
 const MAX_PLANNED_CENTS = 2_000_000_000;
@@ -22,6 +23,7 @@ const amount = z.number().int().min(0).max(MAX_PLANNED_CENTS);
 const monthQuery = z.object({
 	year: z.coerce.number().int().min(1970).max(2100).optional(),
 	month: z.coerce.number().int().min(1).max(12).optional(),
+	person: personParam,
 });
 
 const createBody = z.object({ categoryId: z.string().uuid(), month: monthStart, amount });
@@ -43,8 +45,12 @@ export class BudgetsController {
 	@Get()
 	async month(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const now = new Date();
-		const { year = now.getUTCFullYear(), month = now.getUTCMonth() + 1 } = parse(monthQuery, query);
-		return { data: await this.budgets.month(owner.id, year, month) };
+		const {
+			year = now.getUTCFullYear(),
+			month = now.getUTCMonth() + 1,
+			person,
+		} = parse(monthQuery, query);
+		return { data: await this.budgets.month(owner.id, year, month, person) };
 	}
 
 	@Post()
