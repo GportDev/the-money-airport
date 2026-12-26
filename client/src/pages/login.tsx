@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { authClient } from "@/auth/auth-client";
-import { safeNextPath } from "@/auth/safe-next-path";
+import { safeNextPath, withNext } from "@/auth/safe-next-path";
 import { useOAuthErrorToast } from "@/auth/use-oauth-error-toast";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { BrandLockup } from "@/components/brand/brand-lockup";
@@ -68,7 +68,10 @@ export function LoginPage() {
 					</form>
 					<GoogleSignInButton next={next} />
 					<p className="mt-4 text-sm text-muted-foreground">
-						<Link className="text-foreground underline hover:text-primary" to="/signup">
+						<Link
+							className="text-foreground underline hover:text-primary"
+							to={withNext("/signup", next)}
+						>
 							Sign up
 						</Link>
 						{" · "}

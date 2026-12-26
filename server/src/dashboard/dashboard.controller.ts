@@ -1,5 +1,6 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { DashboardService } from "./dashboard.service";
 
@@ -16,7 +17,11 @@ export class DashboardController {
 	constructor(private readonly dashboard: DashboardService) {}
 
 	@Get()
-	async get(@CurrentUser() user: { id: string; name: string }, @Query() query: unknown) {
+	async get(
+		@BooksOwner() owner: { id: string },
+		@CurrentUser() login: { id: string; name: string },
+		@Query() query: unknown,
+	) {
 		const parsed = dashboardQuery.safeParse(query);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
@@ -27,7 +32,8 @@ export class DashboardController {
 			: [now.getUTCFullYear(), now.getUTCMonth() + 1];
 		return {
 			data: await this.dashboard.get(
-				user,
+				owner.id,
+				login,
 				year ?? now.getUTCFullYear(),
 				month ?? now.getUTCMonth() + 1,
 				parsed.data.netWorthRange,

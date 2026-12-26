@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { ExportService } from "./export.service";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -33,7 +33,7 @@ export class ExportController {
 
 	@Get("transactions")
 	async transactions(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Query() query: unknown,
 		@Res({ passthrough: true }) res: Response,
 	) {
@@ -45,13 +45,13 @@ export class ExportController {
 		return sendCsv(
 			res,
 			"transactions",
-			await this.exports.transactionsCsv(user.id, { dateFrom, dateTo }),
+			await this.exports.transactionsCsv(owner.id, { dateFrom, dateTo }),
 		);
 	}
 
 	@Get("accounts")
 	async accounts(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Query() query: unknown,
 		@Res({ passthrough: true }) res: Response,
 	) {
@@ -59,6 +59,6 @@ export class ExportController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return sendCsv(res, "accounts", await this.exports.accountsCsv(user.id));
+		return sendCsv(res, "accounts", await this.exports.accountsCsv(owner.id));
 	}
 }

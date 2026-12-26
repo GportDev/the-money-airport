@@ -11,7 +11,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { todayIso } from "../forecast/dates";
 import { RecurringService } from "./recurring.service";
 import { CADENCES } from "./recurring.types";
@@ -66,47 +66,47 @@ export class RecurringController {
 	constructor(private readonly recurring: RecurringService) {}
 
 	@Get()
-	async month(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async month(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const month = parse(monthQuery, query).month ?? todayIso().slice(0, 7);
-		return { data: await this.recurring.month(user.id, month) };
+		return { data: await this.recurring.month(owner.id, month) };
 	}
 
 	@Post()
-	async create(@CurrentUser() user: { id: string }, @Body() body: unknown) {
-		return { data: await this.recurring.create(user.id, parse(createBody, body)) };
+	async create(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
+		return { data: await this.recurring.create(owner.id, parse(createBody, body)) };
 	}
 
 	@Post("detect")
-	async detect(@CurrentUser() user: { id: string }) {
-		return { data: await this.recurring.detect(user.id) };
+	async detect(@BooksOwner() owner: { id: string }) {
+		return { data: await this.recurring.detect(owner.id) };
 	}
 
 	@Patch(":id")
 	async update(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.recurring.update(user.id, id, parse(updateBody, body)) };
+		return { data: await this.recurring.update(owner.id, id, parse(updateBody, body)) };
 	}
 
 	@Post(":id/mark-paid")
 	async markPaid(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
 		const { date } = parse(markPaidBody, body);
-		return { data: await this.recurring.markPaid(user.id, id, date) };
+		return { data: await this.recurring.markPaid(owner.id, id, date) };
 	}
 
 	@Post(":id/skip")
-	async skip(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.recurring.skip(user.id, id) };
+	async skip(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.recurring.skip(owner.id, id) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return this.recurring.remove(user.id, id);
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return this.recurring.remove(owner.id, id);
 	}
 }

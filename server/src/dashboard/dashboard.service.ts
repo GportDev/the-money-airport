@@ -45,33 +45,34 @@ export class DashboardService {
 	) {}
 
 	async get(
-		user: { id: string; name: string },
+		userId: string,
+		login: { id: string; name: string },
 		year: number,
 		month: number,
 		netWorthRange: NetWorthRange,
 	): Promise<DashboardPayload> {
-		const settings = await this.settings.get(user.id);
+		const settings = await this.settings.getFor(userId, login.id);
 		const visible = new Set<DashboardWidgetId>(
 			settings.dashboardWidgets.filter((widget) => widget.visible).map((widget) => widget.id),
 		);
 		const [accountRow] = await this.db
 			.select({ id: bankAccount.id })
 			.from(bankAccount)
-			.where(eq(bankAccount.userId, user.id))
+			.where(eq(bankAccount.userId, userId))
 			.limit(1);
 
 		const [budget, netWorth, spending, transactions, recurring] = await Promise.all([
-			visible.has("budget") ? this.budget(user.id, year, month) : null,
-			visible.has("net_worth") ? this.netWorth(user.id, netWorthRange) : null,
-			visible.has("spending") ? this.spending(user.id, year, month) : null,
-			visible.has("transactions") ? this.recent(user.id) : null,
-			visible.has("recurring") ? this.recurring.upcoming(user.id, UPCOMING_RECURRING) : null,
+			visible.has("budget") ? this.budget(userId, year, month) : null,
+			visible.has("net_worth") ? this.netWorth(userId, netWorthRange) : null,
+			visible.has("spending") ? this.spending(userId, year, month) : null,
+			visible.has("transactions") ? this.recent(userId) : null,
+			visible.has("recurring") ? this.recurring.upcoming(userId, UPCOMING_RECURRING) : null,
 		]);
 
 		return {
 			month: `${year}-${pad(month)}`,
 			baseCurrency: settings.currency,
-			greetingName: user.name.trim().split(/\s+/)[0] ?? "",
+			greetingName: login.name.trim().split(/\s+/)[0] ?? "",
 			hasAccounts: Boolean(accountRow),
 			widgets: settings.dashboardWidgets,
 			budget,

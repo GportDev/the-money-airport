@@ -10,7 +10,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { PlanLinesService } from "./plan-lines.service";
 
 const yearMonth = z.object({
@@ -31,28 +31,28 @@ export class PlanLinesController {
 	constructor(private readonly lines: PlanLinesService) {}
 
 	@Get()
-	async month(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async month(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const { year, month } = parse(yearMonth, query);
-		return { data: await this.lines.month(user.id, year, month) };
+		return { data: await this.lines.month(owner.id, year, month) };
 	}
 
 	@Post(":id/paid")
 	async markPaid(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
 		const { year, month } = parse(yearMonth, body);
-		return { data: await this.lines.markPaid(user.id, id, year, month) };
+		return { data: await this.lines.markPaid(owner.id, id, year, month) };
 	}
 
 	@Delete(":id/paid")
 	async unmarkPaid(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query() query: unknown,
 	) {
 		const { year, month } = parse(yearMonth, query);
-		return { data: await this.lines.unmarkPaid(user.id, id, year, month) };
+		return { data: await this.lines.unmarkPaid(owner.id, id, year, month) };
 	}
 }

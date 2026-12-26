@@ -9,7 +9,7 @@ import {
 	Post,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { TransactionRulesService } from "./transaction-rules.service";
 
 const ruleBody = z.object({
@@ -23,21 +23,21 @@ export class TransactionRulesController {
 	constructor(private readonly rules: TransactionRulesService) {}
 
 	@Get()
-	async list(@CurrentUser() user: { id: string }) {
-		return { data: await this.rules.list(user.id) };
+	async list(@BooksOwner() owner: { id: string }) {
+		return { data: await this.rules.list(owner.id) };
 	}
 
 	@Post()
-	async save(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async save(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = ruleBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.rules.save(user.id, parsed.data) };
+		return { data: await this.rules.save(owner.id, parsed.data) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.rules.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.rules.remove(owner.id, id) };
 	}
 }

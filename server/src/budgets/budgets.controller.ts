@@ -11,7 +11,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { BudgetsService } from "./budgets.service";
 
 const MAX_PLANNED_CENTS = 2_000_000_000;
@@ -41,34 +41,34 @@ export class BudgetsController {
 	constructor(private readonly budgets: BudgetsService) {}
 
 	@Get()
-	async month(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async month(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const now = new Date();
 		const { year = now.getUTCFullYear(), month = now.getUTCMonth() + 1 } = parse(monthQuery, query);
-		return { data: await this.budgets.month(user.id, year, month) };
+		return { data: await this.budgets.month(owner.id, year, month) };
 	}
 
 	@Post()
-	async create(@CurrentUser() user: { id: string }, @Body() body: unknown) {
-		return { data: await this.budgets.upsert(user.id, parse(createBody, body)) };
+	async create(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
+		return { data: await this.budgets.upsert(owner.id, parse(createBody, body)) };
 	}
 
 	@Post("copy-previous")
-	async copyPrevious(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async copyPrevious(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const { targetMonth } = parse(copyBody, body);
-		return { data: await this.budgets.copyPrevious(user.id, targetMonth) };
+		return { data: await this.budgets.copyPrevious(owner.id, targetMonth) };
 	}
 
 	@Patch(":id")
 	async update(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.budgets.update(user.id, id, parse(updateBody, body).amount) };
+		return { data: await this.budgets.update(owner.id, id, parse(updateBody, body).amount) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.budgets.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.budgets.remove(owner.id, id) };
 	}
 }

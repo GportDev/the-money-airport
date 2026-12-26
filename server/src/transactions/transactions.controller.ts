@@ -12,7 +12,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
 import { TransactionRefundsService } from "./transaction-refunds.service";
 import { TransactionSplitsService } from "./transaction-splits.service";
@@ -112,13 +112,13 @@ export class TransactionsController {
 	) {}
 
 	@Get()
-	async list(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async list(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const parsed = listQuery.safeParse(query);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
 		const { accountId, categoryId, countedIn, grouped, pending, search, ...rest } = parsed.data;
-		return this.transactions.list(user.id, {
+		return this.transactions.list(owner.id, {
 			...rest,
 			search: search || undefined,
 			accountIds: accountId,
@@ -131,14 +131,14 @@ export class TransactionsController {
 
 	// Declared before ":id" so Nest does not read "bulk-categorize" as an id.
 	@Patch("bulk-categorize")
-	async bulkCategorize(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async bulkCategorize(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = bulkBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
 		return {
 			data: await this.transactions.bulkCategorize(
-				user.id,
+				owner.id,
 				parsed.data.transactionIds,
 				parsed.data.categoryId,
 			),
@@ -146,14 +146,14 @@ export class TransactionsController {
 	}
 
 	@Patch("bulk-group")
-	async bulkGroup(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async bulkGroup(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = bulkGroupBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
 		return {
 			data: await this.transactions.bulkGroup(
-				user.id,
+				owner.id,
 				parsed.data.transactionIds,
 				parsed.data.groupId,
 			),
@@ -161,14 +161,14 @@ export class TransactionsController {
 	}
 
 	@Patch("bulk-person")
-	async bulkPerson(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async bulkPerson(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = bulkPersonBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
 		return {
 			data: await this.transactions.bulkPerson(
-				user.id,
+				owner.id,
 				parsed.data.transactionIds,
 				parsed.data.personId,
 			),
@@ -176,27 +176,27 @@ export class TransactionsController {
 	}
 
 	@Get("merchants")
-	async merchantList(@CurrentUser() user: { id: string }) {
-		return { data: await this.merchants.list(user.id) };
+	async merchantList(@BooksOwner() owner: { id: string }) {
+		return { data: await this.merchants.list(owner.id) };
 	}
 
 	@Get(":id")
-	async get(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.transactions.get(user.id, id) };
+	async get(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.transactions.get(owner.id, id) };
 	}
 
 	@Post()
-	async create(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async create(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = createBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.transactions.create(user.id, parsed.data) };
+		return { data: await this.transactions.create(owner.id, parsed.data) };
 	}
 
 	@Patch(":id")
 	async update(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -204,12 +204,12 @@ export class TransactionsController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.transactions.update(user.id, id, parsed.data) };
+		return { data: await this.transactions.update(owner.id, id, parsed.data) };
 	}
 
 	@Put(":id/split")
 	async split(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -217,28 +217,28 @@ export class TransactionsController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		const parentId = await this.splits.split(user.id, id, parsed.data.parts);
-		return { data: await this.transactions.get(user.id, parentId) };
+		const parentId = await this.splits.split(owner.id, id, parsed.data.parts);
+		return { data: await this.transactions.get(owner.id, parentId) };
 	}
 
 	@Delete(":id/split")
-	async unsplit(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		const parentId = await this.splits.unsplit(user.id, id);
-		return { data: await this.transactions.get(user.id, parentId) };
+	async unsplit(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		const parentId = await this.splits.unsplit(owner.id, id);
+		return { data: await this.transactions.get(owner.id, parentId) };
 	}
 
 	@Get(":id/refund-candidates")
 	async refundCandidates(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 	) {
-		const ids = await this.refunds.candidateIds(user.id, id);
-		return { data: await this.transactions.itemsByIds(user.id, ids) };
+		const ids = await this.refunds.candidateIds(owner.id, id);
+		return { data: await this.transactions.itemsByIds(owner.id, ids) };
 	}
 
 	@Put(":id/refund")
 	async linkRefund(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -246,22 +246,22 @@ export class TransactionsController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		await this.refunds.link(user.id, id, parsed.data.originalId);
-		return { data: await this.transactions.get(user.id, id) };
+		await this.refunds.link(owner.id, id, parsed.data.originalId);
+		return { data: await this.transactions.get(owner.id, id) };
 	}
 
 	@Get(":id/transfer-candidates")
 	async transferCandidates(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 	) {
-		const ids = await this.transfers.candidateIds(user.id, id);
-		return { data: await this.transactions.itemsByIds(user.id, ids) };
+		const ids = await this.transfers.candidateIds(owner.id, id);
+		return { data: await this.transactions.itemsByIds(owner.id, ids) };
 	}
 
 	@Post(":id/link-transfer")
 	async linkTransfer(
-		@CurrentUser() user: { id: string },
+		@BooksOwner() owner: { id: string },
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
@@ -269,18 +269,18 @@ export class TransactionsController {
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		await this.transfers.link(user.id, id, parsed.data.otherId);
-		return { data: await this.transactions.get(user.id, id) };
+		await this.transfers.link(owner.id, id, parsed.data.otherId);
+		return { data: await this.transactions.get(owner.id, id) };
 	}
 
 	@Delete(":id/refund")
-	async unlinkRefund(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		await this.refunds.unlink(user.id, id);
-		return { data: await this.transactions.get(user.id, id) };
+	async unlinkRefund(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		await this.refunds.unlink(owner.id, id);
+		return { data: await this.transactions.get(owner.id, id) };
 	}
 
 	@Delete(":id")
-	async remove(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.transactions.remove(user.id, id) };
+	async remove(@BooksOwner() owner: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.transactions.remove(owner.id, id) };
 	}
 }

@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addPerson, deletePerson, getHousehold, renamePerson } from "@/api/household";
+import {
+	addPerson,
+	cancelInvite,
+	deletePerson,
+	getHousehold,
+	invitePerson,
+	leaveHousehold,
+	removeAccess,
+	renamePerson,
+} from "@/api/household";
 import { invalidateLedger } from "@/lib/invalidate";
 import type { HouseholdPerson } from "@/types/household";
 
@@ -11,6 +20,11 @@ export function useHousehold() {
 		queryFn: getHousehold,
 		staleTime: 30 * 60 * 1000,
 	});
+}
+
+/** True in someone else's books, where the Owner-only controls are hidden. */
+export function useIsMember() {
+	return useHousehold().data?.role === "member";
 }
 
 /** The people to choose from. Empty while the User is alone, which hides every Person control. */
@@ -44,4 +58,23 @@ export function useRenamePerson() {
 
 export function useDeletePerson() {
 	return useHouseholdMutation((id: string) => deletePerson(id));
+}
+
+export function useInvitePerson() {
+	return useHouseholdMutation(({ id, email }: { id: string; email: string }) =>
+		invitePerson(id, email),
+	);
+}
+
+export function useCancelInvite() {
+	return useHouseholdMutation((id: string) => cancelInvite(id));
+}
+
+export function useRemoveAccess() {
+	return useHouseholdMutation((id: string) => removeAccess(id));
+}
+
+/** Nothing is refetched: the page reloads into the login's own books. */
+export function useLeaveHousehold() {
+	return useMutation({ mutationFn: leaveHousehold });
 }

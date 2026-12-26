@@ -1,6 +1,7 @@
 import { reconnectItem } from "@/api/plaid";
 import { ConnectPlaidButton } from "@/components/accounts/connect-plaid-button";
 import { Button } from "@/components/ui/button";
+import { useIsMember } from "@/hooks/use-household";
 import type { BankAccount } from "@/types";
 
 export type AccountActionHandlers = {
@@ -11,9 +12,13 @@ export type AccountActionHandlers = {
 
 type Props = AccountActionHandlers & { account: BankAccount };
 
-/** Delete (manual), Disconnect (Plaid), and the Reconnect paths for a broken Plaid Item. */
+/**
+ * Delete (manual), and for the Owner of the books, Disconnect (Plaid) and the Reconnect paths for a
+ * broken Plaid Item.
+ */
 export function AccountActions({ account, onDelete, onDisconnect, onReconnected }: Props) {
-	const itemId = account.plaidItemId;
+	const isMember = useIsMember();
+	const itemId = isMember ? null : account.plaidItemId;
 	return (
 		<div className="flex flex-wrap gap-2 px-4">
 			{account.source === "manual" && onDelete ? (
@@ -21,7 +26,7 @@ export function AccountActions({ account, onDelete, onDisconnect, onReconnected 
 					Delete
 				</Button>
 			) : null}
-			{account.source === "plaid" && onDisconnect ? (
+			{itemId && onDisconnect ? (
 				<Button variant="danger-outline" size="sm" type="button" onClick={onDisconnect}>
 					Disconnect
 				</Button>

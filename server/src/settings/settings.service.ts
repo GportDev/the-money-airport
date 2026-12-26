@@ -55,6 +55,22 @@ export class SettingsService {
 		};
 	}
 
+	/** The household's settings with the login's own Dashboard widget layout. */
+	async getFor(ownerId: string, loginId: string): Promise<UserSettingsDto> {
+		const household = await this.get(ownerId);
+		if (ownerId === loginId) return household;
+		const { dashboardWidgets } = await this.get(loginId);
+		return { ...household, dashboardWidgets };
+	}
+
+	/** The widget layout is saved for the login alone; everything else belongs to the household. */
+	async updateFor(ownerId: string, loginId: string, patch: UserSettingsPatch) {
+		const { dashboardWidgets, ...household } = patch;
+		if (dashboardWidgets) await this.update(loginId, { dashboardWidgets });
+		if (Object.keys(household).length > 0) await this.update(ownerId, household);
+		return this.getFor(ownerId, loginId);
+	}
+
 	async update(userId: string, patch: UserSettingsPatch): Promise<UserSettingsDto> {
 		const existing = await this.row(userId);
 		await this.db

@@ -9,7 +9,8 @@ import {
 	Post,
 } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
+import { OwnerOnly } from "../auth/owner-only.decorator";
 import { Public } from "../auth/public.decorator";
 import { PlaidService } from "./plaid.service";
 
@@ -35,26 +36,28 @@ const linkTokenBody = z.object({
 export class PlaidController {
 	constructor(private readonly plaid: PlaidService) {}
 
+	@OwnerOnly()
 	@Post("create-link-token")
 	@HttpCode(200)
-	async createLinkToken(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async createLinkToken(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = linkTokenBody.safeParse(body ?? {});
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
-		return { data: await this.plaid.createLinkToken(user.id, parsed.data.itemId) };
+		return { data: await this.plaid.createLinkToken(owner.id, parsed.data.itemId) };
 	}
 
+	@OwnerOnly()
 	@Post("exchange-token")
 	@HttpCode(200)
-	async exchange(@CurrentUser() user: { id: string }, @Body() body: unknown) {
+	async exchange(@BooksOwner() owner: { id: string }, @Body() body: unknown) {
 		const parsed = exchangeBody.safeParse(body);
 		if (!parsed.success) {
 			throw new BadRequestException(parsed.error.message);
 		}
 		return {
 			data: await this.plaid.exchange(
-				user.id,
+				owner.id,
 				parsed.data.publicToken,
 				parsed.data.metadata?.institution?.name,
 			),
@@ -63,26 +66,28 @@ export class PlaidController {
 
 	@Post("sync-all")
 	@HttpCode(200)
-	async syncAll(@CurrentUser() user: { id: string }) {
-		return { data: await this.plaid.syncAll(user.id) };
+	async syncAll(@BooksOwner() owner: { id: string }) {
+		return { data: await this.plaid.syncAll(owner.id) };
 	}
 
 	@Post("sync/:itemId")
 	@HttpCode(200)
-	async syncItem(@CurrentUser() user: { id: string }, @Param("itemId") itemId: string) {
-		return { data: await this.plaid.syncItem(user.id, itemId) };
+	async syncItem(@BooksOwner() owner: { id: string }, @Param("itemId") itemId: string) {
+		return { data: await this.plaid.syncItem(owner.id, itemId) };
 	}
 
+	@OwnerOnly()
 	@Delete("items/:itemId")
 	@HttpCode(200)
-	async disconnect(@CurrentUser() user: { id: string }, @Param("itemId") itemId: string) {
-		return { data: await this.plaid.disconnect(user.id, itemId) };
+	async disconnect(@BooksOwner() owner: { id: string }, @Param("itemId") itemId: string) {
+		return { data: await this.plaid.disconnect(owner.id, itemId) };
 	}
 
+	@OwnerOnly()
 	@Post("items/:itemId/reconnect")
 	@HttpCode(200)
-	async reconnect(@CurrentUser() user: { id: string }, @Param("itemId") itemId: string) {
-		return { data: await this.plaid.reconnect(user.id, itemId) };
+	async reconnect(@BooksOwner() owner: { id: string }, @Param("itemId") itemId: string) {
+		return { data: await this.plaid.reconnect(owner.id, itemId) };
 	}
 
 	@Public()

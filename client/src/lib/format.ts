@@ -50,6 +50,13 @@ export function formatLongDate(isoDate: string) {
 	}).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+/** "Jan 1" for a timestamp, in the User's own timezone. */
+export function formatDay(timestamp: string) {
+	return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(
+		new Date(timestamp),
+	);
+}
+
 /** "Wed, Nov 12" for a YYYY-MM-DD chart point; other labels pass through unchanged. */
 export function formatChartDate(label: string) {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(label)) return label;

@@ -1,47 +1,33 @@
-import { Trash2 } from "lucide-react";
-import { useState } from "react";
-import { DeletePersonDialog } from "@/components/settings/delete-person-dialog";
+import { DeletePersonButton } from "@/components/settings/delete-person-button";
+import { PersonAccess } from "@/components/settings/person-access";
+import { PersonName } from "@/components/settings/person-name";
+import { PersonTags } from "@/components/settings/person-tags";
 import { ProfileAvatar } from "@/components/settings/profile-avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { InlineText } from "@/components/ui/inline-text";
-import { useRenamePerson } from "@/hooks/use-household";
-import { errorText } from "@/lib/error-text";
 import type { HouseholdPerson } from "@/types/household";
 
-export function HouseholdPersonRow({ person }: { person: HouseholdPerson }) {
-	const rename = useRenamePerson();
-	const [isDeleting, setDeleting] = useState(false);
+type Props = {
+	person: HouseholdPerson;
+	/** Someone besides the Owner has a login. */
+	isShared: boolean;
+	/** Only the Owner changes people and access. */
+	canManage: boolean;
+};
 
-	async function saveName(name: string) {
-		try {
-			await rename.mutateAsync({ id: person.id, name });
-		} catch (error) {
-			throw new Error(errorText(error, "Could not save the name"));
-		}
-	}
-
+export function HouseholdPersonRow({ person, isShared, canManage }: Props) {
 	return (
-		<li className="flex items-center gap-3 py-2">
-			<ProfileAvatar name={person.name} className="size-8 text-xs" />
-			<div className="min-w-0 flex-1">
-				<InlineText aria-label={`Name of ${person.name}`} value={person.name} onCommit={saveName} />
+		<li aria-label={person.name} className="flex flex-col gap-2 py-2">
+			<div className="flex items-center gap-3">
+				<ProfileAvatar name={person.name} className="size-8 text-xs" />
+				<div className="min-w-0 flex-1">
+					<PersonName person={person} canManage={canManage} />
+					{person.email && isShared ? (
+						<p className="truncate px-2 text-xs text-muted-foreground">{person.email}</p>
+					) : null}
+				</div>
+				<PersonTags person={person} isShared={isShared} />
+				{canManage && !person.hasLogin ? <DeletePersonButton person={person} /> : null}
 			</div>
-			{person.isYou ? <Badge>You</Badge> : null}
-			{person.isOwner ? null : (
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label={`Delete ${person.name}`}
-					className="text-muted-foreground hover:text-negative"
-					onClick={() => setDeleting(true)}
-				>
-					<Trash2 aria-hidden className="size-4" />
-				</Button>
-			)}
-			{isDeleting ? (
-				<DeletePersonDialog person={person} onClose={() => setDeleting(false)} />
-			) : null}
+			{canManage && !person.isOwner ? <PersonAccess person={person} /> : null}
 		</li>
 	);
 }

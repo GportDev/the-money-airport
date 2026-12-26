@@ -1,10 +1,9 @@
-import { Landmark, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
-import { ConnectPlaidButton } from "@/components/accounts/connect-plaid-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CustomizeDrawer } from "@/components/dashboard/customize-drawer";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
+import { NoAccounts } from "@/components/dashboard/no-accounts";
 import {
 	BudgetWidget,
 	NetWorthWidget,
@@ -15,7 +14,6 @@ import {
 import { TransactionDrawer } from "@/components/drawers/transaction-drawer";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { QueryError } from "@/components/ui/query-error";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -192,19 +190,4 @@ const STAGGER_MAX_STEPS = 5;
 
 function staggerDelay(index: number) {
 	return Math.min(index, STAGGER_MAX_STEPS) * STAGGER_STEP_MS;
-}
-
-function NoAccounts() {
-	return (
-		<EmptyState
-			icon={Landmark}
-			title="Connect an account"
-			description="Link a bank to see your budget, spending, and net worth here."
-			action={<ConnectPlaidButton onDone={() => undefined} label="Connect an account" />}
-		>
-			<Link to="/accounts" className="text-sm underline hover:text-primary">
-				Or add a manual account
-			</Link>
-		</EmptyState>
-	);
 }

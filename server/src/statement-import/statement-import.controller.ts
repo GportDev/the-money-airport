@@ -9,7 +9,7 @@ import {
 	Post,
 } from "@nestjs/common";
 import type { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { commitBody, previewBody } from "./statement-import.schemas";
 import { StatementImportService } from "./statement-import.service";
 
@@ -29,25 +29,25 @@ export class StatementImportController {
 	@Post("accounts/:id/statement-import/preview")
 	@HttpCode(200)
 	async preview(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
 		const { file } = parse(previewBody, body);
-		return { data: await this.imports.preview(user.id, id, file) };
+		return { data: await this.imports.preview(owner.id, id, file) };
 	}
 
 	@Post("accounts/:id/statement-import")
 	async commit(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.imports.commit(user.id, id, parse(commitBody, body)) };
+		return { data: await this.imports.commit(owner.id, id, parse(commitBody, body)) };
 	}
 
 	@Delete("transactions/:id/not-on-statement")
-	async keep(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
-		return { data: await this.imports.keep(user.id, id) };
+	async keep(@BooksOwner() owner: User, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.imports.keep(owner.id, id) };
 	}
 }

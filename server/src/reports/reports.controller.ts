@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { daysBetween, isCalendarDate } from "./report-dates";
 import { ReportsService } from "./reports.service";
 
@@ -41,31 +41,31 @@ export class ReportsController {
 	constructor(private readonly reports: ReportsService) {}
 
 	@Get("spending-by-category")
-	async spendingByCategory(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.spendingByCategory(user.id, rangeOf(query)) };
+	async spendingByCategory(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.spendingByCategory(owner.id, rangeOf(query)) };
 	}
 
 	@Get("top-categories")
-	async topCategories(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async topCategories(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const range = rangeOf(query);
 		const { limit } = parse(topQuery, query);
-		return { data: await this.reports.topCategories(user.id, range, limit) };
+		return { data: await this.reports.topCategories(owner.id, range, limit) };
 	}
 
 	@Get("income-vs-expenses")
-	async incomeVsExpenses(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.incomeVsExpenses(user.id, rangeOf(query)) };
+	async incomeVsExpenses(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.incomeVsExpenses(owner.id, rangeOf(query)) };
 	}
 
 	@Get("cash-flow-trend")
-	async cashFlowTrend(@CurrentUser() user: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.cashFlowTrend(user.id, rangeOf(query)) };
+	async cashFlowTrend(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
+		return { data: await this.reports.cashFlowTrend(owner.id, rangeOf(query)) };
 	}
 
 	@Get("balance-history")
-	async balanceHistory(@CurrentUser() user: { id: string }, @Query() query: unknown) {
+	async balanceHistory(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
 		const range = rangeOf(query);
 		const { accountId } = parse(balanceQuery, query);
-		return { data: await this.reports.balanceHistory(user.id, range, accountId) };
+		return { data: await this.reports.balanceHistory(owner.id, range, accountId) };
 	}
 }

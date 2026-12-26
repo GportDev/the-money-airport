@@ -10,7 +10,7 @@ import {
 	Query,
 } from "@nestjs/common";
 import type { z } from "zod";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { BooksOwner } from "../auth/books-owner.decorator";
 import { CardStatementsService } from "./card-statements.service";
 import {
 	amortizationQuery,
@@ -38,39 +38,39 @@ export class LiabilitiesController {
 
 	@Get(":id/statements")
 	async period(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query() query: unknown,
 	) {
 		const { periodEnd } = parse(statementQuery, query);
-		return { data: await this.statements.period(user.id, id, periodEnd) };
+		return { data: await this.statements.period(owner.id, id, periodEnd) };
 	}
 
 	@Post(":id/statements")
 	async createStatement(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.statements.create(user.id, id, parse(statementBody, body)) };
+		return { data: await this.statements.create(owner.id, id, parse(statementBody, body)) };
 	}
 
 	@Put(":id/loan-terms")
 	async loanTerms(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Body() body: unknown,
 	) {
-		return { data: await this.loans.upsert(user.id, id, parse(loanTermsBody, body)) };
+		return { data: await this.loans.upsert(owner.id, id, parse(loanTermsBody, body)) };
 	}
 
 	@Get(":id/amortization")
 	async amortization(
-		@CurrentUser() user: User,
+		@BooksOwner() owner: User,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query() query: unknown,
 	) {
 		const { extra } = parse(amortizationQuery, query);
-		return { data: await this.loans.amortization(user.id, id, extra) };
+		return { data: await this.loans.amortization(owner.id, id, extra) };
 	}
 }
