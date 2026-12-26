@@ -15,6 +15,7 @@ import { CategoryManagerDrawer } from "@/components/drawers/category-manager-dra
 import { RulesDrawer } from "@/components/drawers/rules-drawer";
 import { TransactionDrawer } from "@/components/drawers/transaction-drawer";
 import { PageHeader } from "@/components/layout/page-header";
+import { RetailSyncTab } from "@/components/retail/retail-sync-tab";
 import { FeedState } from "@/components/transactions/feed-state";
 import { NoMatchingTransactions } from "@/components/transactions/no-matching-transactions";
 import { NoTransactions } from "@/components/transactions/no-transactions";
@@ -234,11 +235,11 @@ export function TransactionsPage() {
 						/>
 					</FeedState>
 				</>
+			) : tab === "retail" ? (
+				<RetailSyncTab />
 			) : (
 				<p className="py-10 text-center text-sm text-muted-foreground">
-					{tab === "receipts"
-						? "Receipts are not available yet."
-						: "Retail Sync is not available yet."}
+					Receipts are not available yet.
 				</p>
 			)}
 

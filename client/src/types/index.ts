@@ -868,3 +868,126 @@ export type BetterCard = {
 	/** Estimated extra value in the Transaction's native cents; always > 0. */
 	extraValue: number;
 };
+
+export type RetailStore = "amazon" | "walmart" | "sams_club" | "home_depot" | "lowes";
+
+export type RetailSyncState = "never" | "syncing" | "synced" | "sign_in" | "failed";
+
+export type RetailAccount = {
+	id: string;
+	store: RetailStore;
+	label: string;
+	syncState: RetailSyncState;
+	syncError: string | null;
+	lastSyncedAt: string | null;
+};
+
+export type ChargeStatus = "applied" | "review" | "waiting" | "by_you" | "no_match" | "nothing";
+
+/** What a charge in review, or a waiting refund, needs next. */
+export type ChargeReason =
+	| "pick_transaction"
+	| "pick_items"
+	| "pick_category"
+	| "pick_part"
+	| "ready"
+	| "purchase";
+
+export type ItemCategorySource = "user" | "department" | "ai";
+
+export type RetailItem = {
+	id: string;
+	title: string;
+	department: string | null;
+	quantity: number;
+	/** Cents for the whole line, before tax. */
+	price: number;
+	tax: number | null;
+	category: TransactionCategory | null;
+	categorySource: ItemCategorySource | null;
+};
+
+export type ChargeSummary = {
+	id: string;
+	kind: "charge" | "refund";
+	/** Cents, always above 0. */
+	amount: number;
+	chargedOn: string;
+	cardLast4: string | null;
+	isStoreCredit: boolean;
+	status: ChargeStatus;
+	reason: ChargeReason | null;
+};
+
+export type RetailOrderListItem = {
+	id: string;
+	account: { id: string; store: RetailStore; label: string };
+	orderedOn: string;
+	currency: string;
+	total: number;
+	itemCount: number;
+	titles: string[];
+	status: ChargeStatus | null;
+	charges: ChargeSummary[];
+};
+
+export type RefundPart = { id: string; amount: number; category: TransactionCategory | null };
+
+export type ChargeDetail = ChargeSummary & {
+	/** The items it paid for, or gave back. Empty while that is unclear. */
+	itemIds: string[];
+	transaction: TransactionListItem | null;
+	/** Transactions that fit, when several do. */
+	candidates: TransactionListItem[];
+	/** For a refund: the purchase's parts it can be linked to. */
+	parts: RefundPart[];
+	/** The User changed the Transaction after Retail Sync set it, so it is left alone. */
+	isEdited: boolean;
+	canUndo: boolean;
+};
+
+export type RetailOrderDetail = Omit<RetailOrderListItem, "charges"> & {
+	orderNumber: string;
+	url: string;
+	tax: number | null;
+	shipping: number | null;
+	paidOtherwise: number;
+	items: RetailItem[];
+	charges: ChargeDetail[];
+};
+
+export type RetailOrderPage = {
+	data: RetailOrderListItem[];
+	meta: { nextCursor: string | null; limit: number };
+};
+
+export type ChargeApplyInput = {
+	transactionId?: string;
+	itemIds?: string[];
+	partId?: string;
+	/** Replace a Category, split, or refund link the User made by hand. */
+	replace?: boolean;
+};
+
+export type PurchasedItem = {
+	id: string;
+	title: string;
+	quantity: number;
+	/** Its share of the charge, tax included. */
+	amount: number;
+};
+
+export type PurchasePart = {
+	id: string;
+	amount: number;
+	category: TransactionCategory | null;
+	items: PurchasedItem[];
+};
+
+export type TransactionPurchase = {
+	store: RetailStore;
+	orders: { id: string; url: string; orderedOn: string }[];
+	parts: PurchasePart[];
+	/** Items whose part is gone, because the User split the Transaction again by hand. */
+	looseItems: PurchasedItem[];
+};

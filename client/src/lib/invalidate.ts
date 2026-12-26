@@ -12,6 +12,7 @@ export function invalidateLedger(client: QueryClient) {
 		client.invalidateQueries({ queryKey: ["investments"] }),
 		client.invalidateQueries({ queryKey: ["goals"] }),
 		client.invalidateQueries({ queryKey: ["forecast"] }),
+		client.invalidateQueries({ queryKey: ["retail"] }),
 	]);
 }
 

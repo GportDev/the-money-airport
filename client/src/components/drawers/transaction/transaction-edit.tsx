@@ -5,6 +5,7 @@ import {
 } from "@/components/drawers/transaction/transaction-actions";
 import { TransactionHeader } from "@/components/drawers/transaction/transaction-header";
 import { TransactionProperties } from "@/components/drawers/transaction/transaction-properties";
+import { TransactionPurchase } from "@/components/drawers/transaction/transaction-purchase";
 import { TransactionSimilar } from "@/components/drawers/transaction/transaction-similar";
 import { useAssignableFunds } from "@/components/transactions/assign-to-fund";
 import { LinkedTransfer } from "@/components/transactions/linked-transfer";
@@ -73,6 +74,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 			<LinkedTransfer transaction={transaction} />
 			<TransactionProperties transaction={transaction} onSaved={onSaved} />
 			<TransactionRefund transaction={transaction} onOpen={onOpenSimilar} />
+			<TransactionPurchase transaction={transaction} />
 			<TransactionActions
 				transaction={transaction}
 				panel={panel}
