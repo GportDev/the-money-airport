@@ -15,6 +15,7 @@ import { ForecastModule } from "./forecast/forecast.module";
 import { FxModule } from "./fx/fx.module";
 import { GoalsModule } from "./goals/goals.module";
 import { HealthModule } from "./health/health.module";
+import { HouseholdModule } from "./household/household.module";
 import { InstallmentsModule } from "./installments/installments.module";
 import { InvestmentsModule } from "./investments/investments.module";
 import { LiabilitiesModule } from "./liabilities/liabilities.module";
@@ -52,6 +53,7 @@ import { TransactionsModule } from "./transactions/transactions.module";
 		ForecastModule,
 		LiabilitiesModule,
 		CardBenefitsModule,
+		HouseholdModule,
 		ExportModule,
 		StatementImportModule,
 	],
