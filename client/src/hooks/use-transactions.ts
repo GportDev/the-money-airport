@@ -49,8 +49,10 @@ function useTransactionMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TRe
 			void client.invalidateQueries({ queryKey: ["budgets"] });
 			void client.invalidateQueries({ queryKey: ["reports"] });
 			void client.invalidateQueries({ queryKey: ["forecast"] });
-			// Only Settings shows how many Transactions each person has, so nothing refetches now.
+			// How many Transactions each person and BankAccount has only shows in Settings and in
+			// Accounts, which refetch when they open.
 			void client.invalidateQueries({ queryKey: ["household"], refetchType: "none" });
+			void client.invalidateQueries({ queryKey: ["accounts"], refetchType: "none" });
 		},
 	});
 }

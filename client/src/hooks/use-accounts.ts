@@ -4,6 +4,7 @@ import {
 	deleteAccount,
 	getAccounts,
 	getNetWorth,
+	markPastTransactions,
 	updateAccount,
 } from "@/api/accounts";
 import { invalidateLedger } from "@/lib/invalidate";
@@ -24,7 +25,7 @@ export function useNetWorth(range = "1m") {
 	});
 }
 
-function useAccountsMutation<TArgs>(fn: (args: TArgs) => Promise<unknown>) {
+function useAccountsMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: fn,
@@ -43,6 +44,10 @@ export function useUpdateAccount() {
 		({ id, ...body }: { id: string } & Parameters<typeof updateAccount>[1]) =>
 			updateAccount(id, body),
 	);
+}
+
+export function useMarkPast() {
+	return useAccountsMutation((id: string) => markPastTransactions(id));
 }
 
 export function useDeleteAccount() {

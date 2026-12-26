@@ -38,6 +38,10 @@ export type BankAccount = {
 	loan: LoanTerms | null;
 	funds: FundSummary[];
 	unassigned: number | null;
+	/** New Transactions arrive marked to this person; null leaves them Shared. */
+	usualPersonId: string | null;
+	/** Shared Transactions its usual person could take; 0 when it has none. */
+	sharedCount: number;
 	plaidItemId?: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;

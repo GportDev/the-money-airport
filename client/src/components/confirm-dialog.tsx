@@ -7,6 +7,7 @@ export function ConfirmDialog({
 	onCancel,
 	onConfirm,
 	confirmLabel = "Delete",
+	confirmVariant = "danger",
 	isPending = false,
 }: {
 	title: string;
@@ -15,6 +16,8 @@ export function ConfirmDialog({
 	onCancel: () => void;
 	onConfirm: () => void;
 	confirmLabel?: string;
+	/** `primary` when confirming deletes or removes nothing. */
+	confirmVariant?: "danger" | "primary";
 	isPending?: boolean;
 }) {
 	return (
@@ -38,7 +41,7 @@ export function ConfirmDialog({
 					<Button variant="outline" type="button" onClick={onCancel}>
 						Cancel
 					</Button>
-					<Button variant="danger" type="button" disabled={isPending} onClick={onConfirm}>
+					<Button variant={confirmVariant} type="button" disabled={isPending} onClick={onConfirm}>
 						{confirmLabel}
 					</Button>
 				</div>

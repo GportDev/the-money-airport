@@ -32,6 +32,7 @@ export class TransactionIngestService {
 				id: bankAccount.id,
 				plaidAccountId: bankAccount.plaidAccountId,
 				isoCurrencyCode: bankAccount.isoCurrencyCode,
+				usualPersonId: bankAccount.usualPersonId,
 			})
 			.from(bankAccount)
 			.where(and(eq(bankAccount.userId, userId), eq(bankAccount.plaidItemId, plaidItemRowId)));
@@ -156,7 +157,13 @@ export class TransactionIngestService {
 					const categoryId = categoryFor(item, fields);
 					const [created] = await tx
 						.insert(transaction)
-						.values({ ...fields, userId, categoryId, ...transferTagsFor(categoryId) })
+						.values({
+							...fields,
+							userId,
+							categoryId,
+							personId: account.usualPersonId,
+							...transferTagsFor(categoryId),
+						})
 						.onConflictDoNothing({
 							target: [transaction.userId, transaction.plaidTransactionId],
 						})

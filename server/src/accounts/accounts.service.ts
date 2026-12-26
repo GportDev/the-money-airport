@@ -8,6 +8,7 @@ import { plaidItem } from "../db/schema/plaid-item";
 import { userSettings } from "../db/schema/user-settings";
 import { FxService } from "../fx/fx.service";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
+import { assertPeople, sharedCountsByAccount } from "../household/person-marks";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 import { liabilityDetails } from "../liabilities/liability-details";
 import { type AccountPatchInput, accountPatch } from "./account-patch";
@@ -56,6 +57,11 @@ export class AccountsService {
 			userId,
 			rows.map((row) => row.account),
 		);
+		const sharedCounts = await sharedCountsByAccount(
+			this.db,
+			userId,
+			rows.filter((row) => row.account.usualPersonId).map((row) => row.account.id),
+		);
 		const byAccount = new Map<string, { date: string; value: number }[]>();
 		for (const snap of snapshots) {
 			const list = byAccount.get(snap.bankAccountId) ?? [];
@@ -75,6 +81,7 @@ export class AccountsService {
 				{
 					card: liabilities.cards.get(row.account.id) ?? null,
 					loan: liabilities.loans.get(row.account.id) ?? null,
+					sharedCount: sharedCounts.get(row.account.id) ?? 0,
 				},
 			),
 		);
@@ -115,6 +122,7 @@ export class AccountsService {
 
 	async update(userId: string, id: string, input: AccountPatchInput) {
 		const existing = await this.ownedBankAccount(userId, id);
+		await assertPeople(this.db, userId, [input.usualPersonId]);
 		const [row] = await this.db
 			.update(bankAccount)
 			.set(accountPatch(existing, input))
@@ -308,7 +316,7 @@ function toDto(
 	errorCode: string | null,
 	sparkline: { date: string; value: number }[],
 	funds: { goalId: string; name: string; balance: number }[],
-	details: { card: CardSummary | null; loan: LoanTermsDto | null },
+	details: { card: CardSummary | null; loan: LoanTermsDto | null; sharedCount: number },
 ): BankAccountDto {
 	return {
 		id: account.id,
@@ -336,6 +344,8 @@ function toDto(
 		loan: details.loan,
 		funds,
 		unassigned: funds.length > 0 ? unassignedOf(account.currentBalance, funds) : null,
+		usualPersonId: account.usualPersonId,
+		sharedCount: details.sharedCount,
 		plaidItemId: account.plaidItemId,
 		plaidItemStatus,
 		errorCode,

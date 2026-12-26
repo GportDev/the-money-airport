@@ -207,6 +207,7 @@ export class TransactionsService {
 			date: string;
 			categoryId?: string | null;
 			bankAccountId?: string | null;
+			/** Missing means the BankAccount's usual person; null means Shared. */
 			personId?: string | null;
 			notes?: string | null;
 			isoCurrencyCode?: string;
@@ -219,9 +220,11 @@ export class TransactionsService {
 			throw new BadRequestException("Category not found");
 		}
 		let currency = input.isoCurrencyCode?.toUpperCase();
+		let usualPersonId: string | null = null;
 		if (input.bankAccountId) {
 			const account = await this.ownedAccount(userId, input.bankAccountId);
 			currency = account.isoCurrencyCode;
+			usualPersonId = account.usualPersonId;
 		}
 		currency ??= await this.baseCurrency(userId);
 		const [row] = await this.db
@@ -230,7 +233,7 @@ export class TransactionsService {
 				userId,
 				bankAccountId: input.bankAccountId ?? null,
 				categoryId,
-				personId: input.personId ?? null,
+				personId: input.personId === undefined ? usualPersonId : input.personId,
 				name: input.name.trim(),
 				amount: input.amount,
 				isoCurrencyCode: currency,

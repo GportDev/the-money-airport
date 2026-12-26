@@ -337,7 +337,7 @@ function fakeHistoryPage(cursor: string | null): PlaidTransactionsPage {
 
 /**
  * A fourth Item whose history arrives late: the first pull is empty, the next brings two
- * transactions, and the one after removes the older of them.
+ * transactions, the one after removes the older and repeats the newer, and the last adds one.
  */
 const LATE_PUBLIC_TOKEN = "public-sandbox-fake-late-history";
 const LATE_ACCESS_TOKEN = "access-sandbox-fake-late-history";
@@ -352,6 +352,13 @@ const FAKE_LATE_ACCOUNTS: PlaidAccountSnapshot[] = [
 		isAsset: true,
 	}),
 ];
+
+const FAKE_LATE_NEW = {
+	plaidTransactionId: "fake-late-new",
+	plaidAccountId: "fake-late-checking",
+	name: "fake-late-new",
+	amount: 3000,
+};
 
 function fakeLatePage(cursor: string | null): PlaidTransactionsPage {
 	const empty = { added: [], modified: [], removed: [] };
@@ -371,21 +378,35 @@ function fakeLatePage(cursor: string | null): PlaidTransactionsPage {
 					},
 					60,
 				),
-				fakeTransaction(
-					{
-						plaidTransactionId: "fake-late-new",
-						plaidAccountId: "fake-late-checking",
-						name: "fake-late-new",
-						amount: 3000,
-					},
-					20,
-				),
+				fakeTransaction(FAKE_LATE_NEW, 20),
 			],
 			nextCursor: "fake-late-cursor-2",
 		};
 	}
 	if (cursor === "fake-late-cursor-2") {
-		return { ...empty, removed: ["fake-late-old"], nextCursor: "fake-late-cursor-3" };
+		return {
+			...empty,
+			modified: [fakeTransaction(FAKE_LATE_NEW, 20)],
+			removed: ["fake-late-old"],
+			nextCursor: "fake-late-cursor-3",
+		};
+	}
+	if (cursor === "fake-late-cursor-3") {
+		return {
+			...empty,
+			added: [
+				fakeTransaction(
+					{
+						plaidTransactionId: "fake-late-latest",
+						plaidAccountId: "fake-late-checking",
+						name: "fake-late-latest",
+						amount: -500,
+					},
+					1,
+				),
+			],
+			nextCursor: "fake-late-cursor-4",
+		};
 	}
 	return { ...empty, nextCursor: cursor };
 }

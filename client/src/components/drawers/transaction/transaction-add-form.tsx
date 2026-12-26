@@ -32,7 +32,9 @@ export function TransactionAddForm({ categories, onDone }: Props) {
 	const [date, setDate] = useState(todayIso());
 	const [categoryId, setCategoryId] = useState("");
 	const [bankAccountId, setBankAccountId] = useState("");
-	const [personId, setPersonId] = useState("");
+	const [pickedPersonId, setPickedPersonId] = useState<string | null>(null);
+	const account = accounts.data?.find((row) => row.id === bankAccountId);
+	const personId = pickedPersonId ?? account?.usualPersonId ?? "";
 	const canMarkPerson = useMarkablePeople().length > 0;
 	const [notes, setNotes] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -137,7 +139,7 @@ export function TransactionAddForm({ categories, onDone }: Props) {
 							variant="ghost"
 							className="-ml-2.5 w-full [&>span:first-child]:font-normal"
 							value={personId}
-							onValueChange={setPersonId}
+							onValueChange={setPickedPersonId}
 						/>
 					</PropertyRow>
 				) : null}

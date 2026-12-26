@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { householdPerson } from "../db/schema/household-person";
 import { transaction } from "../db/schema/transaction";
@@ -52,4 +52,25 @@ export async function transactionCounts(db: PostgresJsDatabase, userId: string) 
 		.where(and(eq(transaction.userId, userId), isNotNull(transaction.personId)))
 		.groupBy(transaction.personId);
 	return new Map(rows.map((row) => [row.personId, row.total]));
+}
+
+/** How many Shared Transactions each of the BankAccounts has. */
+export async function sharedCountsByAccount(
+	db: PostgresJsDatabase,
+	userId: string,
+	accountIds: string[],
+) {
+	if (accountIds.length === 0) return new Map<string | null, number>();
+	const rows = await db
+		.select({ accountId: transaction.bankAccountId, total: count() })
+		.from(transaction)
+		.where(
+			and(
+				eq(transaction.userId, userId),
+				inArray(transaction.bankAccountId, accountIds),
+				isNull(transaction.personId),
+			),
+		)
+		.groupBy(transaction.bankAccountId);
+	return new Map(rows.map((row) => [row.accountId, row.total]));
 }

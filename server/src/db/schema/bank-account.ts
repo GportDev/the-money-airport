@@ -9,6 +9,7 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { householdPerson } from "./household-person";
 import { plaidItem } from "./plaid-item";
 
 export const bankAccount = pgTable(
@@ -56,6 +57,10 @@ export const bankAccount = pgTable(
 		overriddenFields: text("overridden_fields").array().notNull().default([]),
 		// The User's drag order on the Credit Cards page. Null sorts after ordered cards.
 		sortOrder: integer("sort_order"),
+		// New Transactions here arrive marked to this person. Null = they arrive Shared.
+		usualPersonId: uuid("usual_person_id").references(() => householdPerson.id, {
+			onDelete: "set null",
+		}),
 		lastSyncedAt: timestamp("last_synced_at"),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at").defaultNow().notNull(),

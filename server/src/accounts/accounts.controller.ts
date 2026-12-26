@@ -4,7 +4,9 @@ import {
 	Controller,
 	Delete,
 	Get,
+	HttpCode,
 	Param,
+	ParseUUIDPipe,
 	Patch,
 	Post,
 	Query,
@@ -13,6 +15,7 @@ import { z } from "zod";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { AccountsService } from "./accounts.service";
 import { DISPLAY_GROUPS, type NetWorthRange } from "./accounts.types";
+import { UsualPersonService } from "./usual-person.service";
 
 const MAX_APY_BPS = 100_000;
 const MAX_APR_BPS = 100_000;
@@ -46,11 +49,15 @@ const updateBody = z.object({
 	paymentRule: z.enum(["statement_balance", "new_charges", "minimum", "fixed"]).optional(),
 	fixedPayment: z.number().int().min(0).nullable().optional(),
 	payAheadDays: z.number().int().min(0).max(MAX_PAY_AHEAD_DAYS).optional(),
+	usualPersonId: z.string().uuid().nullable().optional(),
 });
 
 @Controller("accounts")
 export class AccountsController {
-	constructor(private readonly accounts: AccountsService) {}
+	constructor(
+		private readonly accounts: AccountsService,
+		private readonly usualPerson: UsualPersonService,
+	) {}
 
 	@Get("net-worth")
 	async netWorth(@CurrentUser() user: { id: string }, @Query("range") range?: string) {
@@ -84,6 +91,12 @@ export class AccountsController {
 			throw new BadRequestException(parsed.error.message);
 		}
 		return { data: await this.accounts.update(user.id, id, parsed.data) };
+	}
+
+	@Post(":id/mark-past")
+	@HttpCode(200)
+	async markPast(@CurrentUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string) {
+		return { data: await this.usualPerson.markPast(user.id, id) };
 	}
 
 	@Delete(":id")

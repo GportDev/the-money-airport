@@ -8,11 +8,14 @@ import {
 	type AccountActionHandlers,
 	AccountActions,
 } from "@/components/drawers/account/account-actions";
+import { AccountUsualPerson } from "@/components/drawers/account/account-usual-person";
+import { MarkPastButton } from "@/components/drawers/account/mark-past-button";
 import { Amount } from "@/components/ui/amount";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InlineText } from "@/components/ui/inline-text";
 import { PropertyList, PropertyRow } from "@/components/ui/property-list";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useMarkablePeople } from "@/hooks/use-household";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { bpsToPercent, earnsApy, percentToBps } from "@/lib/apy";
 import { centsToMajorUnits, formatMoney, majorUnitsToCents } from "@/lib/format";
@@ -44,6 +47,7 @@ type Props = AccountActionHandlers & {
 export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 	const isCredit = account.displayGroup === "credit";
 	const isLiability = isCredit || account.displayGroup === "loan";
+	const canMarkPerson = useMarkablePeople().length > 0;
 
 	function saveOrThrow(patch: Partial<AccountSaveInput>) {
 		return onSave({ ...currentInput(account), ...patch });
@@ -131,6 +135,11 @@ export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 						onChange={(inDebtPlan) => saveOrThrow({ inDebtPlan })}
 					/>
 				) : null}
+				{canMarkPerson ? (
+					<PropertyRow label="Usual person">
+						<AccountUsualPerson account={account} />
+					</PropertyRow>
+				) : null}
 				<CheckboxRow
 					label="Hidden"
 					hint="Left out of net worth, Budget, and Goals."
@@ -138,6 +147,7 @@ export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 					onChange={(isHidden) => saveOrThrow({ isHidden })}
 				/>
 			</PropertyList>
+			<MarkPastButton account={account} />
 			<AccountActions account={account} {...handlers} />
 			{account.funds.length > 0 ? <AccountFunds account={account} /> : null}
 			{account.card ? <CreditSection account={account} card={account.card} /> : null}
