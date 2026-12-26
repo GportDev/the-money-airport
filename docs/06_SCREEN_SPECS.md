@@ -132,7 +132,10 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 
 ### Behavior
 
-- Sub-tabs: **All** (default). Receipts and Retail Sync are empty states in V1.
+- Sub-tabs: **All** (default), **Retail Sync**. Receipts is an empty state in V1.
+- **Retail Sync:** store accounts with their last sync (name edits in place; the row menu has **Sync older orders** and **Disconnect**), then orders newest first with one status per charge. **Sync now** and **Connect a store** show when this browser has the extension; otherwise install steps take their place and orders stay readable. **Apply all** applies every ready order.
+- Click an order → **order drawer**: items with a Category picker and where the Category came from (You, Department, AI), then each charge with its Transaction. It asks only for what is unclear: the Transaction, the items a partial charge paid for, or the part a refund pays back. **Apply** has an **Undo** in its toast, and asks first when the User set that Transaction by hand.
+- The transaction drawer lists the items bought under each part, with a link to the order in the store.
 - Date-grouped feed. Date header shows that day's net. Infinite/virtual scroll.
 - Row: merchant logo + name; category icon + label; account logo + name; amount; chevron. Pending badge when `pending`; Split badge on every part of a split; the group's name as a badge when it is in one.
 - Every category picker (feed row, transaction drawer, add form, bulk assign) is searchable: typing narrows the list by name.

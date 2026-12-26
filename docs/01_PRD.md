@@ -127,7 +127,7 @@ Date-grouped feed, not a spreadsheet ledger.
 
 | ID | Requirement |
 |----|-------------|
-| F5.1 | Sub-tabs: **All** (default), Receipts, Retail Sync. Receipts / Retail Sync may be empty-state in V1. |
+| F5.1 | Sub-tabs: **All** (default), Receipts, Retail Sync. Receipts may be empty-state in V1. Retail Sync reads store orders through a Chrome extension and splits the matching Transactions by item. |
 | F5.2 | Header actions: Search, Date range, Filters, **+ Add**. |
 | F5.3 | Toolbar: account scope dropdown ("All transactions"), Edit multiple, Sort, Columns (show/hide merchant / category / account). |
 | F5.4 | Transactions **grouped by date**. Date header includes the day's net total. |
@@ -330,13 +330,13 @@ Opened from the top-chrome gear (not a primary nav item).
 ## 8. Out of Scope (V1)
 
 - Native mobile apps
-- Receipt OCR / retail-sync ingestion (tabs may exist as empty states)
+- Receipt OCR (its tab may exist as an empty state)
 - Credit bureau partnership if no provider is wired — hide the Credit Score widget
 - Push / SMS / email bill reminders (Recurring is on-screen only)
 - Household multi-user editing and Shared tags
 - Brokerage trading, tax lots, or full portfolio analytics beyond F11
 - Paid Stripe Prices, Checkout, payment methods, and Stripe Connect (Free $0 Subscription only)
-- Advice, AI Assistant, Weekly Recap
+- Advice, AI Assistant, Weekly Recap (AI picks Categories for store items in Retail Sync, nothing else)
 - Budget remaining/overage rollover
 - Remittance and tax calculators (Remessa Online / Wise fees, IOF, pro-labore, INSS, IRRF)
 - Spreadsheet or CSV import of past history or opening balances (history comes from Plaid or manual entry)

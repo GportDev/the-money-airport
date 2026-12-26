@@ -435,6 +435,30 @@ The feed is **date-grouped on the client**. The API returns a flat chronological
 
 ---
 
+## Retail Sync — `/api/retail`
+
+| Method | Path | Body / Query | Response |
+|--------|------|--------------|----------|
+| GET | `/retail/accounts` | — | `{ data: RetailAccount[] }` |
+| POST | `/retail/accounts` | `{ store, label, accountKey: string \| null }` | `{ data: RetailAccount }`; the same key returns the account that exists |
+| PATCH | `/retail/accounts/:id` | `{ label }` (≤ 60) | `{ data: RetailAccount }` |
+| PUT | `/retail/accounts/:id/sync-state` | `{ state, error? }` | `{ data: RetailAccount }` |
+| DELETE | `/retail/accounts/:id` | — | `{ data: { success } }`; deletes its orders, keeps splits |
+| POST | `/retail/accounts/:id/orders` | `{ orders, charges }` | `{ data: { orders, applied, review } }` |
+| GET | `/retail/orders` | `?cursor&limit&accountId` | `{ data: RetailOrderListItem[], meta: { nextCursor, limit } }` |
+| GET | `/retail/orders/:id` | — | `{ data: RetailOrderDetail }` |
+| PATCH | `/retail/items/:id` | `{ categoryId }` | `{ data: { success } }`; remembered for the product, and regroups an applied purchase |
+| POST | `/retail/charges/:id/apply` | `{ transactionId?, itemIds?, partId?, replace? }` | `{ data: { success } }`; 409 when the User set the Transaction by hand and `replace` is not `true` |
+| POST | `/retail/charges/:id/undo` | — | `{ data: { success } }` |
+| POST | `/retail/apply-all` | — | `{ data: { applied, left } }` |
+| GET | `/retail/transactions/:id/purchase` | — | `{ data: TransactionPurchase \| null }` |
+
+A batch holds up to 100 orders of up to 200 items and is saved whole or not at all. Unknown fields get a 400, so a name or address cannot be stored by accident. Shapes are in `server/src/retail/retail.types.ts` and `retail.schemas.ts`.
+
+Charge status: `applied`, `review`, `waiting` (no posted Transaction yet), `by_you` (categorized or split by hand), `no_match` (nothing within 14 days), `nothing` (gift card or store credit).
+
+---
+
 ## Cash Flow (merged into Forecast Month)
 
 There is no `/api/cash-flow` route. The month view of every in and out lives in `GET /forecast/month` (Forecasting). `CashFlowService` stays inside the server for the Dashboard Spending widget (Transfers excluded, Pending counted, each day's FX rate).

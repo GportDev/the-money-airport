@@ -230,6 +230,28 @@ _Avoid_: is_actual on the stored amount
 Money summed from matching Transactions at read time. A Recurring line, or a line linked to one, matches that merchant (and BankAccount when set). Otherwise match the Category. A line with neither has no Actuals.
 _Avoid_: overwriting the Plan amount with Actuals
 
+### Retail Sync
+
+**Retail Sync**:
+Reads the User's store orders through a Chrome extension and splits each matching Transaction by what was bought. It never holds a store password.
+_Avoid_: receipt scan, scraper
+
+**Store account**:
+One login at one store (Amazon, Walmart, Sam's Club, Home Depot, or Lowe's), named by the User. A store can have several. Disconnecting one deletes its Orders and leaves split Transactions split.
+_Avoid_: BankAccount, account (alone)
+
+**Order**:
+One purchase in a Store account: its number, date, total, and Order items. A total is before gift cards and points, so it is not always what the bank sees.
+_Avoid_: Transaction, receipt
+
+**Order item**:
+One line of an Order: title, quantity, and price. Its Category comes from the User's earlier choice for that product, then the store's department, then AI. AI picks among the User's expense Categories or answers "unsure"; it does nothing else in V1.
+_Avoid_: product (that is what an earlier choice is remembered for)
+
+**Charge**:
+Money a store took or gave back once, with its date and card digits. A Charge, not an Order, is what matches a Transaction: one Order can have several, and one can pay for several Orders. Applying it sets the Transaction's Category or splits it, one part per Category. Undo puts the Transaction back.
+_Avoid_: payment, Order total
+
 ### Out of V1
 
 These are not domain objects in V1. Do not put them on screens or in the schema as live features.

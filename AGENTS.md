@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Codebase standards for Money Airport. pnpm workspace with two packages: `client/` (Vite + React 19 SPA) and `server/` (NestJS 12 API). Postgres 16 through Drizzle. Playwright e2e in `e2e/`. **There is no Next.js.**
+Codebase standards for Money Airport. pnpm workspace with three packages: `client/` (Vite + React 19 SPA), `server/` (NestJS 12 API), and `extension/` (Chrome extension for Retail Sync, WXT). Postgres 16 through Drizzle. Playwright e2e in `e2e/`. **There is no Next.js.**
 
 Read before working: `CONTEXT.md` (glossary, use its terms), `PRODUCT.md`, `DESIGN.md`, and the numbered specs in `docs/` (`02_ARCHITECTURE`, `03_DATABASE`, `04_API_SPEC`, `06_SCREEN_SPECS`, `07_IMPLEMENTATION_GUIDE`).
 
@@ -12,8 +12,10 @@ pnpm db:push        # push Drizzle schema to the local DB
 pnpm db:seed-demo   # seed demo data
 pnpm dev:server     # NestJS watch, http://localhost:3000/api
 pnpm dev:client     # Vite, http://localhost:5173
+pnpm dev:extension  # WXT watch build in extension/.output/chrome-mv3-dev
+pnpm build:extension # extension for your own Chrome, talks to production
 pnpm check          # Biome lint + format check
-pnpm typecheck      # tsc in both packages
+pnpm typecheck      # tsc in every package
 pnpm test           # Playwright e2e (starts server + client, fake Plaid)
 ```
 
@@ -37,7 +39,8 @@ After every change: `pnpm exec biome check --write <changed files>`. Before hand
 - Every user-owned row carries `userId`, and every query filters on it. Take it from `@CurrentUser()`, never from client input.
 - `AuthGuard` is global (`APP_GUARD`). Only health and webhook routes opt out with `@Public()`.
 - Plaid access tokens are encrypted (`server/src/crypto/token-crypto.ts`) before storage. Never log tokens or PII.
-- Never read, print, or commit `.env` values. Tests, seeds, and `db:push` run against the local Docker DB only.
+- Never log order contents or item titles. Store pages are read only: the extension never submits, buys, or solves a bot check.
+- Never read, print, or commit `.env` values (`extension/.env.*` hold only public addresses and are committed). Tests, seeds, and `db:push` run against the local Docker DB only.
 
 ## Workflow
 
@@ -70,7 +73,7 @@ Specs describe behavior, not implementation. Name files only under Areas. Split 
 
 - Write tests from the spec's cases first and confirm they fail because the behavior is missing, not because of a typo or broken fixture.
 - E2E specs live in `e2e/*.spec.ts`, use the `test` fixture from `e2e/fixtures.ts` (signs up a fresh user), and test through the UI and public API, not internals.
-- Tests stay hermetic: Plaid runs through `FakePlaid` (`PLAID_FAKE=1`). Never call real providers.
+- Tests stay hermetic: Plaid runs through `FakePlaid` (`PLAID_FAKE=1`). Never call real providers. AI runs through `FakeItemCategorizer` (`ITEM_CATEGORIZER_FAKE=1`). The `extension-*.spec.ts` files load the extension's e2e build in Chromium and serve made-up store pages from localhost (`e2e/helpers/*-pages.ts`).
 - Do not edit or delete tests to make them pass. If a test looks wrong, say why.
 
 ### Code
@@ -92,7 +95,9 @@ Approved libraries only. Adding one requires updating this section and explicit 
 
 **Client (`client/`):** React 19, react-router 7 (`createBrowserRouter`), TanStack Query 5, @tanstack/react-virtual, Tailwind v4 (`@tailwindcss/vite`), `radix-ui` (barrel), `@base-ui/react` (Drawer, Dialog, Combobox), class-variance-authority, clsx + tailwind-merge, lucide-react, recharts, react-plaid-link, sonner (toasts), frimousse (emoji picker, `ui/emoji-select.tsx`), better-auth client, Geist fonts via `@fontsource-variable`.
 
-**Server (`server/`):** NestJS 12 (`@nestjs/common`, `core`, `config`, `platform-express`), Express 5, better-auth, drizzle-orm + `postgres`, zod 4, plaid, stripe, cors, rxjs.
+**Server (`server/`):** NestJS 12 (`@nestjs/common`, `core`, `config`, `platform-express`), Express 5, better-auth, drizzle-orm + `postgres`, zod 4, plaid, stripe, cors, rxjs, `@anthropic-ai/sdk` (only in `retail/claude-item-categorizer.ts`).
+
+**Extension (`extension/`):** `wxt` (Manifest V3, Chrome only, auto-imports off). Plain DOM, no React.
 
 **Tooling:** TypeScript 6 (`strict`), Vite 8, Biome 2 (lint + format + import order), Playwright, drizzle-kit, tsx, pnpm workspaces, Docker Compose for Postgres.
 
@@ -119,7 +124,11 @@ server/src/
   [domain]/             [domain].module.ts, .controller.ts, .service.ts, .types.ts
   db/schema/            One Drizzle table file per entity, re-exported from index.ts
   auth/                 better-auth instance, global AuthGuard, @CurrentUser, @Public
+  retail/               Store orders: intake, matching, splitting, item Categories (item-categorizer.port.ts)
   plaid/                plaid.port.ts + real-plaid.ts + fake-plaid.ts
+extension/
+  entrypoints/          background, popup, connect page, content script, read-*.ts page readers
+  lib/                  Sync, API calls, per-store readers (stores/amazon, stores/glass)
 server/scripts/         One-off tsx scripts (seed-demo)
 e2e/                    Playwright specs, fixtures, helpers
 ```

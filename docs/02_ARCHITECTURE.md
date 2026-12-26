@@ -24,6 +24,7 @@
 | **PostgreSQL 16** | See database decision below |
 | **Plaid Node SDK** | Official SDK for bank connections |
 | **Stripe Node SDK** | Billing: Customer + Subscription (not Connect) |
+| **Anthropic SDK** | Claude Haiku 5.5 picks Categories for store items in Retail Sync, behind `item-categorizer.port.ts` |
 
 ### Database Decision: PostgreSQL
 
@@ -151,6 +152,31 @@ Manual accounts (vehicles, property, cash, personal loans) skip Plaid. They are 
 
 ---
 
+## Retail Sync Flow
+
+Why an extension and not a server job: [ADR 0001](adr/0001-retail-sync-extension.md).
+
+1. The Chrome extension (`extension/`, built with WXT) opens the store's order pages in one background tab, about once a day and on **Sync now**. It waits 1.5 seconds between pages and stops at a sign-in page or bot check.
+2. It sends batches of up to 100 orders to `POST /api/retail/accounts/:id/orders` with the User's own session cookie. A page with an unknown shape fails the sync, and nothing from it is sent.
+3. The server (`server/src/retail/`) saves the batch in one database transaction. After that it fills in item Categories, matches charges to Transactions, and applies the certain ones. A failure in a later step never loses the orders.
+4. Matching also runs after a Plaid sync, after a Statement import, and on **Apply all**. It never fails its caller.
+
+A match is certain when the store, amount, currency, and known card digits agree, the Transaction is dated from 1 day before to 5 days after the charge (10 for a refund), and nothing else fits either side.
+
+Amazon gives no totals per shipment. A partial charge is tied to shipments only when one combination of item prices explains it, else the User picks the items.
+
+Applying on its own needs `RETAIL_AUTO_APPLY=1`. Without it, purchases wait for **Apply** or **Apply all**. Refunds of an applied purchase link either way.
+
+### Installing the extension
+
+1. Run `pnpm install && pnpm build:extension`.
+2. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, and pick `extension/.output/chrome-mv3`. The dot folder is hidden in the macOS file dialog; press Cmd+Shift+. to show it.
+3. Sign in to Money Airport in that Chrome, open Transactions → Retail Sync, and click **Connect a store**.
+
+To update it, pull, run `pnpm build:extension` again, click the reload icon on the extension's card, and reload any open Money Airport page. Keep the folder where it is: Chrome loads the extension from there, and moving it drops the connected accounts. Use **Reconnect** in the connect page to pick them up again.
+
+---
+
 ## 5. Key Technical Decisions
 
 ### State Management
@@ -208,6 +234,8 @@ The browser only talks to the Vercel origin. `client/vercel.json` rewrites `/api
    - `DISABLE_EMAIL_SIGNUP`: `true` (preset). Email is not verified, so open password sign-up would let anyone claim an allowed address before its owner signs in with Google.
    - `PLAID_WEBHOOK_URL`: `https://the-money-airport.onrender.com/api/plaid/webhook`.
    - Plaid, Stripe, and Google keys as needed.
+   - `ANTHROPIC_API_KEY`: optional. Without it, store items with no known department wait for the User's Category.
+   - `RETAIL_AUTO_APPLY`: leave empty until AI's picks have been checked on real products, then `1`.
 3. **Vercel.** Import the repo, Root Directory `client`, framework Vite. Set `VITE_API_URL=/api`. If Render gave the service a different hostname, update the destination in `client/vercel.json`.
 4. If Google sign-in is on, add `https://<vercel url>/api/auth/callback/google` as an authorized redirect URI.
 
@@ -234,6 +262,8 @@ ENCRYPTION_KEY=random-32-char-hex  # for Plaid access tokens
 STRIPE_SECRET_KEY=rk_test_xxx  # restricted key preferred over sk_
 STRIPE_WEBHOOK_SECRET=whsec_xxx
 STRIPE_PRICE_FREE=price_xxx  # $0 recurring Price on Product "Free"
+ANTHROPIC_API_KEY=sk-ant-xxx  # optional; Categories for store items
+RETAIL_AUTO_APPLY=1  # optional; certain store orders apply without a click
 
 # Frontend
 VITE_API_URL=http://localhost:3000/api

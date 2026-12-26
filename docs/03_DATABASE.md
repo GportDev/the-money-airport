@@ -36,6 +36,13 @@ User (BetterAuth)
  │         │          ├── 0:1 → Goal (Fund target)
  │         │          └── 1:N → ForecastCell  (plan amounts only)
  │         └── 1:N → ForecastOneOff
+ ├── 1:N → RetailAccount (a store login)
+ │         ├── 1:N → RetailOrder
+ │         │         └── 1:N → RetailOrderItem
+ │         └── 1:N → RetailCharge
+ │                    ├── 0:1 → Transaction
+ │                    └── 1:N → RetailChargeItem (an item's share, and its part)
+ ├── 1:N → RetailProductCategory (remembered per store and product)
  ├── 1:1 → UserSettings (dashboard layout JSON, base currency, plan settings)
  └── FxRate (shared daily quotes; not per-user)
 ```
@@ -339,6 +346,24 @@ All transactions from all accounts + manual entries.
 | `amount` | `integer` | Native cents, signed; null matches any amount |
 | `category_id` | `uuid` | FK → category.id, NOT NULL, ON DELETE CASCADE |
 | `created_at` | `timestamptz` | default `now()` |
+
+---
+
+### Retail Sync tables
+
+Every table has `id` (`uuid`, PK) and `user_id` (FK → user.id, NOT NULL, ON DELETE CASCADE). Money is integer cents.
+
+**`retail_account`**: one store login. `store` (`amazon | walmart | sams_club | home_depot | lowes`), `label`, `account_key` (a hash of the store's customer id, null when the store shows none), `sync_state` (`never | syncing | synced | sign_in | failed`), `sync_error`, `sync_state_at`, `last_synced_at`. Unique on `(user_id, store, account_key)`.
+
+**`retail_order`**: `account_id` (FK, cascade), `order_number`, `ordered_on`, `currency`, `total` (before gift cards and points), `tax`, `shipping`, `paid_otherwise`, `url`. Unique on `(account_id, order_number)`, so sending an order again updates it.
+
+**`retail_order_item`**: `order_id` (FK, cascade), `item_key`, `position`, `product_id`, `title`, `department`, `quantity`, `price` (the whole line, before tax), `tax`, `shipment`, `category_id` (FK, set null), `category_source` (`user | department | ai`). Unique on `(order_id, item_key)`.
+
+**`retail_charge`**: money taken or given back once. `account_id` (FK, cascade), `charge_key`, `kind` (`charge | refund`), `method` (`card | store_credit`), `amount` (above 0), `currency`, `charged_on`, `card_last4`, `order_numbers`, `covers` (`order | items | unknown`), `item_keys`, `transaction_id` (FK, set null; for a split, the row that keeps the first part), `state` (`open | applied | undone`), `replaced` (jsonb, what Undo puts back), `applied_parts` (jsonb; a difference from the live parts means the User edited one, so Retail Sync stops updating it). Unique on `(account_id, charge_key)`.
+
+**`retail_charge_item`**: an item's share of an applied charge, tax and shipping included. `charge_id`, `item_id`, `amount`, `part_id` (FK → transaction.id, set null). Shares of a charge always add up to it, and a part is the sum of its items.
+
+**`retail_product_category`**: the Category a product gets next time. `store`, `product_key` (the product id, or the title without one), `category_id` (null when AI was unsure, so the product is not sent again), `source` (`user | ai`). Unique on `(user_id, store, product_key)`.
 
 ---
 
