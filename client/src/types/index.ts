@@ -212,6 +212,8 @@ export type TransactionFilters = {
 	pending?: boolean;
 	amountMin?: number;
 	amountMax?: number;
+	/** One person's id, or "shared". */
+	person?: string;
 };
 
 export const DASHBOARD_WIDGET_IDS = [
@@ -305,6 +307,9 @@ export type BudgetMonth = {
 };
 
 export type ReportRange = { dateFrom: string; dateTo: string };
+
+/** A range, read for the whole household, one person's id, or "shared". */
+export type ReportScope = ReportRange & { person?: string };
 
 type ReportEnvelope = { baseCurrency: string; omittedCurrencies: string[] };
 

@@ -8,6 +8,7 @@ import { CashFlowService } from "../cash-flow/cash-flow.service";
 import type { CashFlowResponse } from "../cash-flow/cash-flow.types";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
+import { assertPersonFilter, type PersonFilter } from "../household/person-filter";
 import { RecurringService } from "../recurring/recurring.service";
 import type { DashboardWidgetId } from "../settings/dashboard-widgets";
 import { SettingsService } from "../settings/settings.service";
@@ -50,7 +51,9 @@ export class DashboardService {
 		year: number,
 		month: number,
 		netWorthRange: NetWorthRange,
+		person: PersonFilter,
 	): Promise<DashboardPayload> {
+		await assertPersonFilter(this.db, userId, person);
 		const settings = await this.settings.getFor(userId, login.id);
 		const visible = new Set<DashboardWidgetId>(
 			settings.dashboardWidgets.filter((widget) => widget.visible).map((widget) => widget.id),
@@ -64,8 +67,8 @@ export class DashboardService {
 		const [budget, netWorth, spending, transactions, recurring] = await Promise.all([
 			visible.has("budget") ? this.budget(userId, year, month) : null,
 			visible.has("net_worth") ? this.netWorth(userId, netWorthRange) : null,
-			visible.has("spending") ? this.spending(userId, year, month) : null,
-			visible.has("transactions") ? this.recent(userId) : null,
+			visible.has("spending") ? this.spending(userId, year, month, person) : null,
+			visible.has("transactions") ? this.recent(userId, person) : null,
 			visible.has("recurring") ? this.recurring.upcoming(userId, UPCOMING_RECURRING) : null,
 		]);
 
@@ -94,24 +97,24 @@ export class DashboardService {
 		};
 	}
 
-	private async recent(userId: string) {
+	private async recent(userId: string, person: PersonFilter) {
 		const page = await this.transactions.list(userId, {
 			limit: RECENT_TRANSACTIONS,
 			accountIds: [],
 			categoryIds: [],
 			sortDir: "desc",
+			person,
 		});
 		return page.data;
 	}
 
 	/** Month-to-date spend vs last month, as running totals across days of the month. */
-	private async spending(userId: string, year: number, month: number) {
+	private async spending(userId: string, year: number, month: number, person: PersonFilter) {
 		const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+		const options = { runningBalance: false, person };
 		const [current, last] = await Promise.all([
-			this.cashFlow.get(userId, year, month, undefined, { runningBalance: false }),
-			this.cashFlow.get(userId, previous.year, previous.month, undefined, {
-				runningBalance: false,
-			}),
+			this.cashFlow.get(userId, year, month, undefined, options),
+			this.cashFlow.get(userId, previous.year, previous.month, undefined, options),
 		]);
 		const today = new Date().toISOString().slice(0, 10);
 		const monthKey = `${year}-${pad(month)}`;

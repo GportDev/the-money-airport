@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import {
 	CartesianGrid,
 	Line,
@@ -44,7 +44,9 @@ function shortDate(isoDate: string) {
 	}).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-export function BalanceHistoryCard({ range }: { range: ReportRange }) {
+type Props = { range: ReportRange; tag?: ReactNode };
+
+export function BalanceHistoryCard({ range, tag }: Props) {
 	const history = useBalanceHistory(range);
 	const rows = useMemo(() => byDate(history.data?.points ?? []), [history.data]);
 	const accounts = history.data?.accounts ?? [];
@@ -54,6 +56,7 @@ export function BalanceHistoryCard({ range }: { range: ReportRange }) {
 		<ReportCard
 			onRetry={() => void history.refetch()}
 			title="Account balances over time"
+			tag={tag}
 			info="End-of-day balance of each account across the range."
 			status={reportStatus(history, (data) => data.points.length === 0)}
 			omittedCurrencies={history.data?.omittedCurrencies}

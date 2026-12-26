@@ -23,6 +23,7 @@ export function transactionQuery(filters: TransactionFilters, cursor?: string | 
 	if (filters.pending !== undefined) params.set("pending", String(filters.pending));
 	if (filters.amountMin !== undefined) params.set("amountMin", String(filters.amountMin));
 	if (filters.amountMax !== undefined) params.set("amountMax", String(filters.amountMax));
+	if (filters.person) params.set("person", filters.person);
 	return params.toString();
 }
 

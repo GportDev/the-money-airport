@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 import { BooksOwner } from "../auth/books-owner.decorator";
+import { personParam } from "../household/person-filter";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
 import { TransactionRefundsService } from "./transaction-refunds.service";
 import { TransactionSplitsService } from "./transaction-splits.service";
@@ -40,6 +41,7 @@ const listQuery = z.object({
 	pending: z.enum(["true", "false"]).optional(),
 	amountMin: z.coerce.number().int().min(0).optional(),
 	amountMax: z.coerce.number().int().min(0).optional(),
+	person: personParam,
 	sortDir: z.enum(["asc", "desc"]).default("desc"),
 });
 

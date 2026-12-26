@@ -7,13 +7,15 @@ import {
 	Settings2,
 	SquareCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { BulkEditDrawer } from "@/components/drawers/bulk-edit-drawer";
 import { CategoryManagerDrawer } from "@/components/drawers/category-manager-drawer";
 import { RulesDrawer } from "@/components/drawers/rules-drawer";
 import { TransactionDrawer } from "@/components/drawers/transaction-drawer";
+import { NothingMarked } from "@/components/household/nothing-marked";
+import { PersonPicker } from "@/components/household/person-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { FeedState } from "@/components/transactions/feed-state";
 import { NoMatchingTransactions } from "@/components/transactions/no-matching-transactions";
@@ -26,6 +28,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Toolbar, ToolbarDivider } from "@/components/ui/toolbar";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
+import { usePersonView } from "@/hooks/use-person-view";
 import { useRowFlash } from "@/hooks/use-row-flash";
 import { useDeleteTransaction, useTransactionFeed } from "@/hooks/use-transactions";
 import { cn } from "@/lib/cn";
@@ -39,7 +42,8 @@ const TABS = [
 	{ key: "retail", label: "Retail Sync" },
 ] as const;
 
-const FILTER_PARAMS = ["search", "account", "category", "pending", "min", "max", "from", "to"];
+const PANEL_PARAMS = ["account", "category", "pending", "min", "max", "from", "to", "person"];
+const FILTER_PARAMS = ["search", ...PANEL_PARAMS];
 
 function filtersFromParams(params: URLSearchParams): TransactionFilters {
 	const pending = params.get("pending");
@@ -60,7 +64,11 @@ function filtersFromParams(params: URLSearchParams): TransactionFilters {
 export function TransactionsPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tab = searchParams.get("tab") ?? "all";
-	const filters = useMemo(() => filtersFromParams(searchParams), [searchParams]);
+	const view = usePersonView();
+	const filters = useMemo(
+		() => ({ ...filtersFromParams(searchParams), person: view.person }),
+		[searchParams, view.person],
+	);
 	const feed = useTransactionFeed(filters);
 	const remove = useDeleteTransaction();
 	const [searchInput, setSearchInput] = useState(filters.search ?? "");
@@ -89,19 +97,20 @@ export function TransactionsPage() {
 		);
 	}
 
-	// Debounce on input only; patchParams reads the latest params through the updater.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: patchParams changes every render
+	// Reads the URL as it is when the wait ends, so a filter picked meanwhile is not undone.
+	const searchFor = useEffectEvent((value: string) => {
+		patchParams((params) => {
+			if (value) {
+				params.set("search", value);
+			} else {
+				params.delete("search");
+			}
+		});
+	});
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: an effect event is never a dependency
 	useEffect(() => {
-		const handle = window.setTimeout(() => {
-			patchParams((params) => {
-				const value = searchInput.trim();
-				if (value) {
-					params.set("search", value);
-				} else {
-					params.delete("search");
-				}
-			});
-		}, 300);
+		const handle = window.setTimeout(() => searchFor(searchInput.trim()), 300);
 		return () => window.clearTimeout(handle);
 	}, [searchInput]);
 
@@ -111,7 +120,9 @@ export function TransactionsPage() {
 		(filters.categoryIds?.length ?? 0) +
 		(filters.pending !== undefined ? 1 : 0) +
 		(filters.amountMin !== undefined || filters.amountMax !== undefined ? 1 : 0) +
-		(filters.dateFrom || filters.dateTo ? 1 : 0);
+		(filters.dateFrom || filters.dateTo ? 1 : 0) +
+		(filters.person ? 1 : 0);
+	const isOnlyPerson = Boolean(filters.person) && activeFilterCount === 1 && !filters.search;
 
 	function clearFilters() {
 		setSearchInput("");
@@ -175,6 +186,7 @@ export function TransactionsPage() {
 							/>
 						</label>
 						<ToolbarDivider />
+						<PersonPicker view={view} />
 						<Button variant="ghost" size="sm" type="button" onClick={() => setFiltersOpen(true)}>
 							<ListFilter aria-hidden className="size-3.5" />
 							Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
@@ -208,7 +220,9 @@ export function TransactionsPage() {
 						feed={feed}
 						isEmpty={items.length === 0}
 						empty={
-							activeFilterCount > 0 || filters.search ? (
+							isOnlyPerson ? (
+								<NothingMarked view={view} />
+							) : activeFilterCount > 0 || filters.search ? (
 								<NoMatchingTransactions onClear={clearFilters} />
 							) : (
 								<NoTransactions
@@ -493,7 +507,7 @@ function FiltersPanel({
 						type="button"
 						onClick={() =>
 							apply((next) => {
-								for (const key of ["account", "category", "pending", "min", "max", "from", "to"]) {
+								for (const key of PANEL_PARAMS) {
 									next.delete(key);
 								}
 							})

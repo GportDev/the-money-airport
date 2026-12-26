@@ -29,6 +29,7 @@ import { userSettings } from "../db/schema/user-settings";
 import { todayIso } from "../forecast/dates";
 import { lastInstallmentMonth } from "../forecast/installments";
 import { FundEntriesService } from "../goals/fund-entries.service";
+import { assertPersonFilter, markedTo } from "../household/person-filter";
 import { assertPeople, markPerson } from "../household/person-marks";
 import { currentNumber } from "../installments/installment-schedule";
 import { tagsAfterRecategorize, tagsAfterRecategorizeSql } from "./category-tags";
@@ -59,7 +60,12 @@ export class TransactionsService {
 
 	async list(userId: string, filters: TransactionFilters) {
 		await this.categories.ensureDefaults(userId);
+		await assertPersonFilter(this.db, userId, filters.person);
 		const where: SQL[] = [eq(transaction.userId, userId)];
+		const inPersonView = markedTo(filters.person);
+		if (inPersonView) {
+			where.push(inPersonView);
+		}
 		if (filters.dateFrom) {
 			where.push(gte(transaction.date, filters.dateFrom));
 		}

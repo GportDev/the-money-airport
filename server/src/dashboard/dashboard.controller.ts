@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
 import { BooksOwner } from "../auth/books-owner.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { personParam } from "../household/person-filter";
 import { DashboardService } from "./dashboard.service";
 
 const dashboardQuery = z.object({
@@ -10,6 +11,7 @@ const dashboardQuery = z.object({
 		.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 		.optional(),
 	netWorthRange: z.enum(["1m", "3m", "1y", "ytd"]).default("1m"),
+	person: personParam,
 });
 
 @Controller("dashboard")
@@ -37,6 +39,7 @@ export class DashboardController {
 				year ?? now.getUTCFullYear(),
 				month ?? now.getUTCMonth() + 1,
 				parsed.data.netWorthRange,
+				parsed.data.person,
 			),
 		};
 	}

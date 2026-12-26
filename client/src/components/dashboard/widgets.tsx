@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Area, AreaChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { BudgetProgress } from "@/components/budget/budget-progress";
+import { NoRecentTransactions } from "@/components/dashboard/no-recent-transactions";
 import { RecurringUpcoming } from "@/components/dashboard/recurring-upcoming";
 import { CategoryIcon } from "@/components/transactions/category-icon";
 import { MerchantLogo } from "@/components/transactions/merchant-logo";
@@ -11,6 +12,7 @@ import { CardInfo } from "@/components/ui/card";
 import { ChartGradient } from "@/components/ui/chart-gradient";
 import { ChartTooltip } from "@/components/ui/chart-tooltip";
 import { SelectField } from "@/components/ui/select-field";
+import type { PersonView } from "@/hooks/use-person-view";
 import { BUDGET_GROUP_LABELS } from "@/lib/budget";
 import { ACTIVE_DOT, areaFill, LINE_CURSOR, TOOLTIP_PROPS } from "@/lib/chart";
 import { cn } from "@/lib/cn";
@@ -50,11 +52,16 @@ const WIDGET_LINKS: Record<DashboardWidgetId, string> = {
 
 function WidgetCard({
 	id,
+	tag,
+	to = WIDGET_LINKS[id],
 	subtitle,
 	action,
 	children,
 }: {
 	id: DashboardWidgetId;
+	/** Shown after the title, for numbers that do not follow the person picker. */
+	tag?: ReactNode;
+	to?: string;
 	subtitle?: ReactNode;
 	action?: ReactNode;
 	children: ReactNode;
@@ -70,7 +77,7 @@ function WidgetCard({
 					<div className="flex items-center gap-1">
 						<h2 id={headingId} className="text-[15px] font-semibold">
 							<Link
-								to={WIDGET_LINKS[id]}
+								to={to}
 								className="group inline-flex items-center gap-0.5 rounded-md transition-colors hover:text-foreground/80"
 							>
 								{WIDGET_LABELS[id]}
@@ -81,6 +88,7 @@ function WidgetCard({
 							</Link>
 						</h2>
 						<CardInfo label={`About ${WIDGET_LABELS[id]}`}>{WIDGET_INFO[id]}</CardInfo>
+						{tag}
 					</div>
 					{subtitle ? <div className="mt-1">{subtitle}</div> : null}
 				</div>
@@ -95,16 +103,22 @@ export function BudgetWidget({
 	budget,
 	currency,
 	month,
+	tag,
 }: {
 	budget: NonNullable<Dashboard["budget"]>;
 	currency: string;
 	month: string;
+	tag?: ReactNode;
 }) {
 	const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
 		new Date(`${month}-01T00:00:00Z`),
 	);
 	return (
-		<WidgetCard id="budget" subtitle={<p className="text-xs text-muted-foreground">{monthName}</p>}>
+		<WidgetCard
+			id="budget"
+			tag={tag}
+			subtitle={<p className="text-xs text-muted-foreground">{monthName}</p>}
+		>
 			<ul className="flex flex-col gap-4">
 				{budget.groups.map((group) => {
 					const over = budget.hasBudget && group.spent > group.planned;
@@ -145,15 +159,18 @@ export function NetWorthWidget({
 	netWorth,
 	currency,
 	onRangeChange,
+	tag,
 }: {
 	netWorth: NonNullable<Dashboard["netWorth"]>;
 	currency: string;
 	onRangeChange: (range: NetWorthRange) => void;
+	tag?: ReactNode;
 }) {
 	const { change, changePercent } = netWorth;
 	return (
 		<WidgetCard
 			id="net_worth"
+			tag={tag}
 			subtitle={
 				<>
 					<p className="text-[28px] leading-tight font-normal tracking-[-0.03em]">
@@ -306,15 +323,20 @@ export function SpendingWidget({
 
 export function TransactionsWidget({
 	items,
+	view,
 	onOpen,
 }: {
 	items: TransactionListItem[];
+	view: PersonView;
 	onOpen: (id: string) => void;
 }) {
 	return (
-		<WidgetCard id="transactions">
+		<WidgetCard
+			id="transactions"
+			to={view.person ? `${WIDGET_LINKS.transactions}?person=${view.person}` : undefined}
+		>
 			{items.length === 0 ? (
-				<p className="text-sm text-muted-foreground">No transactions yet.</p>
+				<NoRecentTransactions view={view} />
 			) : (
 				<ul aria-label="Recent transactions" className="-my-2 flex flex-col">
 					{items.map((item) => {
@@ -352,13 +374,16 @@ export function TransactionsWidget({
 export function RecurringWidget({
 	recurring,
 	currency,
+	tag,
 }: {
 	recurring: NonNullable<Dashboard["recurring"]>;
 	currency: string;
+	tag?: ReactNode;
 }) {
 	return (
 		<WidgetCard
 			id="recurring"
+			tag={tag}
 			subtitle={
 				<p className="text-sm text-muted-foreground">
 					<Amount className="text-foreground">

@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
 import { BooksOwner } from "../auth/books-owner.decorator";
+import { personParam } from "../household/person-filter";
 import { daysBetween, isCalendarDate } from "./report-dates";
 import { ReportsService } from "./reports.service";
 
@@ -20,6 +21,7 @@ const rangeQuery = z
 		"Range is longer than 5 years",
 	);
 
+const personQuery = z.object({ person: personParam });
 const topQuery = z.object({ limit: z.coerce.number().int().min(1).max(20).default(5) });
 const balanceQuery = z.object({ accountId: z.string().uuid().optional() });
 
@@ -36,30 +38,34 @@ function rangeOf(query: unknown) {
 	return { dateFrom, dateTo };
 }
 
+function scopeOf(query: unknown) {
+	return { ...rangeOf(query), ...parse(personQuery, query) };
+}
+
 @Controller("reports")
 export class ReportsController {
 	constructor(private readonly reports: ReportsService) {}
 
 	@Get("spending-by-category")
 	async spendingByCategory(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.spendingByCategory(owner.id, rangeOf(query)) };
+		return { data: await this.reports.spendingByCategory(owner.id, scopeOf(query)) };
 	}
 
 	@Get("top-categories")
 	async topCategories(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
-		const range = rangeOf(query);
+		const scope = scopeOf(query);
 		const { limit } = parse(topQuery, query);
-		return { data: await this.reports.topCategories(owner.id, range, limit) };
+		return { data: await this.reports.topCategories(owner.id, scope, limit) };
 	}
 
 	@Get("income-vs-expenses")
 	async incomeVsExpenses(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.incomeVsExpenses(owner.id, rangeOf(query)) };
+		return { data: await this.reports.incomeVsExpenses(owner.id, scopeOf(query)) };
 	}
 
 	@Get("cash-flow-trend")
 	async cashFlowTrend(@BooksOwner() owner: { id: string }, @Query() query: unknown) {
-		return { data: await this.reports.cashFlowTrend(owner.id, rangeOf(query)) };
+		return { data: await this.reports.cashFlowTrend(owner.id, scopeOf(query)) };
 	}
 
 	@Get("balance-history")

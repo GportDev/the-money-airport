@@ -2,15 +2,15 @@ import { ReportCard } from "@/components/reports/report-card";
 import { SpendingFlowChart } from "@/components/reports/spending-flow-chart";
 import { useSpendingByCategory } from "@/hooks/use-reports";
 import { reportStatus } from "@/lib/report-status";
-import type { CategoryTotal, ReportRange } from "@/types";
+import type { CategoryTotal, ReportScope } from "@/types";
 
 type Props = {
-	range: ReportRange;
+	scope: ReportScope;
 	onSelect: (category: CategoryTotal) => void;
 };
 
-export function SpendingByCategoryCard({ range, onSelect }: Props) {
-	const spending = useSpendingByCategory(range);
+export function SpendingByCategoryCard({ scope, onSelect }: Props) {
+	const spending = useSpendingByCategory(scope);
 	return (
 		<ReportCard
 			onRetry={() => void spending.refetch()}

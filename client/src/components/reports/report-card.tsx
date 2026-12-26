@@ -10,6 +10,8 @@ type Props = {
 	title: string;
 	/** One sentence on what the report counts, shown behind an info icon. */
 	info?: string;
+	/** Shown after the title, for a report that covers more than the page is set to. */
+	tag?: ReactNode;
 	status: ReportStatus;
 	emptyMessage: string;
 	/** Currencies left out of the totals for want of an FX rate. */
@@ -24,6 +26,7 @@ type Props = {
 export function ReportCard({
 	title,
 	info,
+	tag,
 	status,
 	emptyMessage,
 	omittedCurrencies = [],
@@ -44,6 +47,7 @@ export function ReportCard({
 					{title}
 				</h2>
 				{info ? <CardInfo label={`About ${title}`}>{info}</CardInfo> : null}
+				{tag}
 			</div>
 			{status === "ready" ? (
 				<div className={cn("flex flex-col gap-3", settle)}>

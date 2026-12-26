@@ -1,4 +1,5 @@
 import type { BetterCard } from "../card-benefits/card-benefits.types";
+import type { PersonFilter } from "../household/person-filter";
 
 export const TRANSFER_TAGS = ["transfer", "savings_transfer"] as const;
 export type TransferTag = (typeof TRANSFER_TAGS)[number];
@@ -107,5 +108,7 @@ export type TransactionFilters = {
 	pending?: boolean;
 	amountMin?: number;
 	amountMax?: number;
+	/** One person's Transactions, or the Shared ones. */
+	person?: PersonFilter;
 	sortDir: "asc" | "desc";
 };
