@@ -44,11 +44,30 @@ After every change: `pnpm exec biome check --write <changed files>`. Before hand
 
 ## Workflow
 
-Work moves `spec → failing test → code → review → human merge`. Take one step at a time. If a step's input is missing, go back a step; do not fill the gap by guessing.
+Work moves `Linear issue → spec → failing test → code → review → human merge`. Take one step at a time. If a step's input is missing, go back a step; do not fill the gap by guessing.
+
+### Linear issue (required before any change)
+
+Linear is the main record of specs and progress: team Code Airport (`CAP`), project The Money Airport. Every change to the repo has an issue, small fixes included. Questions and read-only investigations need none. Operations are in `docs/agents/issue-tracker.md`.
+
+1. **Find it first.** Open the issue the request names, or search Linear for one. Read its description, comments, parent, sub-issues, and blockers. Never create a duplicate.
+2. **Fetch or write the spec.** The issue description is the spec. If it is complete, follow it. If it is missing or incomplete, write it there with the template below. If no issue exists, create one.
+3. **Only then implement.** No tests or code until the spec is saved in Linear. If Linear is unreachable, stop and say so; do not work from a spec kept only in chat or in a local file.
+4. **Record progress on the issue:**
+
+| When | Update |
+| --- | --- |
+| Work starts | Status **In Progress** |
+| A decision changes the spec | Edit the description, then comment with what changed and why |
+| Blocked, or stopping unfinished | Comment with what is done, what is left, and what is needed |
+| Pull request opened | Status **In Review**, link the pull request |
+| Merged or pushed to `main` | Comment with what shipped, the commit, and the checks run; status **Done** |
+
+Commit subjects end with the issue id: `feat(budget): copy last month (CAP-123)`. Numbered specs in `docs/` still describe the product; update them when the issue's definition of done requires it.
 
 ### Spec (plan mode)
 
-Turn the request into a spec another agent can execute without asking. Ask about any product decision the request does not settle. Template:
+Turn the request into a spec another agent can execute without asking, saved as the issue description. Ask about any product decision the request does not settle. Template:
 
 ```markdown
 ## Behavior
@@ -268,7 +287,7 @@ Code should explain itself. Reach for a better name or a smaller function before
 
 ### Issue tracker
 
-GitHub Issues on GportDev/the-money-airport, via `gh`. See `docs/agents/issue-tracker.md`.
+Linear, team `CAP`, project The Money Airport, via the Linear connector. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
