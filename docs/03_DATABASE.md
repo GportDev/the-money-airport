@@ -85,17 +85,51 @@ Represents a single Plaid connection (one per institution).
 
 ---
 
+### `pluggy_credential`
+
+The User's own Pluggy application, shared by all their Pluggy connections.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `user_id` | `text` | PK, FK → user.id, ON DELETE CASCADE |
+| `client_id` | `text` | NOT NULL |
+| `client_secret` | `text` | NOT NULL, encrypted at app level. Never returned by the API |
+| `created_at` / `updated_at` | `timestamp` | default `now()` |
+
+---
+
+### `pluggy_connection`
+
+One Brazilian bank authorized in Pluggy Passport.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `id` | `uuid` | PK, default `gen_random_uuid()` |
+| `user_id` | `text` | FK → user.id, ON DELETE CASCADE, NOT NULL |
+| `pluggy_item_id` | `text` | NOT NULL, UNIQUE with `user_id` |
+| `institution_name` | `text` | NOT NULL. Typed by the User |
+| `status` | `text` | `active` \| `disconnected` |
+| `error_code` | `text` | Pluggy's code from the last refresh; null once one succeeds |
+| `bank_read_at` | `timestamp` | When Pluggy last read the bank. Accounts show this as last updated |
+| `checked_at` | `timestamp` | When the app last asked Pluggy. The check on open waits 6 hours after it |
+| `access_ends_on` | `date` | When the bank's authorization ends; null when it has no end |
+| `created_at` / `updated_at` | `timestamp` | default `now()` |
+
+---
+
 ### `bank_account`
 
-Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand).
+Individual accounts — linked through Plaid or Pluggy, or manual (vehicles, property, cash on hand).
 
 | Column | Type | Constraints |
 |--------|------|------------|
 | `id` | `uuid` | PK, default `gen_random_uuid()` |
 | `user_id` | `text` | FK → user.id, NOT NULL |
-| `plaid_item_id` | `uuid` | FK → plaid_item.id, nullable (null = manual) |
+| `plaid_item_id` | `uuid` | FK → plaid_item.id, nullable |
 | `plaid_account_id` | `text` | UNIQUE, nullable |
-| `source` | `text` | `plaid` \| `manual`, NOT NULL, default `plaid` |
+| `pluggy_connection_id` | `uuid` | FK → pluggy_connection.id, nullable |
+| `pluggy_account_id` | `text` | UNIQUE with `user_id`, nullable. `investments:{item id}:{currency}` for a bank's investments, which have no account at Pluggy |
+| `source` | `text` | `plaid` \| `pluggy` \| `manual`, NOT NULL, default `plaid` |
 | `name` | `text` | NOT NULL. Shown in the app; the User's rename survives syncs |
 | `plaid_name` | `text` | Plaid's name, refreshed on every sync |
 | `official_name` | `text` | |
@@ -125,7 +159,7 @@ Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
-**Indexes:** `(user_id)`, `(plaid_item_id)`, `(user_id, display_group)`
+**Indexes:** `(user_id)`, `(plaid_item_id)`, `(pluggy_connection_id)`, `(user_id, display_group)`
 
 **Net worth:** sum of visible asset balances − sum of visible liability balances, each converted to Base at the **latest** Exchange rate. Hidden BankAccounts are omitted. Manual BankAccounts are included. Unofficial/crypto currencies are omitted from the total.
 
@@ -133,7 +167,7 @@ Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand
 
 ### `card_statement`
 
-One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_statement_balance`, `minimum_payment_amount`, `next_payment_due_date`, `last_statement_issue_date`), entered by the User, or read by a Statement import.
+One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_statement_balance`, `minimum_payment_amount`, `next_payment_due_date`, `last_statement_issue_date`), from Pluggy's closed bills (`totalAmount`, `minimumPaymentAmount`, `dueDate`, `billClosingDate`; without a closing date, the card's `statement_close_day`), entered by the User, or read by a Statement import. A sync only changes rows of its own `source`.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -145,7 +179,7 @@ One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_stat
 | `statement_balance` | `integer` | Native cents, NOT NULL |
 | `minimum_payment` | `integer` | Native cents, nullable |
 | `due_date` | `date` | nullable |
-| `source` | `text` | `plaid` \| `manual` \| `import`, NOT NULL |
+| `source` | `text` | `plaid` \| `pluggy` \| `manual` \| `import`, NOT NULL |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
@@ -282,6 +316,10 @@ All transactions from all accounts + manual entries.
 | `split_parent_id` | `uuid` | FK → transaction.id, ON DELETE CASCADE, nullable; set on the extra parts of a split |
 | `plaid_transaction_id` | `text` | nullable (null = manual); unique per `(user_id, plaid_transaction_id)` |
 | `pending_transaction_id` | `text` | Plaid id of the pending row this posted row replaced |
+| `pluggy_transaction_id` | `text` | nullable; unique per `(user_id, pluggy_transaction_id)` |
+| `bank_mark` | `text` | What Pluggy says the movement is: `transfer` \| `boleto` \| `card_payment` \| `interest` \| `investment` (put into or taken out of one: a savings Transfer); null when it changes nothing |
+| `parcela_number`, `parcela_count` | `integer` | Set on a parcela ("3/10"), null otherwise |
+| `parcela_purchased_on` | `date` | The day of the purchase the parcela belongs to |
 | `name` | `text` | NOT NULL |
 | `merchant_name` | `text` | |
 | `merchant_logo_url` | `text` | From Plaid when available |
@@ -307,7 +345,7 @@ All transactions from all accounts + manual entries.
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
-**Pending to posted:** when Plaid sends a posted row with `pending_transaction_id`, the existing pending row is updated in place (new Plaid id, `pending=false`), so its id, Category, notes, and tags survive. The pending id Plaid then lists in `removed` no longer matches anything.
+**Pending to posted:** when Plaid sends a posted row with `pending_transaction_id`, the existing pending row is updated in place (new Plaid id, `pending=false`), so its id, Category, notes, and tags survive. The pending id Plaid then lists in `removed` no longer matches anything. Pluggy has no such link: a new id with the same amount as a row that disappeared, within 3 days, takes over that row.
 
 **Split:** the original row keeps the first part (its Category and amount change); every other part is a child row with `split_parent_id`, copying the parent's account, name, merchant, date, pending, tags, and group. The parts always add up to the original amount, so aggregates stay plain sums. When Plaid resends the parent, ingest sets its amount to Plaid's amount minus the child parts and copies account, name, merchant, date, and pending onto the children. Removing the parent removes its parts.
 
@@ -319,6 +357,7 @@ All transactions from all accounts + manual entries.
 - `(user_id, group_id)` — a group's Transactions
 - `(bank_account_id, date)` — account-specific queries
 - `(user_id, plaid_transaction_id)` unique — upsert on sync
+- `(user_id, pluggy_transaction_id)` unique — upsert on sync
 - `(user_id, bank_account_id, external_id)` unique — Statement import skips lines it already stored
 - Search uses `ILIKE` on `name` / `merchant_name` / `notes`; add `pg_trgm` GIN indexes if feeds get large
 
@@ -328,11 +367,11 @@ All transactions from all accounts + manual entries.
 
 **Category on ingest:** assign Uncategorized, then if still Uncategorized, best-effort map `plaid_pfc_primary` (or Plaid primary name) onto a seeded Category name. Never overwrite a User-set Category on later syncs.
 
-**Transfer pairing:** after sync, pair two Transactions (same User, different `bank_account_id`, opposite signs, equal `|amount|`, same `iso_currency_code`, dates within 3 days, `plaid_pfc_primary` in `TRANSFER` / `LOAN_PAYMENTS`). Tag both `transfer` (or `savings_transfer` if Category is Savings Transfer). No cross-currency pairs. Totals that exclude Transfers also exclude `savings_transfer`.
+**Transfer pairing:** after sync, pair two Transactions (same User, different `bank_account_id`, opposite signs, equal `|amount|`, same `iso_currency_code`, dates within 3 days, `plaid_pfc_primary` in `TRANSFER` / `LOAN_PAYMENTS`, or `bank_mark` `transfer`, `boleto`, or `card_payment`). A `boleto` or `card_payment` that leaves an account pairs only with a `card_payment` a card received. That card side is tagged at ingest, with or without a pair. Tag both `transfer` (or `savings_transfer` if Category is Savings Transfer). No cross-currency pairs. Totals that exclude Transfers also exclude `savings_transfer`.
 
 **Statement import:** for manual credit BankAccounts only, in one DB transaction. A line matches a hand-entered row (`is_manual`, no `external_id`, not a split part) on the same account with the same amount (a split parent counts its parts) and a date within 3 days; ties go to the closest date, then the most similar name. A match takes the line's date, amount, and `external_id` and sets `statement_confirmed`; a split parent keeps the first part. Unmatched lines are inserted with the User's Rules (else Uncategorized) and `statement_confirmed`. Unmatched hand-entered rows dated from `period_start` to `period_end − 3` get `not_on_statement = true`, unless the User kept them earlier. The Statement is upserted by `(bank_account_id, period_end)` with source `import`; when it is the newest, the card's `current_balance` becomes its balance plus the net of Transactions dated after the close, and today's snapshot is written.
 
-**Disconnect:** do not cascade-delete Transactions or BankAccounts. Set `plaid_item.status = disconnected`.
+**Disconnect:** do not cascade-delete Transactions or BankAccounts. Set `plaid_item.status` or `pluggy_connection.status` to `disconnected`.
 
 ---
 
@@ -670,7 +709,7 @@ Created after signup. Null Stripe IDs are retried on later authenticated request
 
 ### `fx_rate`
 
-Cached daily quotes into Base (and cross pairs as needed). Shared, not per-User.
+Published daily rates. Shared, not per-User. Each pair is stored in one direction and divided for the other: Reais per unit for a pair with BRL, alphabetical order otherwise.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -679,12 +718,23 @@ Cached daily quotes into Base (and cross pairs as needed). Shared, not per-User.
 | `from_currency` | `text` | ISO-4217, NOT NULL |
 | `to_currency` | `text` | ISO-4217, NOT NULL |
 | `rate` | `numeric` | NOT NULL |
-| `source` | `text` | default `frankfurter` |
+| `source` | `text` | NOT NULL: `bcb` (Banco Central PTAX) or `ecb` |
 | `created_at` | `timestamptz` | default `now()` |
 
 **Unique:** `(date, from_currency, to_currency)`
 
-P&L converts native Transaction amounts at the rate for `transaction.date` (roll back to last business day if missing). Balances / net worth / Goal progress use the latest row per pair.
+P&L converts native Transaction amounts at the rate for `transaction.date`, or the last one published before it, at most 14 days back. Balances / net worth / Goal progress use the latest one, with the same 14-day limit. With none, the currency is left out of totals.
+
+### `fx_pair`
+
+Which days of a pair the source was asked for: from `covered_from` to the day of `checked_at`. A covered day without an `fx_rate` row is a weekend or holiday. Rates of a pair without this row are not used, and its first check replaces them.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `from_currency` | `text` | ISO-4217, PK with `to_currency` |
+| `to_currency` | `text` | ISO-4217 |
+| `covered_from` | `date` | NOT NULL |
+| `checked_at` | `timestamptz` | NOT NULL; the latest rate is checked again after 6 hours |
 
 ---
 

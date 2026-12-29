@@ -27,6 +27,8 @@ import { transaction } from "../db/schema/transaction";
 import { userSettings } from "../db/schema/user-settings";
 import { todayIso } from "../forecast/dates";
 import { lastInstallmentMonth } from "../forecast/installments";
+import { baseValueOf } from "../fx/base-value";
+import { FxService } from "../fx/fx.service";
 import { FundEntriesService } from "../goals/fund-entries.service";
 import { currentNumber } from "../installments/installment-schedule";
 import { tagsAfterRecategorize, tagsAfterRecategorizeSql } from "./category-tags";
@@ -54,6 +56,7 @@ export class TransactionsService {
 		private readonly splits: TransactionSplitsService,
 		private readonly refunds: TransactionRefundsService,
 		private readonly merchants: TransactionMerchantsService,
+		private readonly fx: FxService,
 	) {}
 
 	async list(userId: string, filters: TransactionFilters) {
@@ -156,16 +159,26 @@ export class TransactionsService {
 			row.tx.refundOfId ? this.itemsByIds(userId, [row.tx.refundOfId]) : [],
 			this.refunds.refundedByIds(userId, id).then((ids) => this.itemsByIds(userId, ids)),
 		]);
+		const linkedTransfer = await this.linkedTransfer(userId, row.tx);
 		return {
 			...toListItem(row, betterCard),
 			notes: row.tx.notes,
 			plaidPfcPrimary: row.tx.plaidPfcPrimary,
+			baseValue: linkedTransfer ? null : await this.baseValue(userId, row.tx),
 			fundEntry: await this.fundEntries.forTransaction(userId, id),
 			similar: similar.map((item) => toListItem(item, betterCard)),
 			split: await this.splits.forTransaction(userId, row.tx),
 			refund: { of: refundOf[0] ?? null, refundedBy },
-			linkedTransfer: await this.linkedTransfer(userId, row.tx),
+			linkedTransfer,
 		};
+	}
+
+	private async baseValue(userId: string, row: typeof transaction.$inferSelect) {
+		const base = await this.baseCurrency(userId);
+		const period = { start: row.date, end: row.date };
+		const series = await this.fx.series(row.isoCurrencyCode, base, period);
+		const money = { amount: row.amount, currency: row.isoCurrencyCode };
+		return baseValueOf(money, base, series?.on(row.date) ?? null);
 	}
 
 	private async linkedTransfer(userId: string, row: typeof transaction.$inferSelect) {
@@ -465,7 +478,13 @@ function toListItem(row: ItemRow, betterCard: BetterCardFinder): TransactionList
 		isStatementConfirmed: row.tx.statementConfirmed,
 		isNotOnStatement: row.tx.notOnStatement === true,
 		installment: row.plan ? installmentOf(row.plan, Math.abs(row.tx.amount)) : null,
+		parcela: parcelaOf(row.tx),
 	};
+}
+
+function parcelaOf({ parcelaNumber, parcelaCount }: ItemRow["tx"]) {
+	if (parcelaNumber === null || parcelaCount === null) return null;
+	return { number: parcelaNumber, count: parcelaCount };
 }
 
 function installmentOf(

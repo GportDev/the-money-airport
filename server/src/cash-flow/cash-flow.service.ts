@@ -42,19 +42,7 @@ export class CashFlowService {
 			throw new NotFoundException("BankAccount not found");
 		}
 
-		const rates = new Map<string, Promise<number | null>>();
-		const rateInto = (currency: string, onDate?: string) => {
-			const key = `${currency}:${onDate ?? "latest"}`;
-			let pending = rates.get(key);
-			if (!pending) {
-				pending = this.fx
-					.rateFor(currency, base, onDate)
-					// A future-dated row has no published rate yet; fall back to the latest one.
-					.then((rate) => (rate === null && onDate ? this.fx.rateFor(currency, base) : rate));
-				rates.set(key, pending);
-			}
-			return pending;
-		};
+		const rateInto = this.fx.ratesInto(base, { start: monthStart, end: monthEnd });
 		const omitted = new Set<string>();
 
 		const income = new Array<number>(daysInMonth + 1).fill(0);

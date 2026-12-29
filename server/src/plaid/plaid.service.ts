@@ -3,20 +3,18 @@ import { ConfigService } from "@nestjs/config";
 import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { AccountsService } from "../accounts/accounts.service";
-import { BalanceBackfillService } from "../accounts/balance-backfill.service";
+import { AfterSyncService } from "../bank-sync/after-sync.service";
 import { decryptToken, encryptToken } from "../crypto/token-crypto";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { plaidItem } from "../db/schema/plaid-item";
-import { OneOffsService } from "../forecast/one-offs.service";
-import { FundInterestService } from "../goals/fund-interest.service";
 import { LiabilitiesSyncService } from "../liabilities/liabilities-sync.service";
-import { RetailSyncService } from "../retail/retail-sync.service";
 import {
 	type IngestResult,
 	TransactionIngestService,
 } from "../transactions/transaction-ingest.service";
 import { PLAID_PORT, type PlaidPort } from "./plaid.port";
+import { plaidIncoming } from "./plaid-incoming";
 
 type PlaidWebhook = {
 	webhook_type?: string;
@@ -35,11 +33,8 @@ export class PlaidService {
 		private readonly config: ConfigService,
 		private readonly accounts: AccountsService,
 		private readonly ingest: TransactionIngestService,
-		private readonly fundInterest: FundInterestService,
-		private readonly oneOffs: OneOffsService,
 		private readonly liabilities: LiabilitiesSyncService,
-		private readonly backfill: BalanceBackfillService,
-		private readonly retail: RetailSyncService,
+		private readonly afterSync: AfterSyncService,
 	) {}
 
 	async createLinkToken(userId: string, itemId?: string) {
@@ -268,16 +263,36 @@ export class PlaidService {
 			accessToken ?? this.decrypt(item.accessToken),
 			cursor,
 		);
-		const result = await this.ingest.apply(item.userId, item.id, page);
-		await this.backfill.rebuild(item.userId, item.id);
-		await this.fundInterest.split(item.userId);
-		await this.oneOffs.matchAfterSync(item.userId);
+		const accounts = await this.itemAccounts(item);
+		const byPlaidId = new Map(accounts.map((row) => [row.plaidAccountId, row]));
+		const result = await this.ingest.apply(item.userId, {
+			idColumn: "plaidTransactionId",
+			incoming: [...page.added, ...page.modified].flatMap((tx) => {
+				const account = byPlaidId.get(tx.plaidAccountId);
+				return account ? [plaidIncoming(tx, account)] : [];
+			}),
+			removedIds: page.removed,
+		});
+		await this.afterSync.run(
+			item.userId,
+			accounts.map((row) => row.id),
+		);
 		await this.db
 			.update(plaidItem)
 			.set({ cursor: page.nextCursor || cursor, updatedAt: new Date() })
 			.where(eq(plaidItem.id, item.id));
-		await this.retail.afterTransactions(item.userId);
 		return result;
+	}
+
+	private itemAccounts(item: typeof plaidItem.$inferSelect) {
+		return this.db
+			.select({
+				id: bankAccount.id,
+				plaidAccountId: bankAccount.plaidAccountId,
+				isoCurrencyCode: bankAccount.isoCurrencyCode,
+			})
+			.from(bankAccount)
+			.where(and(eq(bankAccount.userId, item.userId), eq(bankAccount.plaidItemId, item.id)));
 	}
 
 	private async ownedItem(userId: string, id: string) {

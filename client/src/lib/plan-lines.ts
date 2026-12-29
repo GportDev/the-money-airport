@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/format";
-import type { Category, PlanGroup, PlanLineMonth } from "@/types";
+import type { BudgetMonth, Category, PlanGroup, PlanLineMonth } from "@/types";
 
 const SAVINGS_TRANSFER = "Savings Transfer";
 
@@ -12,13 +12,26 @@ export function groupOfCategory(
 	return category.budgetGroup ?? "flexible";
 }
 
+/** What the line plans, in its own currency when that has no rate into Base. */
+export function plannedLabel(line: PlanLineMonth, currency: string) {
+	return line.unconverted
+		? formatMoney(line.unconverted.amount, line.unconverted.currency)
+		: formatMoney(line.planned, currency);
+}
+
+/** Every currency a budget month leaves out: from its Actuals, and from lines with no Category. */
+export function omittedFromBudget(month: BudgetMonth, lines: PlanLineMonth[]) {
+	const fromLines = lines.flatMap((line) => line.unconverted?.currency ?? []);
+	return [...new Set([...month.omittedCurrencies, ...fromLines])].sort();
+}
+
 /** "Paid", "Late", "Upcoming", or "$150 of $400 spent". */
 export function lineStatusLabel(line: PlanLineMonth, currency: string) {
 	if (line.status === "paid") return "Paid";
 	if (line.status === "late") return "Late";
 	if (line.status === "upcoming") return "Upcoming";
 	const verb = line.group === "income" ? "received" : "spent";
-	return `${formatMoney(line.actual, currency)} of ${formatMoney(line.planned, currency)} ${verb}`;
+	return `${formatMoney(line.actual, currency)} of ${plannedLabel(line, currency)} ${verb}`;
 }
 
 /** "10th" for a day of month. */

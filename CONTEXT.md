@@ -29,7 +29,7 @@ The User’s chosen currency for totals, Budget, Reports, Forecast, net worth, a
 _Avoid_: display currency as a separate idea from base
 
 **Exchange rate**:
-A daily rate from one ISO currency into the Base currency. Profit-and-loss uses the rate on the Transaction date (last business day if none). Balances, net worth, and Goal progress use the latest rate.
+A daily rate from one ISO currency into the Base currency. Reais use Banco Central do Brasil's PTAX closing rate; other currencies use the European Central Bank. Profit-and-loss uses the rate on the Transaction date (last business day if none, at most 14 days back). Balances, net worth, and Goal progress use the latest rate.
 _Avoid_: a single spot rate for history; crypto / unofficial codes in V1 totals
 
 ### Institutions
@@ -38,8 +38,12 @@ _Avoid_: a single spot rate for history; crypto / unofficial codes in V1 totals
 One connection to one institution for a User. Disconnect sets status to disconnected and keeps history. It is not a BankAccount.
 _Avoid_: bank, connection (when you mean the PlaidItem or the BankAccount — pick one)
 
+**Pluggy connection**:
+One Brazilian bank the User authorized in Pluggy Passport, named by its Item ID. It is to Pluggy what a PlaidItem is to Plaid: disconnecting keeps history. The User types its bank name, because Pluggy does not say it. All of a User's connections share one pair of **Pluggy credentials** (Client ID and Client Secret), which belong to that User alone.
+_Avoid_: Pluggy item, Meu Pluggy account, bank
+
 **BankAccount**:
-A Plaid-linked or manual account (cash, credit, investment, loan, vehicle, property). Hidden BankAccounts are omitted from net worth, Budget account-scope, and Goals.
+An account linked through Plaid or Pluggy, or kept by hand (cash, credit, investment, loan, vehicle, property). Hidden BankAccounts are omitted from net worth, Budget account-scope, and Goals.
 _Avoid_: account (alone), Shared account, goal account as a global flag
 
 **Operating cash**:
@@ -47,11 +51,15 @@ The BankAccounts the plan pays bills from and receives income into. Defaults to 
 _Avoid_: checking balance as a fixed single account, Cash group (when you mean the plan's cash)
 
 **Card terms**:
-The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it; the User can enter or override them. A User override wins over Plaid on later syncs.
+The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it, and Pluggy's bills fill the close and due days (never the APR); the User can enter or override them. A User override wins over the bank on later syncs.
 _Avoid_: card settings, card config
 
 **Installment plan**:
 A card purchase the bank bills over N monthly Statements ("Deck 5/24"): a count, the Statement month of the first installment, and the amount per installment (purchase ÷ N unless the User enters one; the last absorbs rounding). Each future projected Statement bills that month's installment, so the card payment includes it. Budget, Spending, and Reports still count the full purchase on its date, and the card balance stays the full amount owed. A real Statement's balance wins for its own month.
+
+**Parcela**:
+One part of a purchase that a Brazilian bank bills as its own Transaction, numbered "3/10". It counts for its own amount in the month the bank posts it, and one dated in the future is not a Transaction yet. It differs from an Installment plan, which counts the full purchase on its date, so a parcela can't have a plan. The Forecast expects the parcelas still to come, one on each future Statement, from the newest one the bank posted, and leaves them out of the next Statement's balance. A purchase with no parcela in the newest billing period was paid off early, so nothing more is expected.
+_Avoid_: installment (for a parcela), plan
 
 **Remittance cost**:
 What sending Money from Base to another currency costs: a fixed fee in Base plus a percent of each transfer, set by the User. The Forecast Month of another currency that goes below its Safety buffer estimates the Base Money to send at the latest rate plus this cost, and can plan it as two One-offs: Base out on the send date, the other currency in on arrival.
@@ -63,7 +71,7 @@ How many days (0–10) before a card's due date the User pays it. User-set, defa
 The day a card's scheduled payment leaves Operating cash in the plan: the due date with Pay ahead 0; otherwise Pay ahead days before it, moved back to Friday when that lands on a weekend, and never on or before the Statement's close.
 
 **Statement**:
-One closed billing period of a credit BankAccount: period start/end, statement balance, minimum payment, due date. From Plaid Liabilities, entered by the User, or read by a Statement import. Charges after the last close are the **current period spend** (unbilled).
+One closed billing period of a credit BankAccount: period start/end, statement balance, minimum payment, due date. From Plaid Liabilities, from Pluggy's closed bills, entered by the User, or read by a Statement import. One the User entered wins over the bank's for the same close. Charges after the last close are the **current period spend** (unbilled).
 _Avoid_: invoice, bill (for a card), month (when you mean the statement period)
 
 **Statement import**:
@@ -161,7 +169,7 @@ A Transaction divided into parts, each with its own Category and amount, that ad
 _Avoid_: sub-transaction, child transaction (in User-facing copy)
 
 **Transfer**:
-A pair of Transactions that moved Money between two of the User’s BankAccounts in the same currency (including a card or loan payment when both sides exist). Tagged `transfer` or `savings_transfer`. Excluded from Budget actuals, Spending, and Reports income/expense. The Forecast Month counts one that moves Operating cash (to savings, a card, a loan) and leaves out one whose two sides both sit on Operating cash. Still visible in the feed. Not a Zelle/Venmo to someone else. A transfer between currencies (dollars out, Reais in) is never paired automatically; the User links the two sides by hand, and the pair shows the effective rate (received ÷ sent).
+A pair of Transactions that moved Money between two of the User’s BankAccounts in the same currency (including a card or loan payment when both sides exist). A payment that a card connected through Pluggy received is a Transfer on its own, even when the account that paid it isn't connected. So is money the bank marks as put into or taken out of an investment. Tagged `transfer` or `savings_transfer`. Excluded from Budget actuals, Spending, and Reports income/expense. The Forecast Month counts one that moves Operating cash (to savings, a card, a loan) and leaves out one whose two sides both sit on Operating cash. Still visible in the feed. Not a Zelle/Venmo to someone else. A transfer between currencies (dollars out, Reais in) is never paired automatically; the User links the two sides by hand, and the pair shows the effective rate (received ÷ sent).
 _Avoid_: all Plaid TRANSFER_* as Transfers; cross-currency auto-pairs in V1
 
 ### Planning

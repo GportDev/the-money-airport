@@ -99,15 +99,27 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 ### Behavior
 
 - Hero: net worth KPI + change + chart. Timeframe dropdown.
+- A currency with no Exchange rate into the Base currency is left out of totals, never counted 1:1. A quiet line under the totals says which: "Left out of totals (no exchange rate into USD): ARS." Budget, Goals, Forecasting, Investments, and Reports show the same line.
 - Collapsible groups by `displayGroup`. Header shows group total and period change.
-- Row: institution logo, name + last 4, type, sparkline, balance (native), last updated. Credit rows include a utilization bar.
+- Row: institution logo, name + last 4, type, sparkline, balance (native), last updated. A balance in another currency has its Base value below it ("≈ $9,116.09"), and the drawer adds the rate and the day it was published ("≈ $9,116.09 · R$5.6691 per $ · Dec 28"), or "No exchange rate into USD." Credit rows include a utilization bar.
 - Click row → account drawer (balance history sparkline, recent transactions). The drawer adds a section by type:
-  - **Credit:** limit / available / utilization bar; last Statement card (balance, minimum, due date countdown); current period spend; APR and Projected interest; Payment rule select; **Statement periods** list with `◀ Dec 12 – Jan 11 · due Feb 5 ▶` navigator, period total, date-grouped charges. Card terms edit inline in the drawer form; Plaid-filled fields show a "from bank" hint until overridden. **+ Statement** for manual entry.
+  - **Credit:** limit / available / utilization bar; last Statement card (balance, minimum, due date countdown); current period spend; APR and Projected interest; Payment rule select; **Installments** (Installment plans and purchases billed in parcelas: name, "3/10", amount per month, what is left, last month); **Statement periods** list with `◀ Dec 12 – Jan 11 · due Feb 5 ▶` navigator, period total, date-grouped charges. Card terms edit inline in the drawer form; a card from a Brazilian bank that sends no close day asks for it under the field; Plaid-filled fields show a "from bank" hint until overridden. **+ Statement** for manual entry.
   - **Loan:** Loan terms form; base payment, payoff date, total interest; **View payoff** goes to the Debt tab, where the loan card opens the loan payoff drawer (S10 Debt).
   - **Savings / investment:** APY field. Fund hosts list Funds + Unassigned (warning style if negative).
   - **All cash:** "In cash plan" toggle. **All liabilities:** "In debt plan" toggle.
-- **+ Add account:** Plaid Link or manual account form in a drawer.
-- **Refresh all** calls `/plaid/sync-all`.
+- **+ Add account:** Plaid Link, **Connect a Brazilian bank**, or manual account form in a drawer.
+- **Connect a Brazilian bank** drawer: the first time, three steps for Pluggy Passport, then Client ID, Client Secret, Item ID, and Bank name. Later, only Item ID and Bank name, with **Replace Pluggy credentials**. **Find accounts** lists each account with **Add** / **Skip** (Add selected), says which ones it can't add and why, or "All accounts from this bank are already added." A bank with investments also offers "{bank} investments", one per currency. When the bank says money is set aside without saying how much, a line under the list says so. **Connect** closes the drawer with "{bank} connected". Errors show in the drawer and the form stays filled.
+- A Brazilian bank shows when Pluggy last read it, not when the app asked. The app checks for news when it opens, at most every 6 hours, without a toast. Under the account, in the list and the drawer:
+
+  | When | Message | Action |
+  |------|---------|--------|
+  | Authorization ends within 30 days | "Access ends Mar 3. Renew it in Pluggy Passport." | **Update connection** |
+  | Authorization ended or was revoked | "Pluggy lost access to {bank}." | **Update connection** |
+  | Pluggy refuses the credentials | "Your Pluggy secret no longer works." | **Replace Pluggy credentials** |
+  | The last read failed, or is 3 days old | "{bank} was last read 4 days ago." | — |
+
+- **Update {bank}** drawer: takes the new Item ID, asks which account is which when two could match, and ends with "{bank} updated". The accounts keep their history and edits. **Pluggy credentials** drawer: ends with "Pluggy credentials saved" and refreshes every bank the old ones stopped.
+- **Refresh all** calls `/plaid/sync-all` and `/pluggy/sync-all` together.
 - Right panel: Assets vs Liabilities stacked bars; Totals / Percent toggle.
 
 ---
@@ -140,7 +152,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Row: merchant logo + name; category icon + label; account logo + name; amount; chevron. Pending badge when `pending`; Split badge on every part of a split; the group's name as a badge when it is in one.
 - Every category picker (feed row, transaction drawer, add form, bulk assign) is searchable: typing narrows the list by name.
 - Spend in default text; income/credits green with `+`.
-- Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**).
+- Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**). An amount in another currency has its Base value, the rate, and the rate's day below it.
 - **Split:** **Split transaction** opens rows of Category + amount (starts with the current Category and full amount, plus an empty row). **Add part** adds a row pre-filled with what is left. A status line shows "Left $x", "Over by $x", or "Adds up"; **Save split** stays disabled until every row has a Category and the parts add up to the total. A split shows its parts in the drawer; **Edit split** reopens the editor with **Unsplit**. A split manual Transaction hides name, amount, date, and account until unsplit.
 - Search (300ms debounce). Filters: account multi, category multi, amount, pending. All in URL search params.
 - **Edit multiple:** checkboxes → drawer that sets a category, a group, or both. While selecting, a click anywhere on a row selects it.
@@ -209,6 +221,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Rows: icon + name, thin progress bar (green under / red over), Planned, Actual, Remaining. Remaining red when negative.
 - Income below plan stays grey while the month is open, and turns red once the month ends or one of the Category's lines is Late. The Income header is red when any of its rows is.
 - Group headers roll up totals.
+- A plan line in a currency with no Exchange rate shows its own currency's amount and adds nothing to the totals.
 - **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
 - Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.
 - **Categories** are managed in place: **+** on a group header adds one to that group; **⋯** on a row (shown on hover, always on touch) has **Edit** and **Delete**. Create and Edit open a small popover next to the button with icon, name, kind, and budget group; Delete asks first. Uncategorized has no Delete. Each shows a toast.
@@ -403,7 +416,7 @@ Vertical stacked sections (cards), no sub-nav:
 - **Dashboard** — widget visibility / order (same as Customize). Defaults omit Advice and Weekly Recap.
 - **Budget** — copy-forward toggle (no rollover)
 - **Plan** — Safety buffer, payback day, debt strategy
-- **Currency** — Base currency
+- **Currency** — Base currency, and a line saying where rates come from
 - **Data** — export transactions CSV
 
 ### Behavior
@@ -453,6 +466,9 @@ Vertical stacked sections (cards), no sub-nav:
 |--------|---------|----------|
 | Transaction | Row click / + Add | Merchant, date, native amount, category, account, notes, similar, transfer toggle, **Assign to Fund** (any Transaction on a Fund host; shows "In {Fund}" once assigned); or add form |
 | Account | Account row / + Add (manual) | History sparkline, recent tx, in cash plan / in debt plan toggles; credit: Card terms, Statement, Statement periods; loan: Loan terms; savings: APY, Funds + Unassigned; or manual account fields including currency |
+| Connect a Brazilian bank | + Add account | Pluggy Passport steps, credentials, Item ID, bank name, accounts found with Add / Skip |
+| Update {bank} | **Update connection** on an account | New Item ID, and which account is which when unclear |
+| Pluggy credentials | **Replace Pluggy credentials** on an account | Client ID, Client Secret |
 | Loan payoff | Debt tab loan / account drawer **View payoff** | Payment, total interest, payoff date, extra-payment scenarios, balance chart, amortization by year |
 | Budget category | Budget row | Planned amount for category+month |
 | Recurring | Row / + Add | Amount, cadence, next date, mark paid, skip |

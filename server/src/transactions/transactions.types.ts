@@ -1,4 +1,5 @@
 import type { BetterCard } from "../card-benefits/card-benefits.types";
+import type { BaseValue } from "../fx/base-value";
 
 export const TRANSFER_TAGS = ["transfer", "savings_transfer"] as const;
 export type TransferTag = (typeof TRANSFER_TAGS)[number];
@@ -43,11 +44,15 @@ export type TransactionListItem = {
 		firstMonth: string;
 		lastMonth: string;
 	} | null;
+	/** Which part of a purchase this is, when the bank bills each part as its own Transaction. */
+	parcela: { number: number; count: number } | null;
 };
 
 export type TransactionDetail = TransactionListItem & {
 	notes: string | null;
 	plaidPfcPrimary: string | null;
+	/** The amount in Base at its own date; null in Base, and on a linked transfer between currencies. */
+	baseValue: BaseValue | null;
 	/** The Fund this Transaction was assigned to. */
 	fundEntry: { id: string; goalId: string; goalName: string } | null;
 	similar: TransactionListItem[];

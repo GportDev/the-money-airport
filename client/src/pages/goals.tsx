@@ -8,6 +8,7 @@ import { GoalList } from "@/components/goals/goal-list";
 import { GoalsSkeleton } from "@/components/goals/goals-skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
 import { QueryError } from "@/components/ui/query-error";
 import { useGoals } from "@/hooks/use-goals";
 import {
@@ -94,14 +95,21 @@ export function GoalsPage() {
 							onRetry={() => void goals.refetch()}
 						/>
 					) : data ? (
-						<GoalList
-							type={tab}
-							goals={data.goals}
-							total={data.totalCurrent}
-							currency={currency}
-							onOpen={onOpen}
-							onAdd={() => setGoalDrawer("new")}
-						/>
+						<>
+							<OmittedCurrencies
+								className="mb-4"
+								currencies={data.omittedCurrencies}
+								baseCurrency={currency}
+							/>
+							<GoalList
+								type={tab}
+								goals={data.goals}
+								total={data.totalCurrent}
+								currency={currency}
+								onOpen={onOpen}
+								onAdd={() => setGoalDrawer("new")}
+							/>
+						</>
 					) : (
 						<GoalsSkeleton />
 					)}

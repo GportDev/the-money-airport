@@ -4,6 +4,7 @@ import { ForecastSummaryCards } from "@/components/forecast/forecast-summary-car
 import { ProjectedBalanceChart } from "@/components/forecast/projected-balance-chart";
 import { ShortfallCallout } from "@/components/forecast/shortfall-callout";
 import { YearSkeleton } from "@/components/forecast/year-skeleton";
+import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
 import { QueryError } from "@/components/ui/query-error";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useForecastSections, useForecastSummary } from "@/hooks/use-forecast";
@@ -64,6 +65,7 @@ export function YearView({
 	if (!summary.data || !sections.data) return <YearSkeleton />;
 	return (
 		<div className="flex flex-col gap-4">
+			<OmittedCurrencies currencies={summary.data.omittedCurrencies} baseCurrency={currency} />
 			<ForecastSummaryCards summary={summary.data} />
 			<div className="rounded-xl border border-border bg-card p-4">
 				<ProjectedBalanceChart summary={summary.data} currentMonth={currentMonth} />

@@ -19,6 +19,7 @@ import { InstallmentsModule } from "./installments/installments.module";
 import { InvestmentsModule } from "./investments/investments.module";
 import { LiabilitiesModule } from "./liabilities/liabilities.module";
 import { PlaidModule } from "./plaid/plaid.module";
+import { PluggyModule } from "./pluggy/pluggy.module";
 import { RecurringModule } from "./recurring/recurring.module";
 import { ReportsModule } from "./reports/reports.module";
 import { RetailModule } from "./retail/retail.module";
@@ -39,6 +40,7 @@ import { TransactionsModule } from "./transactions/transactions.module";
 		FxModule,
 		AccountsModule,
 		PlaidModule,
+		PluggyModule,
 		CategoriesModule,
 		TransactionsModule,
 		InstallmentsModule,

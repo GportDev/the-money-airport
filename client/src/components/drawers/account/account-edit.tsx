@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { AccountFunds } from "@/components/accounts/account-funds";
 import { AccountTransactions } from "@/components/accounts/account-transactions";
+import { BankNoticeLine } from "@/components/accounts/bank-notice-line";
 import { CreditSection } from "@/components/accounts/credit-section";
 import { LoanSection } from "@/components/accounts/loan-section";
 import { Sparkline } from "@/components/accounts/sparkline";
@@ -9,6 +10,7 @@ import {
 	AccountActions,
 } from "@/components/drawers/account/account-actions";
 import { Amount } from "@/components/ui/amount";
+import { BaseValueLine } from "@/components/ui/base-value-line";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InlineText } from "@/components/ui/inline-text";
 import { PropertyList, PropertyRow } from "@/components/ui/property-list";
@@ -66,6 +68,9 @@ export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 					{account.mask ? ` · …${account.mask}` : ""}
 				</SheetDescription>
 			</SheetHeader>
+			{handlers.onFixBank ? (
+				<BankNoticeLine account={account} onFix={handlers.onFixBank} className="px-4" />
+			) : null}
 			{account.sparkline.length > 1 ? (
 				<div className="px-4 text-muted-foreground">
 					<Sparkline points={account.sparkline} width={240} height={48} />
@@ -73,13 +78,20 @@ export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 			) : null}
 			<PropertyList aria-label="Details" className="mx-4">
 				<PropertyRow label="Balance">
-					<InlineText
-						aria-label="Balance"
-						inputMode="decimal"
-						value={centsToMajorUnits(account.currentBalance)}
-						onCommit={(value) => saveOrThrow({ currentBalance: finiteCents(value) })}
-						className="amount -ml-2"
-					/>
+					<div className="min-w-0 flex-1">
+						<InlineText
+							aria-label="Balance"
+							inputMode="decimal"
+							value={centsToMajorUnits(account.currentBalance)}
+							onCommit={(value) => saveOrThrow({ currentBalance: finiteCents(value) })}
+							className="amount -ml-2"
+						/>
+						<BaseValueLine
+							baseValue={account.baseValue}
+							currency={account.isoCurrencyCode}
+							className="pb-1"
+						/>
+					</div>
 				</PropertyRow>
 				{account.availableBalance != null ? (
 					<PropertyRow label="Available">

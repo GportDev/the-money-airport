@@ -31,7 +31,8 @@ export class ForecastViewsService {
 
 	async summary(userId: string, year: number): Promise<ForecastSummary> {
 		const run = await this.projection.run(userId, monthEndOf(year, 12));
-		const plan = planTotals(await this.year.sectionsFor(userId, year));
+		const yearPlan = await this.year.plan(userId, year);
+		const plan = planTotals(yearPlan.sections);
 		const summary: ForecastSummary = {
 			baseCurrency: run.baseCurrency,
 			safetyBuffer: run.safetyBuffer,
@@ -47,6 +48,9 @@ export class ForecastViewsService {
 			paybackTotal: {},
 			debtTotal: {},
 			projectedBalanceSeries: [],
+			omittedCurrencies: [
+				...new Set([...run.omittedCurrencies, ...yearPlan.omittedCurrencies]),
+			].sort(),
 		};
 		for (const month of MONTHS) {
 			summary.cashFlow[month] = plan.cashFlow(month);

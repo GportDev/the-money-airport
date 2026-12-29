@@ -5,7 +5,7 @@ import { transaction } from "../db/schema/transaction";
 
 export type CategoryLookup = { byId: Map<string, CategoryDto>; byName: Map<string, CategoryDto> };
 
-function savingsIdOf(lookup: CategoryLookup) {
+export function savingsIdOf(lookup: CategoryLookup) {
 	return lookup.byName.get(SAVINGS_TRANSFER.toLowerCase())?.id;
 }
 

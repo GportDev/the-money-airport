@@ -1,4 +1,6 @@
+import type { BaseValue } from "../fx/base-value";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
+import type { ConnectionProblem } from "../pluggy/connection-health";
 
 export const DISPLAY_GROUPS = ["cash", "credit", "investment", "loan", "vehicle", "other"] as const;
 
@@ -31,13 +33,15 @@ export type BankAccountDto = {
 	type: string;
 	mask: string | null;
 	currentBalance: number;
+	/** The balance in Base at the latest rate; null when it already is in Base. */
+	baseValue: BaseValue | null;
 	availableBalance: number | null;
 	creditLimit: number | null;
 	isAsset: boolean;
 	institutionName: string | null;
 	institutionLogo: string | null;
 	lastSyncedAt: string | null;
-	source: "plaid" | "manual";
+	source: "plaid" | "pluggy" | "manual";
 	isoCurrencyCode: string;
 	isHidden: boolean;
 	/** Yearly rate in basis points, entered by the User. */
@@ -59,6 +63,15 @@ export type BankAccountDto = {
 	plaidItemId: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;
+	/** Set on an account linked through Pluggy. */
+	pluggyConnection: {
+		id: string;
+		status: string;
+		/** What stops the bank from updating; null when nothing does. */
+		problem: ConnectionProblem | null;
+		/** The day the bank's authorization ends, set from 30 days before it. */
+		accessEndsOn: string | null;
+	} | null;
 	sparkline: { date: string; value: number }[];
 };
 
@@ -77,4 +90,6 @@ export type NetWorthResponse = {
 	assets: { group: string; total: number }[];
 	liabilities: { group: string; total: number }[];
 	groups: GroupSummary[];
+	/** Only when something was left out: currencies with no rate into Base. */
+	omittedCurrencies?: string[];
 };

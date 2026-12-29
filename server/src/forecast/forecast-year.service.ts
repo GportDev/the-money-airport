@@ -15,7 +15,7 @@ import { ForecastSectionsService, sectionIdFor } from "./forecast-sections.servi
 import { installmentsOf } from "./installments";
 import { type PlanGroup, planGroupOf } from "./line-status.query";
 import { OneOffsService } from "./one-offs.service";
-import { planAmounts } from "./plan-amounts";
+import { planAmounts, type UnconvertedLine } from "./plan-amounts";
 import type { SectionType } from "./projection";
 import { type ActualsByRow, recurringActuals } from "./recurring-actuals";
 import { type LineRow, recurringLinkOf } from "./recurring-line";
@@ -45,7 +45,10 @@ type RowContext = {
 	byCategory: ActualsByCategory;
 	byRecurring: ActualsByRow;
 	countedInDebt: Set<string>;
+	unconverted: Map<string, UnconvertedLine>;
 };
+
+type ForecastYearPlan = { sections: ForecastSectionFull[]; omittedCurrencies: string[] };
 
 @Injectable()
 export class ForecastYearService {
@@ -57,21 +60,25 @@ export class ForecastYearService {
 		private readonly fx: FxService,
 	) {}
 
-	async sectionsFor(userId: string, year: number): Promise<ForecastSectionFull[]> {
+	/** The Year tab's plan, and the currencies left out of its Base amounts. */
+	async plan(userId: string, year: number): Promise<ForecastYearPlan> {
+		const omitted = new Set<string>();
 		const sections = await this.sections.list(userId);
 		const rows = await this.db
 			.select()
 			.from(forecastRow)
 			.where(eq(forecastRow.userId, userId))
 			.orderBy(asc(forecastRow.sortOrder), asc(forecastRow.createdAt));
-		const plans = await this.plans(userId, rows, year);
+		const { plans, unconverted } = await this.plans(userId, rows, year);
+		for (const line of unconverted.values()) omitted.add(line.currency);
 		const thisMonth = todayIso().slice(0, 7);
 		const pastMonths = MONTHS.filter((month) => monthKey(year, month) < thisMonth);
 		const context: RowContext = {
 			pastMonths,
-			byCategory: await this.actuals(userId, year, pastMonths),
-			byRecurring: await this.recurringActuals(userId, year, pastMonths),
+			byCategory: await this.actuals(userId, year, pastMonths, omitted),
+			byRecurring: await this.recurringActuals(userId, year, pastMonths, omitted),
 			countedInDebt: await countedInDebtRowIds(this.db, userId),
+			unconverted,
 		};
 		const oneOffs = await this.oneOffs.list(userId, year);
 		const sectionById = new Map(sections.map((section) => [section.id, section]));
@@ -84,7 +91,7 @@ export class ForecastYearService {
 			const groupRows = rows.flatMap((row) => {
 				const section = sectionById.get(row.sectionId);
 				if (!section || groupOf(row, section) !== group.key) return [];
-				return [fullRow(row, plans.get(row.id), section, context)];
+				return [fullRow(row, plans.get(row.id), section, context, year)];
 			});
 			groups.push({
 				id: await sectionIdFor(this.db, userId, group.type),
@@ -99,7 +106,7 @@ export class ForecastYearService {
 				totals: totalsOf(groupRows),
 			});
 		}
-		return groups;
+		return { sections: groups, omittedCurrencies: [...omitted].sort() };
 	}
 
 	/** Category id → what its Budget group depends on. */
@@ -118,7 +125,7 @@ export class ForecastYearService {
 
 	private async plans(userId: string, rows: LineRow[], year: number) {
 		const base = (await this.settings.get(userId)).currency;
-		const amounts = await planAmounts(this.db, this.fx, {
+		const { amounts, unconverted } = await planAmounts(this.db, this.fx, {
 			userId,
 			base,
 			fromYear: year,
@@ -132,31 +139,37 @@ export class ForecastYearService {
 				new Map([...byKey].map(([key, amount]) => [Number(key.slice(5, 7)), amount])),
 			);
 		}
-		return plans;
+		return { plans, unconverted };
 	}
 
-	private async recurringActuals(userId: string, year: number, pastMonths: number[]) {
+	private async recurringActuals(
+		userId: string,
+		year: number,
+		pastMonths: number[],
+		omitted: Set<string>,
+	) {
 		const lastMonth = pastMonths.at(-1);
 		if (!lastMonth) return new Map() as ActualsByRow;
 		const base = (await this.settings.get(userId)).currency;
-		return recurringActuals(this.db, this.fx, { userId, year, lastMonth, base });
+		return recurringActuals(this.db, this.fx, { userId, year, lastMonth, base }, omitted);
 	}
 
-	/** Net Money per Category per past month in Base, each month at its month-end rate. */
+	/** Net Money per Category per past month in Base, each day at its own rate. */
 	private async actuals(
 		userId: string,
 		year: number,
 		pastMonths: number[],
+		omitted: Set<string>,
 	): Promise<ActualsByCategory> {
 		const actuals: ActualsByCategory = new Map();
 		const last = pastMonths.at(-1);
 		if (!last) return actuals;
 		const base = (await this.settings.get(userId)).currency;
-		const month = sql<number>`extract(month from ${transaction.date})::int`;
+		const period = { start: `${year}-01-01`, end: monthEndOf(year, last) };
 		const rows = await this.db
 			.select({
 				categoryId: countedCategoryId,
-				month,
+				date: transaction.date,
 				currency: transaction.isoCurrencyCode,
 				isTransfer,
 				amount: sql<string>`sum(${transaction.amount})`,
@@ -165,23 +178,26 @@ export class ForecastYearService {
 			.where(
 				and(
 					eq(transaction.userId, userId),
-					gte(transaction.date, `${year}-01-01`),
-					lte(transaction.date, monthEndOf(year, last)),
+					gte(transaction.date, period.start),
+					lte(transaction.date, period.end),
 				),
 			)
-			.groupBy(countedCategoryId, month, transaction.isoCurrencyCode, isTransfer);
+			.groupBy(countedCategoryId, transaction.date, transaction.isoCurrencyCode, isTransfer);
 
+		const rateInto = this.fx.ratesInto(base, period);
 		for (const row of rows) {
-			const rate =
-				(await this.fx.rateFor(row.currency, base, monthEndOf(year, row.month))) ??
-				(await this.fx.rateFor(row.currency, base));
-			if (rate === null) continue;
+			const rate = await rateInto(row.currency, row.date);
+			if (rate === null) {
+				omitted.add(row.currency);
+				continue;
+			}
+			const month = Number(row.date.slice(5, 7));
 			const byMonth = actuals.get(row.categoryId) ?? new Map();
-			const entry = byMonth.get(row.month) ?? { net: 0, transferNet: 0 };
+			const entry = byMonth.get(month) ?? { net: 0, transferNet: 0 };
 			const amount = Math.round(Number(row.amount) * rate);
 			if (row.isTransfer) entry.transferNet += amount;
 			else entry.net += amount;
-			byMonth.set(row.month, entry);
+			byMonth.set(month, entry);
 			actuals.set(row.categoryId, byMonth);
 		}
 		return actuals;
@@ -193,7 +209,9 @@ function fullRow(
 	plan: Map<number, number> | undefined,
 	section: ForecastSectionDto,
 	context: RowContext,
+	year: number,
 ): ForecastRowFull {
+	const unconverted = context.unconverted.get(row.id);
 	const sparkline = MONTHS.map((month) => plan?.get(month) ?? 0);
 	const cells: ForecastRowFull["cells"] = {};
 	for (const month of MONTHS) {
@@ -215,6 +233,14 @@ function fullRow(
 		installments: installmentsOf(row),
 		countedInDebt: context.countedInDebt.has(row.id),
 		typicalMonthly: typicalOf(sparkline),
+		unconverted: unconverted
+			? {
+					currency: unconverted.currency,
+					typicalMonthly: typicalOf(
+						MONTHS.map((month) => unconverted.byMonth.get(monthKey(year, month)) ?? 0),
+					),
+				}
+			: null,
 		sparkline,
 		cells,
 	};

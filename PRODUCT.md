@@ -36,7 +36,7 @@ Used in a desktop browser first (1280px+ two-column widgets and an optional righ
 
 Daily ritual: connect or refresh banks, scan the dashboard, skim the date-grouped feed, check budget progress, glance at upcoming bills. Charts and progress bars carry status before raw numbers. Search, filters, month/year, and account scope live in the URL.
 
-Bank data arrives via Plaid Link, then webhooks (`/transactions/sync`). Manual BankAccounts exist so net worth can include vehicles, property, and cash. Plaid access tokens are encrypted at rest. Sessions are HTTP-only cookies via BetterAuth (email/password and Google). After signup, BillingModule creates a Stripe Customer and a $0 Subscription without blocking login.
+Bank data arrives via Plaid Link, then webhooks (`/transactions/sync`). Brazilian banks arrive through Pluggy Passport, with the User's own Pluggy credentials (encrypted at rest); the app only reads them. Manual BankAccounts exist so net worth can include vehicles, property, and cash. Plaid access tokens are encrypted at rest. Sessions are HTTP-only cookies via BetterAuth (email/password and Google). After signup, BillingModule creates a Stripe Customer and a $0 Subscription without blocking login.
 
 The client and server can run locally (`pnpm dev:client`, `pnpm dev:server`, `pnpm db:up`). Pages are placeholders, not product screens. No logo files and no production data. `docs/` remains the spec. The shipping name is Money Airport.
 
@@ -67,7 +67,7 @@ Specs and sample UI copy (`CONTEXT.md`, `docs/01_PRD.md` through `docs/07_IMPLEM
 
 1. Glance first. Status is a chart, a bar, or a number on a card, not a row you have to read.
 2. One person's money, one login. Do not design V1 as if a household is already sharing the books.
-3. Banks come in through Plaid. Manual BankAccounts fill net worth; they are not a second product.
+3. Banks come in through Plaid, and Brazilian ones through Pluggy. Manual BankAccounts fill net worth; they are not a second product.
 4. Never ship a spreadsheet. If a screen wants a grid, the screen is wrong.
 5. Do not recompute the month from the whole ledger on the client. Feeds paginate; charts read snapshots and rollups.
 6. Totals are Base currency. Native amounts stay native. Goal progress is real balances; a Fund is a ledger inside one real account and shows what is Unassigned, never a free-floating envelope.

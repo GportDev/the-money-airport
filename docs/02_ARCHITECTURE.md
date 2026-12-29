@@ -62,6 +62,7 @@
 │  NestJS                                              │
 │  ├── AuthModule (BetterAuth)                         │
 │  ├── PlaidModule (Plaid SDK + webhooks)              │
+│  ├── PluggyModule (Brazilian banks, read only)       │
 │  ├── AccountsModule (net worth, snapshots, manual)   │
 │  ├── TransactionsModule                              │
 │  ├── CategoriesModule                                │
@@ -72,7 +73,7 @@
 │  ├── ForecastModule                                  │
 │  ├── ReportsModule                                   │
 │  ├── BillingModule (Stripe Customer + Subscription)  │
-│  └── FxModule (daily rates cache)                    │
+│  └── FxModule (daily rates store)                    │
 │  Port: 3000                                          │
 └──────────────────────┬──────────────────────────────┘
                        │ Drizzle ORM
@@ -142,11 +143,67 @@ Ongoing Sync:
 5. If the item has Liabilities: /liabilities/get → upsert card_statement (latest Statement),
    Card terms (APR, limit) and loan_terms (principal, rate, term, next payment),
    skipping any field in bank_account.overridden_fields
-6. Post-sync jobs: Transfer pairing, One-off matching, Fund interest split
+6. Post-sync jobs (`AfterSyncService`, shared with Pluggy): Transfer pairing, estimated balances,
+   Fund interest split, One-off matching, Retail Sync matching
 7. Manual: POST /api/plaid/sync/:itemId (or "Refresh all") triggers the same flow
 ```
 
-Manual accounts (vehicles, property, cash, personal loans) skip Plaid. They are created via `POST /api/accounts` and take User-entered Card terms, Statements, Loan terms, and APY.
+### Pluggy (Brazilian banks)
+
+The User authorizes each bank at Pluggy Passport, which is free for reading your own data, and pastes its Item ID. Passport cannot list Item IDs, and every connection is called "MeuPluggy", so the User types the bank's name too.
+
+```
+Connect:
+1. POST /api/pluggy/find { itemId, credentials? } → signs in (POST /auth), reads /items/:id and
+   /accounts, and returns the accounts not added yet. Saves nothing.
+2. POST /api/pluggy/connections { itemId, bankName, accountIds, credentials? } → reads again, then
+   saves the credentials (secret encrypted), the connection, and the chosen accounts.
+3. Reads the accounts' Transactions (below). If that fails, the accounts stay and the next refresh
+   tries again.
+
+Refresh ("Refresh all" calls Plaid and Pluggy side by side):
+1. POST /api/pluggy/sync-all signs in once and goes through every active connection.
+2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
+   connection's error code and does not stop the next bank.
+   Investments are one more account per currency (`pluggy-investments.ts`): GET /v2/investments, net
+   of taxes, plus the caixinhas that /accounts lists as reserved balances. Money reported in two
+   places counts once. If they can't be read, the last balance stays and the rest goes on.
+3. Each card's closed bills become Statements and Card terms (`PluggyCardBillsService`), through the
+   same writes as Plaid Liabilities. A failure here is logged and the rest goes on.
+4. Transactions, below.
+
+Transactions, for each account (`PluggyTransactionsService`):
+1. GET /v2/transactions, following `next` to the last page: all of them the first time, then the
+   last 60 days plus 3. A page that fails discards the whole read.
+2. `pluggy-incoming.ts` maps each row: sign from `type`, date in Brasília time, documents and
+   account numbers cut from the text, and `bank_mark` for transfers, bills, and interest. Rows
+   dated in the future wait for their date.
+3. `pluggy-changes.ts` compares the read with what is stored. A new id with the amount of a row
+   that disappeared, within 3 days, is the same Transaction. Other rows of the last 60 days that
+   the bank no longer returns are removed.
+4. `TransactionIngestService` saves it in one DB transaction, the same way as Plaid's.
+5. After every account: the post-sync jobs. Past balances are estimated for checking and savings
+   only, because a card's balance holds parcelas not billed yet.
+
+Check on open (the server sleeps, so nothing runs on a schedule):
+1. The app shell calls POST /api/pluggy/check. The server claims the active connections it last
+   checked over 6 hours ago, in one UPDATE, so two tabs run one check. The page never waits for it.
+2. Those are refreshed as above. When any was, the client refetches the ledger. A failure shows no
+   toast; the account says so.
+
+Renewal (an authorization ends after about a year, and the new one can have a new Item ID):
+1. POST /api/pluggy/connections/:id/renew { itemId, choices? } reads the new Item ID and matches its
+   accounts to the stored ones by type, currency, and last 4 (`account-matching.ts`). If two could
+   match, it saves nothing and answers with questions for the User.
+2. The connection and accounts take the new Pluggy ids, and the rows stay the same.
+3. The next read finds the old Transactions under new ids, as in step 3 of Transactions.
+```
+
+A bank whose access ended is not read, so an empty answer never removes history.
+
+`PluggyTransport` is the port: one HTTP call, real or fake (`PLUGGY_FAKE=1`). `pluggy-answers.ts` keeps only the fields the app uses, so the CPF, the owner's name, and full account numbers never go past it. Logs carry Pluggy's error code only. The app never calls a payment endpoint.
+
+Manual accounts (vehicles, property, cash, personal loans) skip both. They are created via `POST /api/accounts` and take User-entered Card terms, Statements, Loan terms, and APY.
 
 **Projection engine:** `ProjectionService` (ForecastModule) runs the day-by-day plan (PRD F12.14–F12.19) in memory per request from plan rows, One-offs, Card terms, Statements, Loan terms, Funds, and settings. Nothing it computes is stored. Year summary, Month, Debt section, and Debt plan all call it, so they always agree. A year at daily resolution for ~20 accounts is small enough to compute per request; cache per User for 60s keyed on a plan-version counter bumped by any write.
 
@@ -219,7 +276,7 @@ To update it, pull, run `pnpm build:extension` again, click the reload icon on t
 | Database | Neon (serverless Postgres) or Supabase Postgres |
 | Plaid | Plaid Dashboard (sandbox → production) |
 | Stripe | Stripe Dashboard (test → live); Billing, not Connect |
-| FX | Frankfurter (`api.frankfurter.dev`) daily rates cached in `fx_rate` |
+| FX | Frankfurter v2 (`api.frankfurter.dev/v2`) behind `fx/fx-source.port.ts`: Banco Central PTAX for Reais, ECB for the rest. Rates are stored in `fx_rate`, checked again after 6 hours, and fetched once per pair for a whole period. When the source is down, the last rate counts for 14 days |
 
 ### Free single-user setup: Neon + Render + Vercel
 
@@ -258,7 +315,7 @@ PLAID_CLIENT_ID=xxx
 PLAID_SECRET=xxx
 PLAID_ENV=sandbox  # sandbox | production (Plaid retired Development)
 PLAID_WEBHOOK_URL=https://api.example.com/api/plaid/webhook  # optional; set on new link tokens
-ENCRYPTION_KEY=random-32-char-hex  # for Plaid access tokens
+ENCRYPTION_KEY=random-32-char-hex  # for Plaid access tokens and Pluggy secrets
 STRIPE_SECRET_KEY=rk_test_xxx  # restricted key preferred over sk_
 STRIPE_WEBHOOK_SECRET=whsec_xxx
 STRIPE_PRICE_FREE=price_xxx  # $0 recurring Price on Product "Free"

@@ -39,6 +39,8 @@ export function CardTermsForm({ account, card }: Props) {
 	const isFromBank = (field: string) =>
 		account.source === "plaid" && !card.overriddenFields.includes(field);
 
+	const isCloseDayMissing = account.source === "pluggy" && card.statementCloseDay === null;
+
 	async function onSubmit(event: FormEvent) {
 		event.preventDefault();
 		try {
@@ -100,6 +102,11 @@ export function CardTermsForm({ account, card }: Props) {
 						value={closeDay}
 						onChange={(event) => setCloseDay(event.target.value)}
 					/>
+					{isCloseDayMissing ? (
+						<span className="text-xs text-muted-foreground">
+							Your bank doesn't send this. Add it to see your Statements after the next refresh.
+						</span>
+					) : null}
 				</label>
 				<label className="flex flex-col gap-1" htmlFor="card-due-day">
 					Payment due day

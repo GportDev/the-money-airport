@@ -14,15 +14,16 @@ type Executor = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export class BalanceBackfillService {
 	constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-	/** Rebuilds estimated past balances for a PlaidItem's cash and credit BankAccounts. */
-	async rebuild(userId: string, plaidItemRowId: string) {
+	/** Rebuilds estimated past balances for the cash and credit BankAccounts among `accountIds`. */
+	async rebuild(userId: string, accountIds: string[]) {
+		if (accountIds.length === 0) return;
 		const accounts = await this.db
 			.select({ id: bankAccount.id, isAsset: bankAccount.isAsset })
 			.from(bankAccount)
 			.where(
 				and(
 					eq(bankAccount.userId, userId),
-					eq(bankAccount.plaidItemId, plaidItemRowId),
+					inArray(bankAccount.id, accountIds),
 					inArray(bankAccount.displayGroup, [...BACKFILL_GROUPS]),
 				),
 			);

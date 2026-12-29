@@ -5,11 +5,14 @@ import { DATABASE } from "../db/db.module";
 import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
 import { plaidItem } from "../db/schema/plaid-item";
+import { pluggyConnection } from "../db/schema/pluggy-connection";
 import { userSettings } from "../db/schema/user-settings";
+import { baseValueOf } from "../fx/base-value";
 import { FxService } from "../fx/fx.service";
+import type { Quote, RateSeries } from "../fx/rate-series";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
-import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 import { liabilityDetails } from "../liabilities/liability-details";
+import { connectionHealth } from "../pluggy/connection-health";
 import { type AccountPatchInput, accountPatch } from "./account-patch";
 import {
 	type BankAccountDto,
@@ -21,6 +24,7 @@ import {
 	type NetWorthRange,
 	type NetWorthResponse,
 } from "./accounts.types";
+import { institutionName } from "./institution-name";
 
 @Injectable()
 export class AccountsService {
@@ -33,13 +37,15 @@ export class AccountsService {
 		const rows = await this.db
 			.select({
 				account: bankAccount,
-				institutionName: plaidItem.institutionName,
+				institutionName,
 				institutionLogo: plaidItem.institutionLogo,
 				plaidItemStatus: plaidItem.status,
 				errorCode: plaidItem.errorCode,
+				pluggy: pluggyConnection,
 			})
 			.from(bankAccount)
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
+			.leftJoin(pluggyConnection, eq(bankAccount.pluggyConnectionId, pluggyConnection.id))
 			.where(eq(bankAccount.userId, userId));
 
 		const from = shiftDays(today(), -29);
@@ -55,6 +61,11 @@ export class AccountsService {
 			this.db,
 			userId,
 			rows.map((row) => row.account),
+		);
+		const base = await this.baseCurrency(userId);
+		const quotes = await this.latestQuotes(
+			rows.map((row) => row.account.isoCurrencyCode),
+			base,
 		);
 		const byAccount = new Map<string, { date: string; value: number }[]>();
 		for (const snap of snapshots) {
@@ -75,9 +86,27 @@ export class AccountsService {
 				{
 					card: liabilities.cards.get(row.account.id) ?? null,
 					loan: liabilities.loans.get(row.account.id) ?? null,
+					baseValue: baseValueOf(
+						{ amount: row.account.currentBalance, currency: row.account.isoCurrencyCode },
+						base,
+						quotes.get(row.account.isoCurrencyCode) ?? null,
+					),
+					pluggyConnection: row.pluggy ? connectionDto(row.pluggy) : null,
+					// Pluggy reads a bank about once a day, so asking it again brings nothing newer.
+					lastSyncedAt: isoOf(row.pluggy ? row.pluggy.bankReadAt : row.account.lastSyncedAt),
 				},
 			),
 		);
+	}
+
+	private async latestQuotes(currencies: string[], base: string) {
+		const day = today();
+		const quotes = new Map<string, Quote | null>();
+		for (const currency of new Set(currencies)) {
+			const series = await this.fx.series(currency, base, { start: day, end: day });
+			quotes.set(currency, series?.on(day) ?? null);
+		}
+		return quotes;
 	}
 
 	async create(
@@ -196,12 +225,14 @@ export class AccountsService {
 
 		const assetTotals = new Map<string, number>();
 		const liabilityTotals = new Map<string, number>();
+		const omitted = new Set<string>();
 		let assetSum = 0;
 		let liabilitySum = 0;
 
 		for (const row of visible) {
 			const converted = await this.fx.convert(row.currentBalance, row.isoCurrencyCode, base);
 			if (converted === null) {
+				omitted.add(row.isoCurrencyCode);
 				continue;
 			}
 			if (row.isAsset) {
@@ -233,6 +264,12 @@ export class AccountsService {
 			list.sort((a, b) => a.date.localeCompare(b.date));
 		}
 
+		const rates = new Map<string, RateSeries | null>();
+		for (const { isoCurrencyCode } of visible) {
+			if (rates.has(isoCurrencyCode)) continue;
+			rates.set(isoCurrencyCode, await this.fx.series(isoCurrencyCode, base, { start, end }));
+		}
+
 		const series: { date: string; value: number }[] = [];
 		const firstByGroup = new Map<string, number>();
 		for (const day of eachDay(start, end)) {
@@ -240,17 +277,15 @@ export class AccountsService {
 			let any = false;
 			const dayGroups = new Map<string, number>();
 			for (const row of visible) {
-				if (!this.fx.isFiat(row.isoCurrencyCode)) {
+				const quote = rates.get(row.isoCurrencyCode)?.on(day);
+				if (!quote) {
 					continue;
 				}
 				const balance = lastOnOrBefore(snapsByAccount.get(row.id) ?? [], day);
 				if (balance === null) {
 					continue;
 				}
-				const converted = await this.fx.convert(balance, row.isoCurrencyCode, base, day);
-				if (converted === null) {
-					continue;
-				}
+				const converted = Math.round(balance * quote.rate);
 				any = true;
 				dayValue += row.isAsset ? converted : -converted;
 				dayGroups.set(row.displayGroup, (dayGroups.get(row.displayGroup) ?? 0) + converted);
@@ -283,6 +318,7 @@ export class AccountsService {
 			assets: groupedTotals(assetTotals),
 			liabilities: groupedTotals(liabilityTotals),
 			groups,
+			...(omitted.size > 0 ? { omittedCurrencies: [...omitted].sort() } : {}),
 		};
 	}
 
@@ -308,7 +344,10 @@ function toDto(
 	errorCode: string | null,
 	sparkline: { date: string; value: number }[],
 	funds: { goalId: string; name: string; balance: number }[],
-	details: { card: CardSummary | null; loan: LoanTermsDto | null },
+	details: Pick<
+		BankAccountDto,
+		"card" | "loan" | "baseValue" | "pluggyConnection" | "lastSyncedAt"
+	>,
 ): BankAccountDto {
 	return {
 		id: account.id,
@@ -318,13 +357,14 @@ function toDto(
 		type: account.type,
 		mask: account.mask,
 		currentBalance: account.currentBalance,
+		baseValue: details.baseValue,
 		availableBalance: account.availableBalance,
 		creditLimit: account.displayGroup === "credit" ? account.creditLimit : null,
 		isAsset: account.isAsset,
 		institutionName,
 		institutionLogo,
-		lastSyncedAt: account.lastSyncedAt?.toISOString() ?? null,
-		source: account.source as "plaid" | "manual",
+		lastSyncedAt: details.lastSyncedAt,
+		source: account.source as BankAccountDto["source"],
 		isoCurrencyCode: account.isoCurrencyCode,
 		isHidden: account.isHidden,
 		apyBps: account.apyBps,
@@ -339,8 +379,17 @@ function toDto(
 		plaidItemId: account.plaidItemId,
 		plaidItemStatus,
 		errorCode,
+		pluggyConnection: details.pluggyConnection,
 		sparkline: sparkline.sort((a, b) => a.date.localeCompare(b.date)),
 	};
+}
+
+function isoOf(date: Date | null) {
+	return date?.toISOString() ?? null;
+}
+
+function connectionDto(connection: typeof pluggyConnection.$inferSelect) {
+	return { id: connection.id, status: connection.status, ...connectionHealth(connection) };
 }
 
 function groupedTotals(totals: Map<string, number>) {

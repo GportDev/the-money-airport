@@ -52,6 +52,27 @@ BetterAuth handles these routes automatically. Key endpoints:
 
 ---
 
+## Pluggy — `/api/pluggy`
+
+Brazilian banks. `credentials` is `{ clientId, clientSecret }`, up to 200 characters each; leave it out to use the saved ones. No response holds the Client Secret, the CPF, the owner's name, or a full account number.
+
+| Method | Path | Body | Response | Notes |
+|--------|------|------|----------|-------|
+| GET | `/pluggy` | — | `{ hasCredentials, connections: { id, bankName, status }[] }` | |
+| PUT | `/pluggy/credentials` | `credentials` | `{ success }` | Saved only once Pluggy accepts them |
+| POST | `/pluggy/find` | `{ itemId, bankName?, credentials? }` | `{ bankName, accounts: { pluggyAccountId, name, type, mask, currentBalance, isoCurrencyCode }[], unavailable: { name, reason }[] }` (200) | Accounts not added yet. `bankName` is set when the Item ID is already connected. Saves nothing |
+| POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts. Reads their Transactions too; a failure there still answers 201 |
+| POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all". Accounts and Transactions |
+| POST | `/pluggy/connections/:id/sync` | — | `{ ok, skipped }` | |
+| POST | `/pluggy/check` | — | `{ checked: number }` | Called when the app opens. Refreshes the connections last checked over 6 hours ago |
+| POST | `/pluggy/connections/:id/renew` | `{ itemId, choices? }` | `{ bankName, questions: { account: { id, name, mask }, candidates: FoundAccount[] }[] }` | Keeps the accounts and their history after a renewal. With `questions`, nothing was saved: send `choices` (`{ [accountId]: pluggyAccountId \| null }`). 400 for another bank's Item ID, 409 for one in use |
+| DELETE | `/pluggy/connections/:id` | — | `{ success }` | Disconnect: keep history |
+| POST | `/pluggy/connections/:id/reconnect` | — | `{ success }` | Turns it on and refreshes it |
+
+Refused credentials answer 400, an unknown Item ID or another User's connection 404, and Pluggy being unreachable 502.
+
+---
+
 ## Dashboard — `/api/dashboard`
 
 Single payload for the home widget grid. Honors `dashboard_widgets` visibility; omitted widgets are still computed cheaply or skipped.
@@ -125,13 +146,20 @@ interface Account {
   type: string;
   mask: string | null;
   currentBalance: number;
+  baseValue: BaseValue | null;     // the balance in Base at the latest rate; null when already in Base
   availableBalance: number | null;
   creditLimit: number | null;      // utilization = current / limit
   isAsset: boolean;
   institutionName: string | null;
   institutionLogo: string | null;
   lastSyncedAt: string | null;
-  source: "plaid" | "manual";
+  source: "plaid" | "pluggy" | "manual";
+  pluggyConnection: {
+    id: string;
+    status: string;
+    problem: "access_lost" | "refused_credentials" | "not_read" | null;
+    accessEndsOn: string | null; // only from 30 days before
+  } | null;
   isoCurrencyCode: string;
   isHidden: boolean;
   inCashPlan: boolean;
@@ -143,6 +171,15 @@ interface Account {
   loan: LoanTerms | null;     // loan only
   funds: { goalId: string; name: string; balance: number }[]; // host only
   unassigned: number | null;  // host only: balance − sum(funds), native
+}
+
+interface BaseValue {
+  baseCurrency: string;
+  converted: {                     // null when there is no Exchange rate into Base
+    amount: number;                // Base cents
+    rate: number;                  // native units per 1 Base
+    publishedOn: string;           // the day the rate was published
+  } | null;
 }
 
 interface CardSummary {
@@ -219,6 +256,7 @@ interface NetWorthResponse {
   series: { date: string; value: number }[];
   assets: { group: string; total: number }[];
   liabilities: { group: string; total: number }[];
+  omittedCurrencies?: string[];    // no exchange rate into Base; left out of every total, absent when none
 }
 ```
 
@@ -402,6 +440,7 @@ interface TransactionListItem {
   isRefund: boolean; // linked as the refund of an expense
   isStatementConfirmed: boolean; // a Statement import matched or added it
   isNotOnStatement: boolean; // a Statement import found no line for this hand-entered row
+  parcela: { number: number; count: number } | null; // the bank bills this part on its own
   category: { id: string; name: string; icon: string; color: string } | null;
   group: { id: string; name: string; icon: string; color: string } | null; // it counts under this instead of category
   account: { id: string; name: string; mask: string | null; institutionLogo: string | null } | null;
@@ -474,13 +513,15 @@ There is no `/api/cash-flow` route. The month view of every in and out lives in 
 
 `TransactionDetail.linkedTransfer: { id, amount, isoCurrencyCode, effectiveRate } | null`; `effectiveRate` is received ÷ sent.
 
+`TransactionDetail.baseValue: BaseValue | null` is the amount at the Exchange rate of the Transaction's date. It is null in Base, and on a linked Transfer, which shows the rate the User got.
+
 ---
 
 ## Installment plans
 
 | Method | Path | Body | Response | Notes |
 |--------|------|------|----------|-------|
-| PUT | `/transactions/:id/installments` | `{ count (2–60), firstMonth: "YYYY-MM", installmentAmount? }` | `{ data: InstallmentPlan }` | Card purchases only (credit BankAccount, negative amount), else 400. Upserts. 404 for another User's Transaction |
+| PUT | `/transactions/:id/installments` | `{ count (2–60), firstMonth: "YYYY-MM", installmentAmount? }` | `{ data: InstallmentPlan }` | Card purchases only (credit BankAccount, negative amount, not a parcela), else 400. Upserts. 404 for another User's Transaction |
 | DELETE | `/transactions/:id/installments` | — | `{ data: { success: true } }` | 404 when there is no plan |
 | GET | `/accounts/:id/installments` | — | `{ data: InstallmentPlan[] }` | The card's open plans |
 
@@ -549,7 +590,7 @@ interface BudgetMonth {
     categories: BudgetCategoryRow[]; // planned Categories only
   }[];
   unbudgeted: BudgetCategoryRow[]; // every Category with no plan this month, biggest actual first
-  omittedCurrencies: string[];     // no FX rate into Base currency; left out of actuals
+  omittedCurrencies: string[];     // no exchange rate into Base; left out of plans and actuals
 }
 
 interface PlanLineMonth {
@@ -594,6 +635,7 @@ interface BudgetCategoryRow {
 - Copy-forward (`budgetCopyForward` in Settings): GET on the current or a later month with no plans copies the latest earlier month that has plans. Past months never auto-fill. No rollover.
 - Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. An amount below what the other lines plan returns 400. A Budget `id` is that own line's month cell.
 - `copy-previous` and copy-forward copy non-Recurring, non-installment lines.
+- A line in a currency with no Exchange rate has `planned: 0` and `unconverted: { amount, currency }`, so it still shows in its own currency. `/forecast/sections` rows do the same with `unconverted: { currency, typicalMonthly }`.
 - `/budgets/lines` returns every line with an amount (or a Mark paid) that month. Status rules: CONTEXT **Paid** / **Late**; no-day lines read `spending` and share their Category's actual by planned amount. Another User's line id returns 404 on Mark paid.
 - Deleting a Category deletes its own line and keeps its other lines with no Category.
 
@@ -605,7 +647,7 @@ Recurring bills are plan lines with a cadence (CAP-97); `id` is the line's `fore
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/recurring` | `?month=YYYY-MM` (default: this month) | `{ data: { month: string; baseCurrency: string; remainingDue: number; paid: number; items: RecurringListItem[] } }` |
+| GET | `/recurring` | `?month=YYYY-MM` (default: this month) | `{ data: { month: string; baseCurrency: string; remainingDue: number; paid: number; items: RecurringListItem[]; omittedCurrencies: string[] } }` |
 | POST | `/recurring` | `{ merchantName, amount, cadence, nextDate, bankAccountId?, categoryId?, isActive?, isManual? }` | `{ data: RecurringListItem }` |
 | PATCH | `/recurring/:id` | `{ amount?, cadence?, nextDate?, isActive? }` | `{ data: RecurringListItem }` |
 | POST | `/recurring/:id/skip` | — | `{ data: RecurringListItem }` | Advances `nextDate` one period |
@@ -645,7 +687,7 @@ interface RecurringListItem extends RecurringCandidate {
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/goals` | `?type=save_up\|pay_down` | `{ data: { totalCurrent: number; baseCurrency: string; goals: Goal[]; hosts: FundHost[] } }` | `hosts` lists every Fund host regardless of `type` |
+| GET | `/goals` | `?type=save_up\|pay_down` | `{ data: { totalCurrent: number; baseCurrency: string; goals: Goal[]; hosts: FundHost[]; omittedCurrencies: string[] } }` | `hosts` lists every Fund host regardless of `type`; an account with no exchange rate into Base is left out of its Goal and named in `omittedCurrencies` |
 | POST | `/goals` | `{ name, type, targetAmount, targetDate?, icon?, color?, funding?, hostBankAccountId? }` | `{ data: Goal }` | `funding: "fund"` requires `hostBankAccountId` (visible asset, not in a Goal association) |
 | PATCH | `/goals/:id` | `{ name?, targetAmount?, targetDate?, icon?, color?, sortOrder? }` | `{ data: Goal }` |
 | PUT | `/goals/:id/accounts` | `{ bankAccountIds: string[] }` | `{ data: Goal }` | Accounts funding only. Save-up: many assets. Pay-down: 0–1 liability. Move if exclusive conflict. Refuse Fund hosts. |
@@ -737,7 +779,7 @@ The range starts 29 / 89 / 364 days before today. An account's start balance is 
 
 ## Reports — `/api/reports`
 
-Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's FX rate (latest when the day has none); a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts.
+Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's Exchange rate; a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts.
 
 | Method | Path | Extra query | Response |
 |--------|------|-------------|----------|
@@ -875,6 +917,7 @@ interface ForecastSummary {
   paybackTotal: Record<number, number>;
   debtTotal: Record<number, number>;
   projectedBalanceSeries: { month: number; value: number }[];
+  omittedCurrencies: string[];               // no exchange rate into Base; left out of every total
 }
 ```
 
@@ -993,4 +1036,4 @@ V1: Free $0 Subscription. No Checkout. Customer Portal and paid Prices are later
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
 | GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download; the last column is the group |
-| GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals |
+| GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals; a last line names currencies left out for having no exchange rate |

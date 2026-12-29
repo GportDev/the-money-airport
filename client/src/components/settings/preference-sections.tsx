@@ -41,6 +41,10 @@ export function PreferenceSections({ onCustomizeWidgets }: Props) {
 				description="Totals, budgets, and reports convert into this currency."
 			>
 				<BaseCurrencySelect value={settings.data.currency} />
+				<p className="text-sm text-muted-foreground">
+					Reais use Banco Central's PTAX closing rate. Other currencies use the European Central
+					Bank.
+				</p>
 			</SettingsSection>
 		</>
 	);

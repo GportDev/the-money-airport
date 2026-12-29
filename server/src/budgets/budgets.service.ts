@@ -6,7 +6,7 @@ import { CategoriesService, type CategoryDto } from "../categories/categories.se
 import { DATABASE } from "../db/db.module";
 import { forecastCell, forecastRow } from "../db/schema/forecast";
 import { transaction } from "../db/schema/transaction";
-import { monthKey } from "../forecast/dates";
+import { monthEndOf, monthKey } from "../forecast/dates";
 import { sectionTypeFor } from "../forecast/forecast-rows.service";
 import { sectionIdFor } from "../forecast/forecast-sections.service";
 import { planAmounts } from "../forecast/plan-amounts";
@@ -86,8 +86,8 @@ export class BudgetsService {
 			this.accounts.baseCurrency(userId),
 		]);
 		await this.copyForwardIfEmpty(userId, monthStart);
-		const plans = await this.plans(userId, base, categories, year, month);
 		const omitted = new Set<string>();
+		const plans = await this.plans(userId, base, categories, year, month, omitted);
 		const actuals = await this.actuals(userId, year, month, base, omitted);
 
 		const archivedIds = new Set(categories.filter((row) => row.isArchived).map((row) => row.id));
@@ -125,7 +125,7 @@ export class BudgetsService {
 			(line) => line.categoryId === input.categoryId,
 		);
 		const existingOwn = ownLineOf(lines, found.name);
-		const amounts = await this.lineAmounts(userId, base, lines, year);
+		const { amounts } = await this.lineAmounts(userId, base, lines, year);
 		const key = monthKey(year, month);
 		const others = lines
 			.filter((line) => line.id !== existingOwn?.id)
@@ -206,10 +206,14 @@ export class BudgetsService {
 		categories: CategoryDto[],
 		year: number,
 		month: number,
+		omitted: Set<string>,
 	) {
 		const lines = await categoryLines(this.db, userId);
-		const amounts = await this.lineAmounts(userId, base, lines, year);
+		const { amounts, unconverted } = await this.lineAmounts(userId, base, lines, year);
 		const key = monthKey(year, month);
+		for (const line of unconverted.values()) {
+			if (line.byMonth.has(key)) omitted.add(line.currency);
+		}
 		const ownLineByCategory = new Map<string, string>();
 		for (const found of categories) {
 			const own = ownLineOf(
@@ -257,7 +261,7 @@ export class BudgetsService {
 
 	/**
 	 * Net Money per Category for the month in Base currency, Transfers excluded, Pending
-	 * counted. Each day converts at that day's rate, falling back to the latest one.
+	 * counted. Each day converts at that day's rate.
 	 */
 	private async actuals(
 		userId: string,
@@ -266,7 +270,8 @@ export class BudgetsService {
 		base: string,
 		omitted: Set<string>,
 	) {
-		const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+		const period = { start: monthStartOf(year, month), end: monthEndOf(year, month) };
+		const rateInto = this.fx.ratesInto(base, period);
 		const rows = await this.db
 			.select({
 				categoryId: countedCategoryId,
@@ -278,8 +283,8 @@ export class BudgetsService {
 			.where(
 				and(
 					eq(transaction.userId, userId),
-					gte(transaction.date, monthStartOf(year, month)),
-					lte(transaction.date, `${year}-${pad(month)}-${pad(daysInMonth)}`),
+					gte(transaction.date, period.start),
+					lte(transaction.date, period.end),
 					notTransfer,
 				),
 			)
@@ -287,9 +292,7 @@ export class BudgetsService {
 
 		const net = new Map<string, number>();
 		for (const row of rows) {
-			const rate =
-				(await this.fx.rateFor(row.currency, base, row.date)) ??
-				(await this.fx.rateFor(row.currency, base));
+			const rate = await rateInto(row.currency, row.date);
 			if (rate === null) {
 				omitted.add(row.currency);
 				continue;

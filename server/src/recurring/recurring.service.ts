@@ -52,6 +52,7 @@ export class RecurringService {
 		const monthStart = `${month}-01`;
 		const monthEnd = `${month}-${String(lastDayOf(month)).padStart(2, "0")}`;
 		const rows = lines.filter(isRecurringLine);
+		const omitted = new Set<string>();
 		let remainingDue = 0;
 		let paid = 0;
 		for (const row of rows.filter((item) => item.isActive)) {
@@ -59,10 +60,16 @@ export class RecurringService {
 			const due = occurrencesThrough(row.nextDate, cadenceOf(row), monthEnd).filter(
 				(date) => date >= monthStart || date < today,
 			);
-			remainingDue += (await this.toBase(row.recurringAmount, currency, base)) * due.length;
-			if (row.lastPaidOn && row.lastPaidOn >= monthStart && row.lastPaidOn <= monthEnd) {
-				paid += await this.toBase(row.recurringAmount, currency, base);
+			const isPaid =
+				row.lastPaidOn !== null && row.lastPaidOn >= monthStart && row.lastPaidOn <= monthEnd;
+			if (due.length === 0 && !isPaid) continue;
+			const amount = await this.fx.convert(row.recurringAmount, currency, base);
+			if (amount === null) {
+				omitted.add(currency);
+				continue;
 			}
+			remainingDue += amount * due.length;
+			if (isPaid) paid += amount;
 		}
 		return {
 			month,
@@ -70,6 +77,7 @@ export class RecurringService {
 			remainingDue,
 			paid,
 			items: rows.map((row) => toListItem(row, accounts, base, today)),
+			omittedCurrencies: [...omitted].sort(),
 		};
 	}
 
@@ -290,11 +298,6 @@ export class RecurringService {
 			.from(bankAccount)
 			.where(eq(bankAccount.userId, userId));
 		return new Map<string, AccountRef>(rows.map((row) => [row.id, row]));
-	}
-
-	/** Falls back to the native amount when no rate is known, rather than dropping the bill. */
-	private async toBase(cents: number, from: string, base: string) {
-		return (await this.fx.convert(cents, from, base)) ?? cents;
 	}
 }
 

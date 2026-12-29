@@ -33,6 +33,8 @@ export type PlanLineMonth = LineMonthStatus & {
 	isRecurring: boolean;
 	cadence: string | null;
 	planned: number;
+	/** What the line plans in its own currency when that has no rate; `planned` is then 0. */
+	unconverted: { amount: number; currency: string } | null;
 	isMarkedPaid: boolean;
 };
 
@@ -68,7 +70,7 @@ export async function planLineMonth(
 	const year = Number(input.month.slice(0, 4));
 	const monthNumber = Number(input.month.slice(5, 7));
 	const lines = await linesWithGroup(db, input.userId);
-	const amounts = await planAmounts(db, fx, {
+	const { amounts, unconverted } = await planAmounts(db, fx, {
 		userId: input.userId,
 		base: input.base,
 		fromYear: year,
@@ -78,7 +80,14 @@ export async function planLineMonth(
 	const marked = await markedPaid(db, input.userId, year, monthNumber);
 	const key = monthKey(year, monthNumber);
 	const planned = (line: LineRow) => amounts.get(line.id)?.get(key) ?? 0;
-	const inMonth = lines.filter(({ line }) => planned(line) > 0 || marked.has(line.id));
+	const unconvertedOf = (line: LineRow) => {
+		const found = unconverted.get(line.id);
+		const amount = found?.byMonth.get(key);
+		return found && amount ? { amount, currency: found.currency } : null;
+	};
+	const inMonth = lines.filter(
+		({ line }) => planned(line) > 0 || unconvertedOf(line) !== null || marked.has(line.id),
+	);
 	const transactions = await monthTransactions(db, fx, input);
 	const statuses = lineStatuses({
 		lines: inMonth.map(({ line, sectionType }) =>
@@ -104,6 +113,7 @@ export async function planLineMonth(
 				isRecurring: isRecurringLine(line),
 				cadence: isRecurringLine(line) ? line.cadence : null,
 				planned: planned(line),
+				unconverted: unconvertedOf(line),
 				isMarkedPaid: marked.has(line.id),
 			},
 		];
@@ -208,20 +218,10 @@ async function monthTransactions(
 				lte(transaction.date, through),
 			),
 		);
-	const rates = new Map<string, number | null>();
-	const rateOn = async (currency: string, date: string) => {
-		const key = `${currency}:${date}`;
-		if (!rates.has(key)) {
-			rates.set(
-				key,
-				(await fx.rateFor(currency, input.base, date)) ?? (await fx.rateFor(currency, input.base)),
-			);
-		}
-		return rates.get(key) ?? null;
-	};
+	const rateInto = fx.ratesInto(input.base, { start: from, end: through });
 	const converted: StatusTransaction[] = [];
 	for (const row of rows) {
-		const rate = await rateOn(row.currency, row.date);
+		const rate = await rateInto(row.currency, row.date);
 		if (rate === null) continue;
 		converted.push({ ...row, amount: Math.round(row.amount * rate) });
 	}

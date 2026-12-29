@@ -11,8 +11,10 @@ import { useAssignableFunds } from "@/components/transactions/assign-to-fund";
 import { LinkedTransfer } from "@/components/transactions/linked-transfer";
 import { SplitDialog } from "@/components/transactions/split/split-dialog";
 import { TransactionInstallment } from "@/components/transactions/transaction-installment";
+import { TransactionParcela } from "@/components/transactions/transaction-parcela";
 import { TransactionRefund } from "@/components/transactions/transaction-refund";
 import { Amount } from "@/components/ui/amount";
+import { BaseValueLine } from "@/components/ui/base-value-line";
 import { InlineNote } from "@/components/ui/inline-note";
 import { InlineText } from "@/components/ui/inline-text";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -63,6 +65,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 			/>
 			<div className="-mt-2 flex flex-col gap-1 px-4">
 				<TransactionAmount transaction={transaction} onSaved={onSaved} />
+				<BaseValueLine baseValue={transaction.baseValue} currency={transaction.isoCurrencyCode} />
 				<InlineNote
 					aria-label="Notes"
 					value={transaction.notes ?? ""}
@@ -71,6 +74,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 				/>
 			</div>
 			<TransactionInstallment transaction={transaction} />
+			<TransactionParcela parcela={transaction.parcela} />
 			<LinkedTransfer transaction={transaction} />
 			<TransactionProperties transaction={transaction} onSaved={onSaved} />
 			<TransactionRefund transaction={transaction} onOpen={onOpenSimilar} />
@@ -91,11 +95,12 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 	);
 }
 
-/** Only a purchase on a credit card can be paid in installments. */
+/** Only a purchase on a credit card, unless the bank already bills it in parcelas. */
 function useIsCardPurchase(transaction: TransactionDetail) {
 	const accounts = useAccounts();
 	const account = accounts.data?.find((entry) => entry.id === transaction.account?.id);
-	return transaction.amount < 0 && account?.displayGroup === "credit";
+	const isPurchase = transaction.amount < 0 && account?.displayGroup === "credit";
+	return isPurchase && transaction.parcela === null;
 }
 
 /** A transfer between currencies needs an account in another currency to land in. */

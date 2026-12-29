@@ -22,8 +22,6 @@ import type {
 
 const notTransfer = sql`not (${transaction.tags} && array['transfer','savings_transfer']::text[])`;
 
-type RateLookup = (currency: string, onDate?: string) => Promise<number | null>;
-
 function inRange(userId: string, range: ReportRange) {
 	return and(
 		eq(transaction.userId, userId),
@@ -98,7 +96,7 @@ export class ReportsService {
 			this.accounts.baseCurrency(userId),
 			this.categories.list(userId),
 		]);
-		const rateInto = this.rateLookup(base);
+		const rateInto = this.fx.ratesInto(base, { start: range.dateFrom, end: range.dateTo });
 		const omitted = new Set<string>();
 		const rows = await this.db
 			.select({
@@ -130,7 +128,7 @@ export class ReportsService {
 	/** Cash Flow rules: positive amounts are income, negative are expenses, Transfers excluded. */
 	async incomeVsExpenses(userId: string, range: ReportRange): Promise<IncomeVsExpensesReport> {
 		const base = await this.accounts.baseCurrency(userId);
-		const rateInto = this.rateLookup(base);
+		const rateInto = this.fx.ratesInto(base, { start: range.dateFrom, end: range.dateTo });
 		const omitted = new Set<string>();
 		const months = new Map(
 			eachMonth(range.dateFrom, range.dateTo).map((month) => [
@@ -198,7 +196,7 @@ export class ReportsService {
 		}
 		const accounts = accountId ? scoped : scoped.filter((row) => !row.isHidden);
 		const omitted = new Set<string>();
-		const rateInto = this.rateLookup(base);
+		const rateInto = this.fx.ratesInto(base, { start: range.dateFrom, end: range.dateTo });
 
 		const snapshots =
 			accounts.length === 0
@@ -256,22 +254,6 @@ export class ReportsService {
 				isAsset: row.isAsset,
 			})),
 			points,
-		};
-	}
-
-	/** Memoised rate into Base; a day with no published rate falls back to the latest one. */
-	private rateLookup(base: string): RateLookup {
-		const rates = new Map<string, Promise<number | null>>();
-		return (currency, onDate) => {
-			const key = `${currency}:${onDate ?? "latest"}`;
-			let pending = rates.get(key);
-			if (!pending) {
-				pending = this.fx
-					.rateFor(currency, base, onDate)
-					.then((rate) => (rate === null && onDate ? this.fx.rateFor(currency, base) : rate));
-				rates.set(key, pending);
-			}
-			return pending;
 		};
 	}
 }

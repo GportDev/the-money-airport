@@ -9,6 +9,13 @@ export const DISPLAY_GROUPS = [
 
 export type DisplayGroup = (typeof DISPLAY_GROUPS)[number]["key"];
 
+/** Money in another currency as the Base currency sees it. */
+export type BaseValue = {
+	baseCurrency: string;
+	/** Null when there is no rate into Base; `rate` is native units per 1 Base. */
+	converted: { amount: number; rate: number; publishedOn: string } | null;
+};
+
 export type BankAccount = {
 	id: string;
 	name: string;
@@ -17,13 +24,15 @@ export type BankAccount = {
 	type: string;
 	mask: string | null;
 	currentBalance: number;
+	/** Null when the account already is in the Base currency. */
+	baseValue: BaseValue | null;
 	availableBalance: number | null;
 	creditLimit: number | null;
 	isAsset: boolean;
 	institutionName: string | null;
 	institutionLogo: string | null;
 	lastSyncedAt: string | null;
-	source: "plaid" | "manual";
+	source: "plaid" | "pluggy" | "manual";
 	isoCurrencyCode: string;
 	isHidden: boolean;
 	apyBps: number | null;
@@ -41,7 +50,47 @@ export type BankAccount = {
 	plaidItemId?: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;
+	/** Set on an account linked through Pluggy. */
+	pluggyConnection: {
+		id: string;
+		status: string;
+		/** What stops the bank from updating; null when nothing does. */
+		problem: "access_lost" | "refused_credentials" | "not_read" | null;
+		/** The day the bank's authorization ends, set from 30 days before it. */
+		accessEndsOn: string | null;
+	} | null;
 	sparkline: { date: string; value: number }[];
+};
+
+export type PluggyCredentials = { clientId: string; clientSecret: string };
+
+export type PluggyStatus = {
+	hasCredentials: boolean;
+	connections: { id: string; bankName: string; status: string }[];
+};
+
+/** Empty `questions` means the bank was updated; otherwise the User has to match accounts. */
+export type BankRenewal = {
+	bankName: string;
+	questions: {
+		account: { id: string; name: string; mask: string | null };
+		candidates: FoundBankAccounts["accounts"];
+	}[];
+};
+
+/** What one Item ID offers; the accounts already added are left out. */
+export type FoundBankAccounts = {
+	/** Set when this Item ID is already connected. */
+	bankName: string | null;
+	accounts: {
+		pluggyAccountId: string;
+		name: string;
+		type: "checking" | "savings" | "credit" | "investment";
+		mask: string | null;
+		currentBalance: number;
+		isoCurrencyCode: string;
+	}[];
+	unavailable: { name: string; reason: string }[];
 };
 
 export type GroupSummary = {
@@ -59,6 +108,8 @@ export type NetWorth = {
 	assets: { group: string; total: number }[];
 	liabilities: { group: string; total: number }[];
 	groups: GroupSummary[];
+	/** Only when something was left out: currencies with no rate into Base. */
+	omittedCurrencies?: string[];
 };
 
 export type CategoryKind = "income" | "expense" | "transfer";
@@ -144,11 +195,15 @@ export type TransactionListItem = {
 	/** True when a Statement import found no line for this hand-entered row. */
 	isNotOnStatement: boolean;
 	installment: TransactionInstallment | null;
+	/** Which part of a purchase this is, when the bank bills each part as its own Transaction. */
+	parcela: { number: number; count: number } | null;
 };
 
 export type TransactionDetail = TransactionListItem & {
 	notes: string | null;
 	plaidPfcPrimary: string | null;
+	/** At the rate of its date; null in Base, and on a linked transfer between currencies. */
+	baseValue: BaseValue | null;
 	fundEntry: { id: string; goalId: string; goalName: string } | null;
 	similar: TransactionListItem[];
 	split: TransactionSplit | null;
@@ -384,6 +439,7 @@ export type GoalsList = {
 	baseCurrency: string;
 	goals: Goal[];
 	hosts: FundHost[];
+	omittedCurrencies: string[];
 };
 
 export type FundEntry = {
@@ -439,6 +495,8 @@ export type ForecastRow = {
 	/** F12.25: the Debt plan already models these payments, so totals leave the row out. */
 	countedInDebt: boolean;
 	typicalMonthly: number;
+	/** What the row plans in its own currency when that has no rate into Base. */
+	unconverted: { currency: string; typicalMonthly: number } | null;
 	sparkline: number[];
 	cells: Record<number, { plan: number; actual: number | null }>;
 };
@@ -460,6 +518,8 @@ export type PlanLineMonth = {
 	isRecurring: boolean;
 	cadence: Cadence | null;
 	planned: number;
+	/** What the line plans in its own currency when that has no rate; `planned` is then 0. */
+	unconverted: { amount: number; currency: string } | null;
 	status: PlanLineStatus;
 	actual: number;
 	remaining: number;
@@ -496,6 +556,7 @@ export type ForecastSummary = {
 	paybackTotal: Record<number, number>;
 	debtTotal: Record<number, number>;
 	projectedBalanceSeries: { month: number; value: number; projected: boolean }[];
+	omittedCurrencies: string[];
 };
 
 export type ForecastMonthItem = {
@@ -570,7 +631,7 @@ export type CardStatement = {
 	statementBalance: number;
 	minimumPayment: number | null;
 	dueDate: string | null;
-	source: "plaid" | "manual" | "import";
+	source: "plaid" | "pluggy" | "manual" | "import";
 };
 
 export type StatementLine = { fitId: string; date: string; amount: number; name: string };
@@ -724,6 +785,7 @@ export type RecurringMonth = {
 	remainingDue: number;
 	paid: number;
 	items: RecurringListItem[];
+	omittedCurrencies: string[];
 };
 
 export const REWARD_CURRENCIES = ["cash_back", "points", "miles"] as const;

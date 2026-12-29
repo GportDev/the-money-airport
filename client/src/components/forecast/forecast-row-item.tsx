@@ -52,7 +52,10 @@ export function ForecastRowItem({ row, currency, cardName, fundName, onOpen }: P
 					<Sparkline points={row.sparkline.map((value) => ({ value }))} width={96} height={20} />
 				</span>
 				<Amount className="w-32 text-right text-muted-foreground">
-					{formatMoney(row.typicalMonthly, currency)}/mo
+					{row.unconverted
+						? formatMoney(row.unconverted.typicalMonthly, row.unconverted.currency)
+						: formatMoney(row.typicalMonthly, currency)}
+					/mo
 				</Amount>
 			</button>
 		</li>

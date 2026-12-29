@@ -8,6 +8,8 @@ import { transaction } from "../db/schema/transaction";
 import { todayIso } from "../forecast/dates";
 import { installmentPlans, planDto } from "./installment-plans";
 import type { InstallmentPlanDto, InstallmentPlanInput } from "./installments.types";
+import { cardParcelas, parcelaDto } from "./parcelas";
+import { statementCycle } from "./statement-cycle";
 
 @Injectable()
 export class InstallmentsService {
@@ -46,14 +48,17 @@ export class InstallmentsService {
 
 	async forAccount(userId: string, bankAccountId: string): Promise<InstallmentPlanDto[]> {
 		const [account] = await this.db
-			.select({ id: bankAccount.id })
+			.select()
 			.from(bankAccount)
 			.where(and(eq(bankAccount.id, bankAccountId), eq(bankAccount.userId, userId)));
 		if (!account) throw new NotFoundException("BankAccount not found");
 		const today = todayIso();
-		return (await installmentPlans(this.db, userId, bankAccountId))
+		const plans = (await installmentPlans(this.db, userId, bankAccountId))
 			.map((row) => planDto(row, today))
 			.filter((plan) => plan.left > 0 || plan.number < plan.count);
+		const cycle = await statementCycle(this.db, account);
+		const parcelas = await cardParcelas(this.db, userId, bankAccountId, cycle);
+		return [...plans, ...parcelas.map((parcela) => parcelaDto(parcela, bankAccountId))];
 	}
 
 	private async forTransactionOrThrow(userId: string, transactionId: string) {
@@ -76,6 +81,9 @@ export class InstallmentsService {
 		}
 		if (row.tx.amount >= 0) {
 			throw new BadRequestException("Only a purchase can be paid in installments");
+		}
+		if (row.tx.parcelaNumber !== null) {
+			throw new BadRequestException("The bank already bills this purchase in installments");
 		}
 		return { amount: row.tx.amount, bankAccountId: row.tx.bankAccountId };
 	}

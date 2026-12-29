@@ -32,6 +32,8 @@ export type RecurringMonth = {
 	paid: number;
 	/** Active items by next date, then inactive ones. */
 	items: RecurringListItem[];
+	/** Currencies with no rate into Base; their bills are left out of the totals. */
+	omittedCurrencies: string[];
 };
 
 export type CreateRecurringInput = {

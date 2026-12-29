@@ -8,6 +8,7 @@ import { PortfolioSummary } from "@/components/investments/portfolio-summary";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
 import { QueryError } from "@/components/ui/query-error";
 import { useInvestments } from "@/hooks/use-investments";
 import type { InvestmentRange } from "@/types";
@@ -59,12 +60,7 @@ export function InvestmentsPage() {
 				/>
 			) : (
 				<div className="flex flex-col gap-4">
-					{data.omittedCurrencies.length > 0 ? (
-						<output className="block rounded-md border border-border bg-muted px-3 py-2 text-sm">
-							Left out of totals (no exchange rate into {data.baseCurrency}):{" "}
-							{data.omittedCurrencies.join(", ")}.
-						</output>
-					) : null}
+					<OmittedCurrencies currencies={data.omittedCurrencies} baseCurrency={data.baseCurrency} />
 					<div className="grid gap-4 lg:grid-cols-2">
 						<PortfolioSummary investments={data} />
 						<AllocationChart

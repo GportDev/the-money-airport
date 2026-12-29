@@ -2,8 +2,7 @@ import { Repeat } from "lucide-react";
 import { PlanLineStatusBadge } from "@/components/budget/plan-line-status-badge";
 import { Amount } from "@/components/ui/amount";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
-import { lineStatusLabel, ordinalDay } from "@/lib/plan-lines";
+import { lineStatusLabel, ordinalDay, plannedLabel } from "@/lib/plan-lines";
 import { cadenceLabel } from "@/lib/recurring";
 import type { PlanLineMonth } from "@/types";
 
@@ -20,7 +19,7 @@ export function PlanLineItem({ line, currency, onOpen }: Props) {
 		line.name,
 		day ? `on the ${day}` : null,
 		line.isRecurring ? "Recurring" : null,
-		formatMoney(line.planned, currency),
+		plannedLabel(line, currency),
 		lineStatusLabel(line, currency),
 	]
 		.filter(Boolean)
@@ -45,7 +44,7 @@ export function PlanLineItem({ line, currency, onOpen }: Props) {
 				</span>
 				<PlanLineStatusBadge line={line} currency={currency} />
 				<Amount className="w-24 text-right text-muted-foreground">
-					{formatMoney(line.planned, currency)}
+					{plannedLabel(line, currency)}
 				</Amount>
 			</button>
 		</li>

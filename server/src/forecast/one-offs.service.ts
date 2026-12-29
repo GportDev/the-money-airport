@@ -127,7 +127,7 @@ export class OneOffsService {
 			);
 		const candidates: Candidate[] = [];
 		for (const row of rows) {
-			const amount = await this.fx.convert(row.amount, row.currency, base);
+			const amount = await this.fx.convert(row.amount, row.currency, base, row.date);
 			if (amount !== null && !taken.has(row.id)) candidates.push({ ...row, amount });
 		}
 		return closest(

@@ -58,19 +58,22 @@ export class GoalsService {
 			accountsByGoal.set(link.goalId, [...(accountsByGoal.get(link.goalId) ?? []), account]);
 		}
 		const hosts = toHosts(funds, accountById);
+		const omitted = new Set<string>();
 		const capacity = goals.some((row) => row.targetDate)
-			? await this.monthlyCapacity(userId, base)
+			? await this.monthlyCapacity(userId, base, omitted)
 			: 0;
 
 		const dtos: GoalDto[] = [];
 		for (const row of goals) {
-			dtos.push(await this.toDto(row, base, accountsByGoal.get(row.id) ?? [], hosts, capacity));
+			const accounts = accountsByGoal.get(row.id) ?? [];
+			dtos.push(await this.toDto(row, base, accounts, hosts, capacity, omitted));
 		}
 		return {
 			totalCurrent: dtos.reduce((sum, row) => sum + row.currentAmount, 0),
 			baseCurrency: base,
 			goals: await this.withPayoffMonths(userId, dtos),
 			hosts,
+			omittedCurrencies: [...omitted].sort(),
 		};
 	}
 
@@ -249,6 +252,7 @@ export class GoalsService {
 		accounts: AccountRow[],
 		hosts: FundHostDto[],
 		capacity: number,
+		omitted: Set<string>,
 	): Promise<GoalDto> {
 		const type = row.type as GoalType;
 		const host = hosts.find((item) => item.id === row.hostBankAccountId) ?? null;
@@ -256,10 +260,11 @@ export class GoalsService {
 			row.funding === "fund"
 				? (host?.funds.find((fund) => fund.goalId === row.id)?.balance ?? 0)
 				: null;
-		const currentAmount =
+		const sources =
 			fundBalance === null
-				? await this.sumInBase(accounts, base)
-				: ((await this.fx.convert(fundBalance, host?.isoCurrencyCode ?? base, base)) ?? 0);
+				? accounts.map((item) => ({ cents: item.currentBalance, currency: item.isoCurrencyCode }))
+				: [{ cents: fundBalance, currency: host?.isoCurrencyCode ?? base }];
+		const currentAmount = await this.sumInBase(sources, base, omitted);
 		const hasSource = row.funding === "fund" || accounts.length > 0;
 		return {
 			id: row.id,
@@ -294,21 +299,30 @@ export class GoalsService {
 		};
 	}
 
-	private async sumInBase(accounts: AccountRow[], base: string) {
+	/** Adds to `omitted` each currency with no rate, whose Money the sum leaves out. */
+	private async sumInBase(
+		sources: { cents: number; currency: string }[],
+		base: string,
+		omitted: Set<string>,
+	) {
 		let total = 0;
-		for (const account of accounts) {
-			total += (await this.fx.convert(account.currentBalance, account.isoCurrencyCode, base)) ?? 0;
+		for (const { cents, currency } of sources) {
+			const converted = await this.fx.convert(cents, currency, base);
+			if (converted === null) omitted.add(currency);
+			else total += converted;
 		}
 		return total;
 	}
 
 	/** Average monthly net cash flow (income − expenses, Transfers excluded) over full months. */
-	private async monthlyCapacity(userId: string, base: string) {
+	private async monthlyCapacity(userId: string, base: string, omitted: Set<string>) {
 		const now = new Date();
 		const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - CAPACITY_MONTHS, 1));
 		const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
+		const period = { start: from.toISOString().slice(0, 10), end: to.toISOString().slice(0, 10) };
 		const rows = await this.db
 			.select({
+				date: transaction.date,
 				currency: transaction.isoCurrencyCode,
 				net: sql<string>`sum(${transaction.amount})`,
 			})
@@ -316,15 +330,18 @@ export class GoalsService {
 			.where(
 				and(
 					eq(transaction.userId, userId),
-					gte(transaction.date, from.toISOString().slice(0, 10)),
-					lte(transaction.date, to.toISOString().slice(0, 10)),
+					gte(transaction.date, period.start),
+					lte(transaction.date, period.end),
 					notTransfer,
 				),
 			)
-			.groupBy(transaction.isoCurrencyCode);
+			.groupBy(transaction.date, transaction.isoCurrencyCode);
+		const rateInto = this.fx.ratesInto(base, period);
 		let net = 0;
 		for (const row of rows) {
-			net += (await this.fx.convert(Number(row.net), row.currency, base)) ?? 0;
+			const rate = await rateInto(row.currency, row.date);
+			if (rate === null) omitted.add(row.currency);
+			else net += Math.round(Number(row.net) * rate);
 		}
 		return net / CAPACITY_MONTHS;
 	}
