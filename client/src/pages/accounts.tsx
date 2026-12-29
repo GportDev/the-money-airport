@@ -2,13 +2,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { disconnectItem, syncAll } from "@/api/plaid";
 import { AccountGroups } from "@/components/accounts/account-groups";
 import { AccountsState } from "@/components/accounts/accounts-state";
 import { ConnectPlaidButton } from "@/components/accounts/connect-plaid-button";
+import { DisconnectAccountDialog } from "@/components/accounts/disconnect-account-dialog";
 import { NetWorthHero } from "@/components/accounts/net-worth-hero";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AccountDrawer } from "@/components/drawers/account-drawer";
+import { ConnectBankDrawer } from "@/components/drawers/connect-bank-drawer";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
@@ -21,6 +22,7 @@ import {
 	useNetWorth,
 	useUpdateAccount,
 } from "@/hooks/use-accounts";
+import { useRefreshAccounts } from "@/hooks/use-refresh-accounts";
 import { isUnofficialCurrency } from "@/lib/format";
 import { invalidateLedger } from "@/lib/invalidate";
 import { type BankAccount, DISPLAY_GROUPS } from "@/types";
@@ -37,7 +39,9 @@ export function AccountsPage() {
 	const remove = useDeleteAccount();
 	const queryClient = useQueryClient();
 	const [drawer, setDrawer] = useState<"closed" | "create" | BankAccount>("closed");
+	const refreshAccounts = useRefreshAccounts();
 	const [chooser, setChooser] = useState(false);
+	const [isConnectingBank, setConnectingBank] = useState(false);
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [pendingDelete, setPendingDelete] = useState<BankAccount | null>(null);
 	const [pendingDisconnect, setPendingDisconnect] = useState<BankAccount | null>(null);
@@ -112,20 +116,7 @@ export function AccountsPage() {
 						</Button>
 					</PopoverContent>
 				</Popover>
-				<Button
-					variant="outline"
-					type="button"
-					onClick={() => {
-						toast.promise(
-							syncAll().then(() => invalidateLedger(queryClient)),
-							{
-								loading: "Refreshing accounts…",
-								success: "Accounts refreshed",
-								error: "Could not refresh accounts",
-							},
-						);
-					}}
-				>
+				<Button variant="outline" type="button" onClick={refreshAccounts}>
 					Refresh all
 				</Button>
 				<Popover open={chooser} onOpenChange={setChooser}>
@@ -140,6 +131,16 @@ export function AccountsPage() {
 						onFocusOutside={(event) => event.preventDefault()}
 					>
 						<ConnectPlaidButton onDone={() => setChooser(false)} />
+						<Button
+							variant="outline"
+							type="button"
+							onClick={() => {
+								setChooser(false);
+								setConnectingBank(true);
+							}}
+						>
+							Connect a Brazilian bank
+						</Button>
 						<Button
 							type="button"
 							onClick={() => {
@@ -180,6 +181,7 @@ export function AccountsPage() {
 					/>
 				</div>
 			</AccountsState>
+			{isConnectingBank ? <ConnectBankDrawer onClose={() => setConnectingBank(false)} /> : null}
 			{drawer !== "closed" ? (
 				<AccountDrawer
 					key={drawer === "create" ? "create" : drawer.id}
@@ -216,7 +218,7 @@ export function AccountsPage() {
 								}
 					}
 					onDisconnect={
-						drawer === "create" || !drawer.plaidItemId
+						drawer === "create" || drawer.source === "manual"
 							? undefined
 							: () => {
 									setPendingDisconnect(drawer);
@@ -243,23 +245,9 @@ export function AccountsPage() {
 				/>
 			) : null}
 			{pendingDisconnect ? (
-				<ConfirmDialog
-					title="Disconnect this PlaidItem? History is kept."
-					confirmLabel="Disconnect"
-					onCancel={() => setPendingDisconnect(null)}
-					onConfirm={() => {
-						if (!pendingDisconnect.plaidItemId) {
-							setPendingDisconnect(null);
-							return;
-						}
-						toast.promise(
-							disconnectItem(pendingDisconnect.plaidItemId).then(() =>
-								invalidateLedger(queryClient),
-							),
-							{ success: "Disconnected. History is kept.", error: "Could not disconnect" },
-						);
-						setPendingDisconnect(null);
-					}}
+				<DisconnectAccountDialog
+					account={pendingDisconnect}
+					onClose={() => setPendingDisconnect(null)}
 				/>
 			) : null}
 		</>

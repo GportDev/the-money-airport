@@ -3,10 +3,12 @@ import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { AccountsService } from "../accounts/accounts.service";
+import { institutionName } from "../accounts/institution-name";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { category } from "../db/schema/category";
 import { plaidItem } from "../db/schema/plaid-item";
+import { pluggyConnection } from "../db/schema/pluggy-connection";
 import { transaction } from "../db/schema/transaction";
 import { FxService } from "../fx/fx.service";
 import { type CsvCell, centsCell, textCell, toCsv } from "./csv";
@@ -70,9 +72,10 @@ export class ExportService {
 
 	async accountsCsv(userId: string) {
 		const rows = await this.db
-			.select({ account: bankAccount, institutionName: plaidItem.institutionName })
+			.select({ account: bankAccount, institutionName })
 			.from(bankAccount)
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
+			.leftJoin(pluggyConnection, eq(bankAccount.pluggyConnectionId, pluggyConnection.id))
 			.where(eq(bankAccount.userId, userId))
 			.orderBy(asc(bankAccount.createdAt));
 		const body: CsvCell[][] = rows.map(({ account, institutionName }) => [

@@ -38,8 +38,12 @@ _Avoid_: a single spot rate for history; crypto / unofficial codes in V1 totals
 One connection to one institution for a User. Disconnect sets status to disconnected and keeps history. It is not a BankAccount.
 _Avoid_: bank, connection (when you mean the PlaidItem or the BankAccount — pick one)
 
+**Pluggy connection**:
+One Brazilian bank the User authorized in Pluggy Passport, named by its Item ID. It is to Pluggy what a PlaidItem is to Plaid: disconnecting keeps history. The User types its bank name, because Pluggy does not say it. All of a User's connections share one pair of **Pluggy credentials** (Client ID and Client Secret), which belong to that User alone.
+_Avoid_: Pluggy item, Meu Pluggy account, bank
+
 **BankAccount**:
-A Plaid-linked or manual account (cash, credit, investment, loan, vehicle, property). Hidden BankAccounts are omitted from net worth, Budget account-scope, and Goals.
+An account linked through Plaid or Pluggy, or kept by hand (cash, credit, investment, loan, vehicle, property). Hidden BankAccounts are omitted from net worth, Budget account-scope, and Goals.
 _Avoid_: account (alone), Shared account, goal account as a global flag
 
 **Operating cash**:

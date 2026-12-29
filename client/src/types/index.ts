@@ -32,7 +32,7 @@ export type BankAccount = {
 	institutionName: string | null;
 	institutionLogo: string | null;
 	lastSyncedAt: string | null;
-	source: "plaid" | "manual";
+	source: "plaid" | "pluggy" | "manual";
 	isoCurrencyCode: string;
 	isHidden: boolean;
 	apyBps: number | null;
@@ -50,7 +50,31 @@ export type BankAccount = {
 	plaidItemId?: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;
+	/** Set on an account linked through Pluggy. */
+	pluggyConnection: { id: string; status: string } | null;
 	sparkline: { date: string; value: number }[];
+};
+
+export type PluggyCredentials = { clientId: string; clientSecret: string };
+
+export type PluggyStatus = {
+	hasCredentials: boolean;
+	connections: { id: string; bankName: string; status: string }[];
+};
+
+/** What one Item ID offers; the accounts already added are left out. */
+export type FoundBankAccounts = {
+	/** Set when this Item ID is already connected. */
+	bankName: string | null;
+	accounts: {
+		pluggyAccountId: string;
+		name: string;
+		type: "checking" | "savings" | "credit";
+		mask: string | null;
+		currentBalance: number;
+		isoCurrencyCode: string;
+	}[];
+	unavailable: { name: string; reason: string }[];
 };
 
 export type GroupSummary = {

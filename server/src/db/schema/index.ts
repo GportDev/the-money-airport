@@ -14,6 +14,8 @@ export * from "./installment-plan";
 export * from "./loan-terms";
 export * from "./plaid-item";
 export * from "./plan-line-payment";
+export * from "./pluggy-connection";
+export * from "./pluggy-credential";
 export * from "./recurring-item";
 export * from "./retail-account";
 export * from "./retail-charge";

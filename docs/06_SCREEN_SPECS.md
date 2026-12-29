@@ -107,8 +107,9 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
   - **Loan:** Loan terms form; base payment, payoff date, total interest; **View payoff** goes to the Debt tab, where the loan card opens the loan payoff drawer (S10 Debt).
   - **Savings / investment:** APY field. Fund hosts list Funds + Unassigned (warning style if negative).
   - **All cash:** "In cash plan" toggle. **All liabilities:** "In debt plan" toggle.
-- **+ Add account:** Plaid Link or manual account form in a drawer.
-- **Refresh all** calls `/plaid/sync-all`.
+- **+ Add account:** Plaid Link, **Connect a Brazilian bank**, or manual account form in a drawer.
+- **Connect a Brazilian bank** drawer: the first time, three steps for Pluggy Passport, then Client ID, Client Secret, Item ID, and Bank name. Later, only Item ID and Bank name, with **Replace Pluggy credentials**. **Find accounts** lists each account with **Add** / **Skip** (Add selected), says which ones it can't add and why, or "All accounts from this bank are already added." **Connect** closes the drawer with "{bank} connected". Errors show in the drawer and the form stays filled.
+- **Refresh all** calls `/plaid/sync-all` and `/pluggy/sync-all` together.
 - Right panel: Assets vs Liabilities stacked bars; Totals / Percent toggle.
 
 ---
@@ -455,6 +456,7 @@ Vertical stacked sections (cards), no sub-nav:
 |--------|---------|----------|
 | Transaction | Row click / + Add | Merchant, date, native amount, category, account, notes, similar, transfer toggle, **Assign to Fund** (any Transaction on a Fund host; shows "In {Fund}" once assigned); or add form |
 | Account | Account row / + Add (manual) | History sparkline, recent tx, in cash plan / in debt plan toggles; credit: Card terms, Statement, Statement periods; loan: Loan terms; savings: APY, Funds + Unassigned; or manual account fields including currency |
+| Connect a Brazilian bank | + Add account | Pluggy Passport steps, credentials, Item ID, bank name, accounts found with Add / Skip |
 | Loan payoff | Debt tab loan / account drawer **View payoff** | Payment, total interest, payoff date, extra-payment scenarios, balance chart, amortization by year |
 | Budget category | Budget row | Planned amount for category+month |
 | Recurring | Row / + Add | Amount, cadence, next date, mark paid, skip |

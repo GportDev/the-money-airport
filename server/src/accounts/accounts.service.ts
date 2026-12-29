@@ -5,12 +5,12 @@ import { DATABASE } from "../db/db.module";
 import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
 import { plaidItem } from "../db/schema/plaid-item";
+import { pluggyConnection } from "../db/schema/pluggy-connection";
 import { userSettings } from "../db/schema/user-settings";
-import { type BaseValue, baseValueOf } from "../fx/base-value";
+import { baseValueOf } from "../fx/base-value";
 import { FxService } from "../fx/fx.service";
 import type { Quote, RateSeries } from "../fx/rate-series";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
-import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 import { liabilityDetails } from "../liabilities/liability-details";
 import { type AccountPatchInput, accountPatch } from "./account-patch";
 import {
@@ -23,6 +23,7 @@ import {
 	type NetWorthRange,
 	type NetWorthResponse,
 } from "./accounts.types";
+import { institutionName } from "./institution-name";
 
 @Injectable()
 export class AccountsService {
@@ -35,13 +36,15 @@ export class AccountsService {
 		const rows = await this.db
 			.select({
 				account: bankAccount,
-				institutionName: plaidItem.institutionName,
+				institutionName,
 				institutionLogo: plaidItem.institutionLogo,
 				plaidItemStatus: plaidItem.status,
 				errorCode: plaidItem.errorCode,
+				pluggy: pluggyConnection,
 			})
 			.from(bankAccount)
 			.leftJoin(plaidItem, eq(bankAccount.plaidItemId, plaidItem.id))
+			.leftJoin(pluggyConnection, eq(bankAccount.pluggyConnectionId, pluggyConnection.id))
 			.where(eq(bankAccount.userId, userId));
 
 		const from = shiftDays(today(), -29);
@@ -87,6 +90,7 @@ export class AccountsService {
 						base,
 						quotes.get(row.account.isoCurrencyCode) ?? null,
 					),
+					pluggyConnection: row.pluggy ? connectionDto(row.pluggy) : null,
 				},
 			),
 		);
@@ -337,7 +341,7 @@ function toDto(
 	errorCode: string | null,
 	sparkline: { date: string; value: number }[],
 	funds: { goalId: string; name: string; balance: number }[],
-	details: { card: CardSummary | null; loan: LoanTermsDto | null; baseValue: BaseValue | null },
+	details: Pick<BankAccountDto, "card" | "loan" | "baseValue" | "pluggyConnection">,
 ): BankAccountDto {
 	return {
 		id: account.id,
@@ -354,7 +358,7 @@ function toDto(
 		institutionName,
 		institutionLogo,
 		lastSyncedAt: account.lastSyncedAt?.toISOString() ?? null,
-		source: account.source as "plaid" | "manual",
+		source: account.source as BankAccountDto["source"],
 		isoCurrencyCode: account.isoCurrencyCode,
 		isHidden: account.isHidden,
 		apyBps: account.apyBps,
@@ -369,8 +373,13 @@ function toDto(
 		plaidItemId: account.plaidItemId,
 		plaidItemStatus,
 		errorCode,
+		pluggyConnection: details.pluggyConnection,
 		sparkline: sparkline.sort((a, b) => a.date.localeCompare(b.date)),
 	};
+}
+
+function connectionDto({ id, status }: typeof pluggyConnection.$inferSelect) {
+	return { id, status };
 }
 
 function groupedTotals(totals: Map<string, number>) {

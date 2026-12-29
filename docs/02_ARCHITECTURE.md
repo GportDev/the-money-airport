@@ -62,6 +62,7 @@
 │  NestJS                                              │
 │  ├── AuthModule (BetterAuth)                         │
 │  ├── PlaidModule (Plaid SDK + webhooks)              │
+│  ├── PluggyModule (Brazilian banks, read only)       │
 │  ├── AccountsModule (net worth, snapshots, manual)   │
 │  ├── TransactionsModule                              │
 │  ├── CategoriesModule                                │
@@ -146,7 +147,26 @@ Ongoing Sync:
 7. Manual: POST /api/plaid/sync/:itemId (or "Refresh all") triggers the same flow
 ```
 
-Manual accounts (vehicles, property, cash, personal loans) skip Plaid. They are created via `POST /api/accounts` and take User-entered Card terms, Statements, Loan terms, and APY.
+### Pluggy (Brazilian banks)
+
+The User authorizes each bank at Pluggy Passport, which is free for reading your own data, and pastes its Item ID. Passport cannot list Item IDs, and every connection is called "MeuPluggy", so the User types the bank's name too.
+
+```
+Connect:
+1. POST /api/pluggy/find { itemId, credentials? } → signs in (POST /auth), reads /items/:id and
+   /accounts, and returns the accounts not added yet. Saves nothing.
+2. POST /api/pluggy/connections { itemId, bankName, accountIds, credentials? } → reads again, then
+   saves the credentials (secret encrypted), the connection, and the chosen accounts.
+
+Refresh ("Refresh all" calls Plaid and Pluggy side by side):
+1. POST /api/pluggy/sync-all signs in once and goes through every active connection.
+2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
+   connection's error code and does not stop the next bank.
+```
+
+`PluggyTransport` is the port: one HTTP call, real or fake (`PLUGGY_FAKE=1`). `pluggy-answers.ts` keeps only the fields the app uses, so the CPF, the owner's name, and full account numbers never go past it. Logs carry Pluggy's error code only. The app never calls a payment endpoint.
+
+Manual accounts (vehicles, property, cash, personal loans) skip both. They are created via `POST /api/accounts` and take User-entered Card terms, Statements, Loan terms, and APY.
 
 **Projection engine:** `ProjectionService` (ForecastModule) runs the day-by-day plan (PRD F12.14–F12.19) in memory per request from plan rows, One-offs, Card terms, Statements, Loan terms, Funds, and settings. Nothing it computes is stored. Year summary, Month, Debt section, and Debt plan all call it, so they always agree. A year at daily resolution for ~20 accounts is small enough to compute per request; cache per User for 60s keyed on a plan-version counter bumped by any write.
 
@@ -258,7 +278,7 @@ PLAID_CLIENT_ID=xxx
 PLAID_SECRET=xxx
 PLAID_ENV=sandbox  # sandbox | production (Plaid retired Development)
 PLAID_WEBHOOK_URL=https://api.example.com/api/plaid/webhook  # optional; set on new link tokens
-ENCRYPTION_KEY=random-32-char-hex  # for Plaid access tokens
+ENCRYPTION_KEY=random-32-char-hex  # for Plaid access tokens and Pluggy secrets
 STRIPE_SECRET_KEY=rk_test_xxx  # restricted key preferred over sk_
 STRIPE_WEBHOOK_SECRET=whsec_xxx
 STRIPE_PRICE_FREE=price_xxx  # $0 recurring Price on Product "Free"

@@ -69,7 +69,7 @@ Single-user app with authentication (future multi-user household support possibl
 | F1.4 | Password reset flow |
 | F1.5 | After signup, create a Stripe Customer and a $0 Subscription without blocking login. Sidebar shows Free. |
 
-### F2 — Bank Account Connection (Plaid)
+### F2 — Bank Account Connection (Plaid and Pluggy)
 
 | ID | Requirement |
 |----|-------------|
@@ -83,6 +83,7 @@ Single-user app with authentication (future multi-user household support possibl
 | F2.8 | `is_hidden` excludes a BankAccount from net worth, Budget account-scope, and Goals. |
 | F2.9 | Amounts stay in the BankAccount’s ISO currency. Totals convert to Base currency (default USD). P&L uses the Transaction-date rate; balances use the latest rate. Fiat ISO only; unofficial/crypto omitted from totals with a banner. |
 | F2.10 | Request Plaid **Liabilities** where the institution supports it (optional product: Link never fails because of it). On each sync, upsert the latest Statement (balance, minimum payment, due date) and Card terms (APR, limit) for credit BankAccounts, and balance/APR/term for loans. Fields the User has overridden are not overwritten. Institutions without Liabilities (and manual BankAccounts) use User-entered terms and Statements. |
+| F2.11 | Connect Brazilian checking, savings, and credit card accounts through Pluggy Passport: the User enters their own Client ID, Client Secret, and one Item ID per bank, then adds or skips each account found. Credentials are per User, encrypted, and never shown again. |
 
 ### F3 — Dashboard (Home)
 

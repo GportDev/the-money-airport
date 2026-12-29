@@ -52,6 +52,25 @@ BetterAuth handles these routes automatically. Key endpoints:
 
 ---
 
+## Pluggy — `/api/pluggy`
+
+Brazilian banks. `credentials` is `{ clientId, clientSecret }`, up to 200 characters each; leave it out to use the saved ones. No response holds the Client Secret, the CPF, the owner's name, or a full account number.
+
+| Method | Path | Body | Response | Notes |
+|--------|------|------|----------|-------|
+| GET | `/pluggy` | — | `{ hasCredentials, connections: { id, bankName, status }[] }` | |
+| PUT | `/pluggy/credentials` | `credentials` | `{ success }` | Saved only once Pluggy accepts them |
+| POST | `/pluggy/find` | `{ itemId, credentials? }` | `{ bankName, accounts: { pluggyAccountId, name, type, mask, currentBalance, isoCurrencyCode }[], unavailable: { name, reason }[] }` (200) | Accounts not added yet. `bankName` is set when the Item ID is already connected. Saves nothing |
+| POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts |
+| POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all" |
+| POST | `/pluggy/connections/:id/sync` | — | `{ ok, skipped }` | |
+| DELETE | `/pluggy/connections/:id` | — | `{ success }` | Disconnect: keep history |
+| POST | `/pluggy/connections/:id/reconnect` | — | `{ success }` | Turns it on and refreshes it |
+
+Refused credentials answer 400, an unknown Item ID or another User's connection 404, and Pluggy being unreachable 502.
+
+---
+
 ## Dashboard — `/api/dashboard`
 
 Single payload for the home widget grid. Honors `dashboard_widgets` visibility; omitted widgets are still computed cheaply or skipped.
@@ -132,7 +151,8 @@ interface Account {
   institutionName: string | null;
   institutionLogo: string | null;
   lastSyncedAt: string | null;
-  source: "plaid" | "manual";
+  source: "plaid" | "pluggy" | "manual";
+  pluggyConnection: { id: string; status: string } | null;
   isoCurrencyCode: string;
   isHidden: boolean;
   inCashPlan: boolean;

@@ -85,17 +85,48 @@ Represents a single Plaid connection (one per institution).
 
 ---
 
+### `pluggy_credential`
+
+The User's own Pluggy application, shared by all their Pluggy connections.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `user_id` | `text` | PK, FK → user.id, ON DELETE CASCADE |
+| `client_id` | `text` | NOT NULL |
+| `client_secret` | `text` | NOT NULL, encrypted at app level. Never returned by the API |
+| `created_at` / `updated_at` | `timestamp` | default `now()` |
+
+---
+
+### `pluggy_connection`
+
+One Brazilian bank authorized in Pluggy Passport.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `id` | `uuid` | PK, default `gen_random_uuid()` |
+| `user_id` | `text` | FK → user.id, ON DELETE CASCADE, NOT NULL |
+| `pluggy_item_id` | `text` | NOT NULL, UNIQUE with `user_id` |
+| `institution_name` | `text` | NOT NULL. Typed by the User |
+| `status` | `text` | `active` \| `disconnected` |
+| `error_code` | `text` | Pluggy's code from the last refresh; null once one succeeds |
+| `created_at` / `updated_at` | `timestamp` | default `now()` |
+
+---
+
 ### `bank_account`
 
-Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand).
+Individual accounts — linked through Plaid or Pluggy, or manual (vehicles, property, cash on hand).
 
 | Column | Type | Constraints |
 |--------|------|------------|
 | `id` | `uuid` | PK, default `gen_random_uuid()` |
 | `user_id` | `text` | FK → user.id, NOT NULL |
-| `plaid_item_id` | `uuid` | FK → plaid_item.id, nullable (null = manual) |
+| `plaid_item_id` | `uuid` | FK → plaid_item.id, nullable |
 | `plaid_account_id` | `text` | UNIQUE, nullable |
-| `source` | `text` | `plaid` \| `manual`, NOT NULL, default `plaid` |
+| `pluggy_connection_id` | `uuid` | FK → pluggy_connection.id, nullable |
+| `pluggy_account_id` | `text` | UNIQUE with `user_id`, nullable |
+| `source` | `text` | `plaid` \| `pluggy` \| `manual`, NOT NULL, default `plaid` |
 | `name` | `text` | NOT NULL. Shown in the app; the User's rename survives syncs |
 | `plaid_name` | `text` | Plaid's name, refreshed on every sync |
 | `official_name` | `text` | |
@@ -125,7 +156,7 @@ Individual accounts — Plaid-linked or manual (vehicles, property, cash on hand
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
-**Indexes:** `(user_id)`, `(plaid_item_id)`, `(user_id, display_group)`
+**Indexes:** `(user_id)`, `(plaid_item_id)`, `(pluggy_connection_id)`, `(user_id, display_group)`
 
 **Net worth:** sum of visible asset balances − sum of visible liability balances, each converted to Base at the **latest** Exchange rate. Hidden BankAccounts are omitted. Manual BankAccounts are included. Unofficial/crypto currencies are omitted from the total.
 
@@ -332,7 +363,7 @@ All transactions from all accounts + manual entries.
 
 **Statement import:** for manual credit BankAccounts only, in one DB transaction. A line matches a hand-entered row (`is_manual`, no `external_id`, not a split part) on the same account with the same amount (a split parent counts its parts) and a date within 3 days; ties go to the closest date, then the most similar name. A match takes the line's date, amount, and `external_id` and sets `statement_confirmed`; a split parent keeps the first part. Unmatched lines are inserted with the User's Rules (else Uncategorized) and `statement_confirmed`. Unmatched hand-entered rows dated from `period_start` to `period_end − 3` get `not_on_statement = true`, unless the User kept them earlier. The Statement is upserted by `(bank_account_id, period_end)` with source `import`; when it is the newest, the card's `current_balance` becomes its balance plus the net of Transactions dated after the close, and today's snapshot is written.
 
-**Disconnect:** do not cascade-delete Transactions or BankAccounts. Set `plaid_item.status = disconnected`.
+**Disconnect:** do not cascade-delete Transactions or BankAccounts. Set `plaid_item.status` or `pluggy_connection.status` to `disconnected`.
 
 ---
 

@@ -27,6 +27,7 @@ export default defineConfig({
 				PLAID_FAKE: process.env.PLAID_CLIENT_ID ? "" : "1",
 				ITEM_CATEGORIZER_FAKE: "1",
 				FX_FAKE: "1",
+				PLUGGY_FAKE: "1",
 				FAKE_DATA_DIR,
 				RETAIL_AUTO_APPLY: "1",
 			},

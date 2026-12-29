@@ -1,0 +1,33 @@
+export type PluggyCredentials = { clientId: string; clientSecret: string };
+
+export type PluggyAccountType = "checking" | "savings" | "credit";
+
+/** A Pluggy account in our terms: cents, and a card's balance stored as what is owed. */
+export type PluggyAccountSnapshot = {
+	pluggyAccountId: string;
+	name: string;
+	type: PluggyAccountType;
+	/** Last 4 digits; the full number is never kept. */
+	mask: string | null;
+	currentBalance: number;
+	availableBalance: number | null;
+	creditLimit: number | null;
+	isoCurrencyCode: string;
+};
+
+export type UnavailableAccount = { name: string; reason: string };
+
+export type FoundAccounts = {
+	/** Set when this Item ID is already connected. */
+	bankName: string | null;
+	accounts: Pick<
+		PluggyAccountSnapshot,
+		"pluggyAccountId" | "name" | "type" | "mask" | "currentBalance" | "isoCurrencyCode"
+	>[];
+	unavailable: UnavailableAccount[];
+};
+
+export type PluggyStatusDto = {
+	hasCredentials: boolean;
+	connections: { id: string; bankName: string; status: string }[];
+};

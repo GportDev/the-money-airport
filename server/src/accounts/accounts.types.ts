@@ -40,7 +40,7 @@ export type BankAccountDto = {
 	institutionName: string | null;
 	institutionLogo: string | null;
 	lastSyncedAt: string | null;
-	source: "plaid" | "manual";
+	source: "plaid" | "pluggy" | "manual";
 	isoCurrencyCode: string;
 	isHidden: boolean;
 	/** Yearly rate in basis points, entered by the User. */
@@ -62,6 +62,8 @@ export type BankAccountDto = {
 	plaidItemId: string | null;
 	plaidItemStatus: string | null;
 	errorCode: string | null;
+	/** Set on an account linked through Pluggy. */
+	pluggyConnection: { id: string; status: string } | null;
 	sparkline: { date: string; value: number }[];
 };
 

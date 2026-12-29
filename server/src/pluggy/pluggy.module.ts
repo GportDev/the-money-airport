@@ -1,0 +1,33 @@
+import { Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { AccountsModule } from "../accounts/accounts.module";
+import { FakePluggy } from "./fake-pluggy";
+import { PluggyController } from "./pluggy.controller";
+import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyClient } from "./pluggy-client";
+import { PluggyConnectionsService } from "./pluggy-connections.service";
+import { PluggyCredentialsService } from "./pluggy-credentials.service";
+import { PluggySyncService } from "./pluggy-sync.service";
+import { PLUGGY_TRANSPORT } from "./pluggy-transport.port";
+import { RealPluggy } from "./real-pluggy";
+
+@Module({
+	imports: [AccountsModule],
+	controllers: [PluggyController],
+	providers: [
+		{
+			provide: PLUGGY_TRANSPORT,
+			inject: [ConfigService],
+			useFactory: (config: ConfigService) =>
+				config.get<string>("PLUGGY_FAKE") === "1"
+					? new FakePluggy(config.getOrThrow<string>("FAKE_DATA_DIR"))
+					: new RealPluggy(),
+		},
+		PluggyClient,
+		PluggyCredentialsService,
+		PluggyAccountsService,
+		PluggySyncService,
+		PluggyConnectionsService,
+	],
+})
+export class PluggyModule {}
