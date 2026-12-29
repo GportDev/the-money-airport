@@ -29,7 +29,7 @@ The User’s chosen currency for totals, Budget, Reports, Forecast, net worth, a
 _Avoid_: display currency as a separate idea from base
 
 **Exchange rate**:
-A daily rate from one ISO currency into the Base currency. Profit-and-loss uses the rate on the Transaction date (last business day if none). Balances, net worth, and Goal progress use the latest rate.
+A daily rate from one ISO currency into the Base currency. Reais use Banco Central do Brasil's PTAX closing rate; other currencies use the European Central Bank. Profit-and-loss uses the rate on the Transaction date (last business day if none, at most 14 days back). Balances, net worth, and Goal progress use the latest rate.
 _Avoid_: a single spot rate for history; crypto / unofficial codes in V1 totals
 
 ### Institutions

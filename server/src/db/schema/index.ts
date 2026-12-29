@@ -7,6 +7,7 @@ export * from "./card-benefits";
 export * from "./card-statement";
 export * from "./category";
 export * from "./forecast";
+export * from "./fx-pair";
 export * from "./fx-rate";
 export * from "./goal";
 export * from "./installment-plan";

@@ -9,3 +9,4 @@ blob-report
 *.tsbuildinfo
 .wxt
 .output
+e2e/.fakes

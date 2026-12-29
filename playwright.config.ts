@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { FAKE_DATA_DIR } from "./e2e/helpers/fakes";
 
 const databaseUrl =
 	process.env.DATABASE_URL ?? "postgresql://money:money@localhost:5433/money_airport";
@@ -25,6 +26,8 @@ export default defineConfig({
 				ENCRYPTION_KEY: process.env.ENCRYPTION_KEY ?? "0".repeat(64),
 				PLAID_FAKE: process.env.PLAID_CLIENT_ID ? "" : "1",
 				ITEM_CATEGORIZER_FAKE: "1",
+				FX_FAKE: "1",
+				FAKE_DATA_DIR,
 				RETAIL_AUTO_APPLY: "1",
 			},
 		},

@@ -72,7 +72,7 @@
 │  ├── ForecastModule                                  │
 │  ├── ReportsModule                                   │
 │  ├── BillingModule (Stripe Customer + Subscription)  │
-│  └── FxModule (daily rates cache)                    │
+│  └── FxModule (daily rates store)                    │
 │  Port: 3000                                          │
 └──────────────────────┬──────────────────────────────┘
                        │ Drizzle ORM
@@ -219,7 +219,7 @@ To update it, pull, run `pnpm build:extension` again, click the reload icon on t
 | Database | Neon (serverless Postgres) or Supabase Postgres |
 | Plaid | Plaid Dashboard (sandbox → production) |
 | Stripe | Stripe Dashboard (test → live); Billing, not Connect |
-| FX | Frankfurter (`api.frankfurter.dev`) daily rates cached in `fx_rate` |
+| FX | Frankfurter v2 (`api.frankfurter.dev/v2`) behind `fx/fx-source.port.ts`: Banco Central PTAX for Reais, ECB for the rest. Rates are stored in `fx_rate`, checked again after 6 hours, and fetched once per pair for a whole period. When the source is down, the last rate counts for 14 days |
 
 ### Free single-user setup: Neon + Render + Vercel
 

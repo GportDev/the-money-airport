@@ -7,6 +7,7 @@ import { bankAccount } from "../db/schema/bank-account";
 import { plaidItem } from "../db/schema/plaid-item";
 import { userSettings } from "../db/schema/user-settings";
 import { FxService } from "../fx/fx.service";
+import type { RateSeries } from "../fx/rate-series";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 import { liabilityDetails } from "../liabilities/liability-details";
@@ -233,6 +234,12 @@ export class AccountsService {
 			list.sort((a, b) => a.date.localeCompare(b.date));
 		}
 
+		const rates = new Map<string, RateSeries | null>();
+		for (const { isoCurrencyCode } of visible) {
+			if (rates.has(isoCurrencyCode)) continue;
+			rates.set(isoCurrencyCode, await this.fx.series(isoCurrencyCode, base, { start, end }));
+		}
+
 		const series: { date: string; value: number }[] = [];
 		const firstByGroup = new Map<string, number>();
 		for (const day of eachDay(start, end)) {
@@ -240,17 +247,15 @@ export class AccountsService {
 			let any = false;
 			const dayGroups = new Map<string, number>();
 			for (const row of visible) {
-				if (!this.fx.isFiat(row.isoCurrencyCode)) {
+				const quote = rates.get(row.isoCurrencyCode)?.on(day);
+				if (!quote) {
 					continue;
 				}
 				const balance = lastOnOrBefore(snapsByAccount.get(row.id) ?? [], day);
 				if (balance === null) {
 					continue;
 				}
-				const converted = await this.fx.convert(balance, row.isoCurrencyCode, base, day);
-				if (converted === null) {
-					continue;
-				}
+				const converted = Math.round(balance * quote.rate);
 				any = true;
 				dayValue += row.isAsset ? converted : -converted;
 				dayGroups.set(row.displayGroup, (dayGroups.get(row.displayGroup) ?? 0) + converted);

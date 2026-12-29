@@ -92,7 +92,7 @@ Specs describe behavior, not implementation. Name files only under Areas. Split 
 
 - Write tests from the spec's cases first and confirm they fail because the behavior is missing, not because of a typo or broken fixture.
 - E2E specs live in `e2e/*.spec.ts`, use the `test` fixture from `e2e/fixtures.ts` (signs up a fresh user), and test through the UI and public API, not internals.
-- Tests stay hermetic: Plaid runs through `FakePlaid` (`PLAID_FAKE=1`). Never call real providers. AI runs through `FakeItemCategorizer` (`ITEM_CATEGORIZER_FAKE=1`). The `extension-*.spec.ts` files load the extension's e2e build in Chromium and serve made-up store pages from localhost (`e2e/helpers/*-pages.ts`).
+- Tests stay hermetic: Plaid runs through `FakePlaid` (`PLAID_FAKE=1`). Never call real providers. AI runs through `FakeItemCategorizer` (`ITEM_CATEGORIZER_FAKE=1`), and exchange rates through `FakeFxSource` (`FX_FAKE=1`), which reads the files that `e2e/helpers/fx.ts` writes. Rates are shared by every User, so a spec that publishes its own rates uses a pair of currencies no other spec uses. The `extension-*.spec.ts` files load the extension's e2e build in Chromium and serve made-up store pages from localhost (`e2e/helpers/*-pages.ts`).
 - Do not edit or delete tests to make them pass. If a test looks wrong, say why.
 
 ### Code

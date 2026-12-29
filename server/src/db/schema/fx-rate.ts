@@ -8,7 +8,7 @@ export const fxRate = pgTable(
 		fromCurrency: text("from_currency").notNull(),
 		toCurrency: text("to_currency").notNull(),
 		rate: numeric("rate").notNull(),
-		source: text("source").notNull().default("frankfurter"),
+		source: text("source").notNull(),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 	},
 	(table) => [unique("fx_rate_date_pair").on(table.date, table.fromCurrency, table.toCurrency)],

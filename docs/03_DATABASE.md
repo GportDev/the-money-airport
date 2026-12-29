@@ -670,7 +670,7 @@ Created after signup. Null Stripe IDs are retried on later authenticated request
 
 ### `fx_rate`
 
-Cached daily quotes into Base (and cross pairs as needed). Shared, not per-User.
+Published daily rates. Shared, not per-User. Each pair is stored in one direction and divided for the other: Reais per unit for a pair with BRL, alphabetical order otherwise.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -679,12 +679,23 @@ Cached daily quotes into Base (and cross pairs as needed). Shared, not per-User.
 | `from_currency` | `text` | ISO-4217, NOT NULL |
 | `to_currency` | `text` | ISO-4217, NOT NULL |
 | `rate` | `numeric` | NOT NULL |
-| `source` | `text` | default `frankfurter` |
+| `source` | `text` | NOT NULL: `bcb` (Banco Central PTAX) or `ecb` |
 | `created_at` | `timestamptz` | default `now()` |
 
 **Unique:** `(date, from_currency, to_currency)`
 
-P&L converts native Transaction amounts at the rate for `transaction.date` (roll back to last business day if missing). Balances / net worth / Goal progress use the latest row per pair.
+P&L converts native Transaction amounts at the rate for `transaction.date`, or the last one published before it, at most 14 days back. Balances / net worth / Goal progress use the latest one, with the same 14-day limit. With none, the currency is left out of totals.
+
+### `fx_pair`
+
+Which days of a pair the source was asked for: from `covered_from` to the day of `checked_at`. A covered day without an `fx_rate` row is a weekend or holiday. Rates of a pair without this row are not used, and its first check replaces them.
+
+| Column | Type | Constraints |
+|--------|------|------------|
+| `from_currency` | `text` | ISO-4217, PK with `to_currency` |
+| `to_currency` | `text` | ISO-4217 |
+| `covered_from` | `date` | NOT NULL |
+| `checked_at` | `timestamptz` | NOT NULL; the latest rate is checked again after 6 hours |
 
 ---
 
