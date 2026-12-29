@@ -3,6 +3,7 @@ import {
 	connectBank,
 	findBankAccounts,
 	getPluggyStatus,
+	renewBank,
 	replacePluggyCredentials,
 } from "@/api/pluggy";
 import { invalidateLedger } from "@/lib/invalidate";
@@ -36,6 +37,19 @@ export function useReplacePluggyCredentials() {
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: replacePluggyCredentials,
-		onSuccess: () => client.invalidateQueries({ queryKey: PLUGGY_KEY }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: PLUGGY_KEY });
+			void invalidateLedger(client);
+		},
+	});
+}
+
+export function useRenewBank() {
+	const client = useQueryClient();
+	return useMutation({
+		mutationFn: renewBank,
+		onSuccess: (result) => {
+			if (result.questions.length === 0) void invalidateLedger(client);
+		},
 	});
 }

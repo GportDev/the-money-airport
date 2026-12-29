@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { AccountRow } from "@/components/accounts/account-row";
+import { BankNoticeLine } from "@/components/accounts/bank-notice-line";
 import { Amount } from "@/components/ui/amount";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatMoney } from "@/lib/format";
@@ -25,11 +26,13 @@ export function AccountGroups({
 	groups,
 	baseCurrency,
 	onOpen,
+	onFixBank,
 }: {
 	accounts: BankAccount[];
 	groups: GroupSummary[];
 	baseCurrency: string;
 	onOpen: (account: BankAccount) => void;
+	onFixBank: (account: BankAccount) => void;
 }) {
 	const [open, setOpen] = useState<Record<string, boolean>>(() =>
 		Object.fromEntries(DISPLAY_GROUPS.map((group) => [group.key, true])),
@@ -96,6 +99,7 @@ export function AccountGroups({
 												}
 											>
 												<AccountRow account={account} largest={largest} onOpen={onOpen} />
+												<BankNoticeLine account={account} onFix={onFixBank} className="px-3 pb-3" />
 											</li>
 										))}
 									</ul>

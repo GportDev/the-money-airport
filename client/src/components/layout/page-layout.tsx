@@ -6,6 +6,7 @@ import { GoalsSummaryPanel } from "@/components/goals/goals-summary-panel";
 import { Header } from "@/components/layout/header";
 import { ScrollContainerContext } from "@/components/layout/scroll-container";
 import { Sidebar } from "@/components/layout/sidebar";
+import { usePluggyCheck } from "@/hooks/use-pluggy-check";
 import { SUMMARY_PANEL_PATHS } from "@/lib/constants";
 
 const SUMMARY_PANELS: Record<string, ComponentType> = {
@@ -15,6 +16,7 @@ const SUMMARY_PANELS: Record<string, ComponentType> = {
 };
 
 export function PageLayout() {
+	usePluggyCheck();
 	const [collapsed, setCollapsed] = useState(false);
 	const location = useLocation();
 	const showSummary = SUMMARY_PANEL_PATHS.has(location.pathname);

@@ -110,6 +110,9 @@ One Brazilian bank authorized in Pluggy Passport.
 | `institution_name` | `text` | NOT NULL. Typed by the User |
 | `status` | `text` | `active` \| `disconnected` |
 | `error_code` | `text` | Pluggy's code from the last refresh; null once one succeeds |
+| `bank_read_at` | `timestamp` | When Pluggy last read the bank. Accounts show this as last updated |
+| `checked_at` | `timestamp` | When the app last asked Pluggy. The check on open waits 6 hours after it |
+| `access_ends_on` | `date` | When the bank's authorization ends; null when it has no end |
 | `created_at` / `updated_at` | `timestamp` | default `now()` |
 
 ---

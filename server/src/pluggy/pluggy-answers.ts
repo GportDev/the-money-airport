@@ -11,6 +11,8 @@ export const itemAnswer = z.object({
 	id: z.string(),
 	status: z.string(),
 	error: z.object({ code: z.string() }).nullish(),
+	lastUpdatedAt: z.string().nullish(),
+	consentExpiresAt: z.string().nullish(),
 });
 
 const account = z.object({

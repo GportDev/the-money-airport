@@ -13,8 +13,8 @@ import {
 import { z } from "zod";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { PluggyConnectionsService } from "./pluggy-connections.service";
-import { PluggyCredentialsService } from "./pluggy-credentials.service";
 import { rethrowForUser } from "./pluggy-error";
+import { PluggyRenewalService } from "./pluggy-renewal.service";
 import { PluggySyncService } from "./pluggy-sync.service";
 
 const MAX_KEY_LENGTH = 200;
@@ -38,11 +38,16 @@ const connectBody = findBody.extend({
 	accountIds: z.array(z.string().min(1)).min(1, "Add at least one account."),
 });
 
+const renewBody = z.object({
+	itemId,
+	choices: z.record(z.uuid(), z.string().min(1).nullable()).optional(),
+});
+
 @Controller("pluggy")
 export class PluggyController {
 	constructor(
 		private readonly connections: PluggyConnectionsService,
-		private readonly credentials: PluggyCredentialsService,
+		private readonly renewal: PluggyRenewalService,
 		private readonly sync: PluggySyncService,
 	) {}
 
@@ -53,8 +58,10 @@ export class PluggyController {
 
 	@Put("credentials")
 	async replaceCredentials(@CurrentUser() user: { id: string }, @Body() body: unknown) {
-		await this.credentials.replace(user.id, parse(credentials, body)).catch(rethrowForUser);
-		return { data: { success: true } };
+		const input = parse(credentials, body);
+		return {
+			data: await this.connections.replaceCredentials(user.id, input).catch(rethrowForUser),
+		};
 	}
 
 	@Post("find")
@@ -74,6 +81,23 @@ export class PluggyController {
 	@HttpCode(200)
 	async syncAll(@CurrentUser() user: { id: string }) {
 		return { data: await this.sync.syncAll(user.id) };
+	}
+
+	@Post("check")
+	@HttpCode(200)
+	async check(@CurrentUser() user: { id: string }) {
+		return { data: await this.sync.check(user.id) };
+	}
+
+	@Post("connections/:id/renew")
+	@HttpCode(200)
+	async renew(
+		@CurrentUser() user: { id: string },
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() body: unknown,
+	) {
+		const input = parse(renewBody, body);
+		return { data: await this.renewal.renew(user.id, id, input).catch(rethrowForUser) };
 	}
 
 	@Post("connections/:id/sync")

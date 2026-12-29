@@ -27,6 +27,15 @@ export type FoundAccounts = {
 	unavailable: UnavailableAccount[];
 };
 
+/** Empty `questions` means the connection was renewed; otherwise nothing changed yet. */
+export type RenewalResult = {
+	bankName: string;
+	questions: {
+		account: { id: string; name: string; mask: string | null };
+		candidates: FoundAccounts["accounts"];
+	}[];
+};
+
 export type PluggyStatusDto = {
 	hasCredentials: boolean;
 	connections: { id: string; bankName: string; status: string }[];

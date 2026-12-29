@@ -64,6 +64,8 @@ Brazilian banks. `credentials` is `{ clientId, clientSecret }`, up to 200 charac
 | POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts. Reads their Transactions too; a failure there still answers 201 |
 | POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all". Accounts and Transactions |
 | POST | `/pluggy/connections/:id/sync` | — | `{ ok, skipped }` | |
+| POST | `/pluggy/check` | — | `{ checked: number }` | Called when the app opens. Refreshes the connections last checked over 6 hours ago |
+| POST | `/pluggy/connections/:id/renew` | `{ itemId, choices? }` | `{ bankName, questions: { account: { id, name, mask }, candidates: FoundAccount[] }[] }` | Keeps the accounts and their history after a renewal. With `questions`, nothing was saved: send `choices` (`{ [accountId]: pluggyAccountId \| null }`). 400 for another bank's Item ID, 409 for one in use |
 | DELETE | `/pluggy/connections/:id` | — | `{ success }` | Disconnect: keep history |
 | POST | `/pluggy/connections/:id/reconnect` | — | `{ success }` | Turns it on and refreshes it |
 
@@ -152,7 +154,12 @@ interface Account {
   institutionLogo: string | null;
   lastSyncedAt: string | null;
   source: "plaid" | "pluggy" | "manual";
-  pluggyConnection: { id: string; status: string } | null;
+  pluggyConnection: {
+    id: string;
+    status: string;
+    problem: "access_lost" | "refused_credentials" | "not_read" | null;
+    accessEndsOn: string | null; // only from 30 days before
+  } | null;
   isoCurrencyCode: string;
   isHidden: boolean;
   inCashPlan: boolean;

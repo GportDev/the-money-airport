@@ -51,7 +51,14 @@ export type BankAccount = {
 	plaidItemStatus: string | null;
 	errorCode: string | null;
 	/** Set on an account linked through Pluggy. */
-	pluggyConnection: { id: string; status: string } | null;
+	pluggyConnection: {
+		id: string;
+		status: string;
+		/** What stops the bank from updating; null when nothing does. */
+		problem: "access_lost" | "refused_credentials" | "not_read" | null;
+		/** The day the bank's authorization ends, set from 30 days before it. */
+		accessEndsOn: string | null;
+	} | null;
 	sparkline: { date: string; value: number }[];
 };
 
@@ -60,6 +67,15 @@ export type PluggyCredentials = { clientId: string; clientSecret: string };
 export type PluggyStatus = {
 	hasCredentials: boolean;
 	connections: { id: string; bankName: string; status: string }[];
+};
+
+/** Empty `questions` means the bank was updated; otherwise the User has to match accounts. */
+export type BankRenewal = {
+	bankName: string;
+	questions: {
+		account: { id: string; name: string; mask: string | null };
+		candidates: FoundBankAccounts["accounts"];
+	}[];
 };
 
 /** What one Item ID offers; the accounts already added are left out. */

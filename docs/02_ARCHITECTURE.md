@@ -165,7 +165,6 @@ Refresh ("Refresh all" calls Plaid and Pluggy side by side):
 1. POST /api/pluggy/sync-all signs in once and goes through every active connection.
 2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
    connection's error code and does not stop the next bank.
-
 3. Each card's closed bills become Statements and Card terms (`PluggyCardBillsService`), through the
    same writes as Plaid Liabilities. A failure here is logged and the rest goes on.
 4. Transactions, below.
@@ -182,7 +181,22 @@ Transactions, for each account (`PluggyTransactionsService`):
 4. `TransactionIngestService` saves it in one DB transaction, the same way as Plaid's.
 5. After every account: the post-sync jobs. Past balances are estimated for checking and savings
    only, because a card's balance holds parcelas not billed yet.
+
+Check on open (the server sleeps, so nothing runs on a schedule):
+1. The app shell calls POST /api/pluggy/check. The server claims the active connections it last
+   checked over 6 hours ago, in one UPDATE, so two tabs run one check. The page never waits for it.
+2. Those are refreshed as above. When any was, the client refetches the ledger. A failure shows no
+   toast; the account says so.
+
+Renewal (an authorization ends after about a year, and the new one can have a new Item ID):
+1. POST /api/pluggy/connections/:id/renew { itemId, choices? } reads the new Item ID and matches its
+   accounts to the stored ones by type, currency, and last 4 (`account-matching.ts`). If two could
+   match, it saves nothing and answers with questions for the User.
+2. The connection and accounts take the new Pluggy ids, and the rows stay the same.
+3. The next read finds the old Transactions under new ids, as in step 3 of Transactions.
 ```
+
+A bank whose access ended is not read, so an empty answer never removes history.
 
 `PluggyTransport` is the port: one HTTP call, real or fake (`PLUGGY_FAKE=1`). `pluggy-answers.ts` keeps only the fields the app uses, so the CPF, the owner's name, and full account numbers never go past it. Logs carry Pluggy's error code only. The app never calls a payment endpoint.
 

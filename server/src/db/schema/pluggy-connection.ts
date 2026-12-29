@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { date, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /** One Brazilian bank the User authorized in Pluggy Passport. */
@@ -16,6 +16,12 @@ export const pluggyConnection = pgTable(
 		status: text("status").notNull().default("active"),
 		// Pluggy's error code from the last refresh; null once one succeeds.
 		errorCode: text("error_code"),
+		// When Pluggy itself last read the bank, which it does about once a day.
+		bankReadAt: timestamp("bank_read_at"),
+		// When the app last asked Pluggy, whether it worked or not.
+		checkedAt: timestamp("checked_at"),
+		// The day the bank's authorization ends; null when Pluggy does not know it.
+		accessEndsOn: date("access_ends_on"),
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at").defaultNow().notNull(),
 	},

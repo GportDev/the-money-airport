@@ -109,6 +109,16 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
   - **All cash:** "In cash plan" toggle. **All liabilities:** "In debt plan" toggle.
 - **+ Add account:** Plaid Link, **Connect a Brazilian bank**, or manual account form in a drawer.
 - **Connect a Brazilian bank** drawer: the first time, three steps for Pluggy Passport, then Client ID, Client Secret, Item ID, and Bank name. Later, only Item ID and Bank name, with **Replace Pluggy credentials**. **Find accounts** lists each account with **Add** / **Skip** (Add selected), says which ones it can't add and why, or "All accounts from this bank are already added." **Connect** closes the drawer with "{bank} connected". Errors show in the drawer and the form stays filled.
+- A Brazilian bank shows when Pluggy last read it, not when the app asked. The app checks for news when it opens, at most every 6 hours, without a toast. Under the account, in the list and the drawer:
+
+  | When | Message | Action |
+  |------|---------|--------|
+  | Authorization ends within 30 days | "Access ends Mar 3. Renew it in Pluggy Passport." | **Update connection** |
+  | Authorization ended or was revoked | "Pluggy lost access to {bank}." | **Update connection** |
+  | Pluggy refuses the credentials | "Your Pluggy secret no longer works." | **Replace Pluggy credentials** |
+  | The last read failed, or is 3 days old | "{bank} was last read 4 days ago." | — |
+
+- **Update {bank}** drawer: takes the new Item ID, asks which account is which when two could match, and ends with "{bank} updated". The accounts keep their history and edits. **Pluggy credentials** drawer: ends with "Pluggy credentials saved" and refreshes every bank the old ones stopped.
 - **Refresh all** calls `/plaid/sync-all` and `/pluggy/sync-all` together.
 - Right panel: Assets vs Liabilities stacked bars; Totals / Percent toggle.
 
@@ -457,6 +467,8 @@ Vertical stacked sections (cards), no sub-nav:
 | Transaction | Row click / + Add | Merchant, date, native amount, category, account, notes, similar, transfer toggle, **Assign to Fund** (any Transaction on a Fund host; shows "In {Fund}" once assigned); or add form |
 | Account | Account row / + Add (manual) | History sparkline, recent tx, in cash plan / in debt plan toggles; credit: Card terms, Statement, Statement periods; loan: Loan terms; savings: APY, Funds + Unassigned; or manual account fields including currency |
 | Connect a Brazilian bank | + Add account | Pluggy Passport steps, credentials, Item ID, bank name, accounts found with Add / Skip |
+| Update {bank} | **Update connection** on an account | New Item ID, and which account is which when unclear |
+| Pluggy credentials | **Replace Pluggy credentials** on an account | Client ID, Client Secret |
 | Loan payoff | Debt tab loan / account drawer **View payoff** | Payment, total interest, payoff date, extra-payment scenarios, balance chart, amortization by year |
 | Budget category | Budget row | Planned amount for category+month |
 | Recurring | Row / + Add | Amount, cadence, next date, mark paid, skip |

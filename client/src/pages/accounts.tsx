@@ -9,6 +9,7 @@ import { DisconnectAccountDialog } from "@/components/accounts/disconnect-accoun
 import { NetWorthHero } from "@/components/accounts/net-worth-hero";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AccountDrawer } from "@/components/drawers/account-drawer";
+import { BankFixDrawer } from "@/components/drawers/bank-fix-drawer";
 import { ConnectBankDrawer } from "@/components/drawers/connect-bank-drawer";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ export function AccountsPage() {
 	const refreshAccounts = useRefreshAccounts();
 	const [chooser, setChooser] = useState(false);
 	const [isConnectingBank, setConnectingBank] = useState(false);
+	const [bankToFix, setBankToFix] = useState<BankAccount | null>(null);
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [pendingDelete, setPendingDelete] = useState<BankAccount | null>(null);
 	const [pendingDisconnect, setPendingDisconnect] = useState<BankAccount | null>(null);
@@ -178,10 +180,12 @@ export function AccountsPage() {
 						groups={netWorth.data?.groups ?? []}
 						baseCurrency={netWorth.data?.baseCurrency ?? "USD"}
 						onOpen={(account) => setDrawer(account)}
+						onFixBank={setBankToFix}
 					/>
 				</div>
 			</AccountsState>
 			{isConnectingBank ? <ConnectBankDrawer onClose={() => setConnectingBank(false)} /> : null}
+			{bankToFix ? <BankFixDrawer account={bankToFix} onClose={() => setBankToFix(null)} /> : null}
 			{drawer !== "closed" ? (
 				<AccountDrawer
 					key={drawer === "create" ? "create" : drawer.id}
@@ -225,6 +229,10 @@ export function AccountsPage() {
 									setDrawer("closed");
 								}
 					}
+					onFixBank={(account) => {
+						setDrawer("closed");
+						setBankToFix(account);
+					}}
 					onReconnected={() => {
 						void invalidateLedger(queryClient);
 						setDrawer("closed");

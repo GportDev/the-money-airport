@@ -12,6 +12,7 @@ import { FxService } from "../fx/fx.service";
 import type { Quote, RateSeries } from "../fx/rate-series";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
 import { liabilityDetails } from "../liabilities/liability-details";
+import { connectionHealth } from "../pluggy/connection-health";
 import { type AccountPatchInput, accountPatch } from "./account-patch";
 import {
 	type BankAccountDto,
@@ -91,6 +92,8 @@ export class AccountsService {
 						quotes.get(row.account.isoCurrencyCode) ?? null,
 					),
 					pluggyConnection: row.pluggy ? connectionDto(row.pluggy) : null,
+					// Pluggy reads a bank about once a day, so asking it again brings nothing newer.
+					lastSyncedAt: isoOf(row.pluggy ? row.pluggy.bankReadAt : row.account.lastSyncedAt),
 				},
 			),
 		);
@@ -341,7 +344,10 @@ function toDto(
 	errorCode: string | null,
 	sparkline: { date: string; value: number }[],
 	funds: { goalId: string; name: string; balance: number }[],
-	details: Pick<BankAccountDto, "card" | "loan" | "baseValue" | "pluggyConnection">,
+	details: Pick<
+		BankAccountDto,
+		"card" | "loan" | "baseValue" | "pluggyConnection" | "lastSyncedAt"
+	>,
 ): BankAccountDto {
 	return {
 		id: account.id,
@@ -357,7 +363,7 @@ function toDto(
 		isAsset: account.isAsset,
 		institutionName,
 		institutionLogo,
-		lastSyncedAt: account.lastSyncedAt?.toISOString() ?? null,
+		lastSyncedAt: details.lastSyncedAt,
 		source: account.source as BankAccountDto["source"],
 		isoCurrencyCode: account.isoCurrencyCode,
 		isHidden: account.isHidden,
@@ -378,8 +384,12 @@ function toDto(
 	};
 }
 
-function connectionDto({ id, status }: typeof pluggyConnection.$inferSelect) {
-	return { id, status };
+function isoOf(date: Date | null) {
+	return date?.toISOString() ?? null;
+}
+
+function connectionDto(connection: typeof pluggyConnection.$inferSelect) {
+	return { id: connection.id, status: connection.status, ...connectionHealth(connection) };
 }
 
 function groupedTotals(totals: Map<string, number>) {

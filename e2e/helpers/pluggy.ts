@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import { runSql } from "./db";
 import { fakePath, writeFake } from "./fakes";
 import { daysAgo } from "./snapshots";
 
@@ -43,7 +44,15 @@ export class PluggyApp {
 	addBank(accounts: RawAccount[], item: Record<string, unknown> = {}) {
 		const id = randomUUID();
 		this.state.items[id] = {
-			item: { id, status: "UPDATED", error: null, connector: { name: "MeuPluggy" }, ...item },
+			item: {
+				id,
+				status: "UPDATED",
+				error: null,
+				connector: { name: "MeuPluggy" },
+				lastUpdatedAt: new Date().toISOString(),
+				consentExpiresAt: "9999-12-31T00:00:00.000Z",
+				...item,
+			},
 			accounts,
 			transactions: {},
 			bills: {},
@@ -75,6 +84,30 @@ export class PluggyApp {
 		);
 		if (!bank) throw new Error("No such fake account");
 		return bank;
+	}
+
+	/** Gives a bank the new Item ID and new account and Transaction ids a renewal brings. */
+	renewBank(itemId: string) {
+		const old = this.bank(itemId);
+		const newId = randomUUID();
+		const accountIds = new Map(old.accounts.map((account) => [account.id, randomUUID()]));
+		const idOf = (accountId: string) => accountIds.get(accountId) ?? accountId;
+		this.state.items[newId] = {
+			item: { ...old.item, id: newId, status: "UPDATED", error: null, consentExpiresAt: null },
+			accounts: old.accounts.map((account) => ({ ...account, id: idOf(account.id) })),
+			transactions: Object.fromEntries(
+				Object.entries(old.transactions).map(([accountId, rows]) => [
+					idOf(accountId),
+					rows.map((row) => ({ ...row, id: randomUUID() })),
+				]),
+			),
+			bills: Object.fromEntries(
+				Object.entries(old.bills).map(([accountId, bills]) => [idOf(accountId), bills]),
+			),
+		};
+		delete this.state.items[itemId];
+		this.save();
+		return newId;
 	}
 
 	change(edit: (state: FakeClient) => void) {
@@ -208,4 +241,12 @@ export async function connectBank(page: Page, app: PluggyApp, itemId: string, ba
 export async function refreshPluggy(page: Page) {
 	const res = await page.request.post(`${API}/pluggy/sync-all`);
 	expect(res.status()).toBe(200);
+}
+
+/** Makes the app's last look at a connection `hours` old. */
+export function ageCheck(connectionId: string, hours: number) {
+	if (!/^[0-9a-f-]{36}$/.test(connectionId)) throw new Error("Bad connection id");
+	runSql(
+		`update pluggy_connection set checked_at = now() - interval '${Math.trunc(hours)} hours' where id = '${connectionId}'`,
+	);
 }

@@ -12,6 +12,19 @@ const REFUSED_CREDENTIALS = new Set([
 	"CLIENT_DISABLED",
 ]);
 
+/** Error codes and Item states that only the User can clear, in Pluggy Passport. */
+const LOST_ACCESS = new Set([
+	"LOGIN_ERROR",
+	"INVALID_CREDENTIALS",
+	"USER_AUTHORIZATION_EXPIRED",
+	"USER_AUTHORIZATION_REVOKED",
+	"USER_AUTHORIZATION_NOT_GRANTED",
+	"USER_NOT_SUPPORTED",
+	"WAITING_USER_INPUT",
+	"WAITING_USER_ACTION",
+	"ITEM_NOT_FOUND",
+]);
+
 /** Carries Pluggy's error code and nothing else, so it is safe to log. */
 export class PluggyError extends Error {
 	constructor(readonly code: string) {
@@ -25,6 +38,10 @@ export function pluggyErrorCode(error: unknown) {
 
 export function isRefusedCredentials(code: string) {
 	return REFUSED_CREDENTIALS.has(code);
+}
+
+export function isAccessLost(code: string) {
+	return LOST_ACCESS.has(code);
 }
 
 /** What the User reads when an action on Pluggy fails; other errors pass through. */

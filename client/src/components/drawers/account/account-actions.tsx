@@ -10,6 +10,7 @@ export type AccountActionHandlers = {
 	onDelete?: () => void;
 	onDisconnect?: () => void;
 	onReconnected?: () => void;
+	onFixBank?: (account: BankAccount) => void;
 };
 
 type Props = AccountActionHandlers & { account: BankAccount };

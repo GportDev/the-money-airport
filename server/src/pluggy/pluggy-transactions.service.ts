@@ -36,8 +36,16 @@ export class PluggyTransactionsService {
 	) {}
 
 	/** An account that fails keeps what it had, does not stop the others, and is thrown last. */
-	async sync(session: PluggySession, connection: { id: string; userId: string }) {
-		const accounts = await this.accountsOf(connection);
+	async sync(
+		session: PluggySession,
+		connection: { id: string; userId: string },
+		returned: { id: string }[],
+	) {
+		// An account the bank no longer lists keeps its history: an empty read would remove it.
+		const returnedIds = new Set(returned.map((row) => row.id));
+		const accounts = (await this.accountsOf(connection)).filter((account) =>
+			returnedIds.has(account.pluggyAccountId),
+		);
 		const failures: unknown[] = [];
 		for (const account of accounts) {
 			try {

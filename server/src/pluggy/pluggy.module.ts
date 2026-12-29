@@ -12,6 +12,7 @@ import { PluggyCardBillsService } from "./pluggy-card-bills.service";
 import { PluggyClient } from "./pluggy-client";
 import { PluggyConnectionsService } from "./pluggy-connections.service";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
+import { PluggyRenewalService } from "./pluggy-renewal.service";
 import { PluggySyncService } from "./pluggy-sync.service";
 import { PluggyTransactionsService } from "./pluggy-transactions.service";
 import { PLUGGY_TRANSPORT } from "./pluggy-transport.port";
@@ -35,6 +36,7 @@ import { RealPluggy } from "./real-pluggy";
 		PluggyCardBillsService,
 		PluggyTransactionsService,
 		PluggySyncService,
+		PluggyRenewalService,
 		PluggyConnectionsService,
 	],
 })

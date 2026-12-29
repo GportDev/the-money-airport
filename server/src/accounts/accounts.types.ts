@@ -1,5 +1,6 @@
 import type { BaseValue } from "../fx/base-value";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
+import type { ConnectionProblem } from "../pluggy/connection-health";
 
 export const DISPLAY_GROUPS = ["cash", "credit", "investment", "loan", "vehicle", "other"] as const;
 
@@ -63,7 +64,14 @@ export type BankAccountDto = {
 	plaidItemStatus: string | null;
 	errorCode: string | null;
 	/** Set on an account linked through Pluggy. */
-	pluggyConnection: { id: string; status: string } | null;
+	pluggyConnection: {
+		id: string;
+		status: string;
+		/** What stops the bank from updating; null when nothing does. */
+		problem: ConnectionProblem | null;
+		/** The day the bank's authorization ends, set from 30 days before it. */
+		accessEndsOn: string | null;
+	} | null;
 	sparkline: { date: string; value: number }[];
 };
 

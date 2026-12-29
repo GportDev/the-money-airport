@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { AccountFunds } from "@/components/accounts/account-funds";
 import { AccountTransactions } from "@/components/accounts/account-transactions";
+import { BankNoticeLine } from "@/components/accounts/bank-notice-line";
 import { CreditSection } from "@/components/accounts/credit-section";
 import { LoanSection } from "@/components/accounts/loan-section";
 import { Sparkline } from "@/components/accounts/sparkline";
@@ -67,6 +68,9 @@ export function AccountEdit({ account, range, onSave, ...handlers }: Props) {
 					{account.mask ? ` · …${account.mask}` : ""}
 				</SheetDescription>
 			</SheetHeader>
+			{handlers.onFixBank ? (
+				<BankNoticeLine account={account} onFix={handlers.onFixBank} className="px-4" />
+			) : null}
 			{account.sparkline.length > 1 ? (
 				<div className="px-4 text-muted-foreground">
 					<Sparkline points={account.sparkline} width={240} height={48} />

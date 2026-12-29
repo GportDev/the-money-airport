@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
@@ -7,6 +7,7 @@ import type { FoundAccounts, PluggyCredentials, PluggyStatusDto } from "./pluggy
 import { readAccounts } from "./pluggy-account-snapshot";
 import { PluggyAccountsService } from "./pluggy-accounts.service";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
+import { pluggyErrorCode } from "./pluggy-error";
 import { PluggySyncService } from "./pluggy-sync.service";
 
 type FindInput = { itemId: string; credentials?: PluggyCredentials };
@@ -15,6 +16,8 @@ type ConnectInput = FindInput & { bankName: string; accountIds: string[] };
 /** Connects a bank, one Item ID at a time, and turns connections off and on. */
 @Injectable()
 export class PluggyConnectionsService {
+	private readonly logger = new Logger(PluggyConnectionsService.name);
+
 	constructor(
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly credentials: PluggyCredentialsService,
@@ -65,8 +68,17 @@ export class PluggyConnectionsService {
 		const connection = await this.save(userId, input);
 		await this.accounts.add(userId, connection.id, chosen);
 		// The accounts stay when this first read fails; the next refresh tries again.
-		await this.sync.tryRefresh(session, connection);
+		await this.sync.refreshNow(session, connection).catch((error: unknown) => {
+			this.logger.warn(`First Pluggy read failed: ${pluggyErrorCode(error)}`);
+		});
 		return { id: connection.id, bankName: connection.institutionName, accounts: chosen.length };
+	}
+
+	/** Saves new credentials once Pluggy accepts them, then tries the banks the old ones stopped. */
+	async replaceCredentials(userId: string, credentials: PluggyCredentials) {
+		await this.credentials.replace(userId, credentials);
+		await this.sync.retryRefused(userId);
+		return { success: true };
 	}
 
 	async disconnect(userId: string, id: string) {
@@ -96,7 +108,14 @@ export class PluggyConnectionsService {
 	private save(userId: string, { itemId, bankName, credentials }: ConnectInput) {
 		return this.db.transaction(async (tx) => {
 			if (credentials) await this.credentials.save(tx, userId, credentials);
-			const values = { institutionName: bankName, status: "active", updatedAt: new Date() };
+			const now = new Date();
+			const values = {
+				institutionName: bankName,
+				status: "active",
+				// Keeps the check on open away while the first read runs.
+				checkedAt: now,
+				updatedAt: now,
+			};
 			const [row] = await tx
 				.insert(pluggyConnection)
 				.values({ ...values, userId, pluggyItemId: itemId })

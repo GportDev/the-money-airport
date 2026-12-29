@@ -38,33 +38,44 @@ export function changesOf(input: {
 		...input.incoming.map((row) => row.providerId),
 		...input.skippedIds,
 	]);
-	const missing = new Map(
-		input.stored
-			.filter((row) => !returnedIds.has(row.pluggyTransactionId))
-			.map((row) => [row.pluggyTransactionId, row]),
-	);
-	const incoming = input.incoming.map((row): IncomingTransaction => {
-		if (storedIds.has(row.providerId)) return { ...row, replacesId: null };
-		const same = sameTransaction(row, [...missing.values()]);
-		if (same) missing.delete(same.pluggyTransactionId);
-		return { ...row, replacesId: same?.pluggyTransactionId ?? null };
-	});
+	const missing = input.stored.filter((row) => !returnedIds.has(row.pluggyTransactionId));
+	const unknown = input.incoming.filter((row) => !storedIds.has(row.providerId));
+	const replaced = sameTransactions(unknown, missing);
+	const replacedIds = new Set(replaced.values());
 	const recentFrom = shiftDays(input.today, -RECENT_DAYS);
-	const removedIds = [...missing.values()]
-		.filter((row) => row.date >= recentFrom)
-		.map((row) => row.pluggyTransactionId);
-	return { incoming, removedIds };
+	return {
+		incoming: input.incoming.map(
+			(row): IncomingTransaction => ({ ...row, replacesId: replaced.get(row.providerId) ?? null }),
+		),
+		removedIds: missing
+			.filter((row) => row.date >= recentFrom && !replacedIds.has(row.pluggyTransactionId))
+			.map((row) => row.pluggyTransactionId),
+	};
 }
 
-function sameTransaction(row: Incoming, missing: StoredTransaction[]) {
-	const [closest] = missing
-		.filter(
-			(old) => old.amount === row.amount && dayGap(old.date, row.date) <= SAME_TRANSACTION_DAYS,
-		)
-		.sort(
-			(a, b) =>
-				Number(a.name !== row.name) - Number(b.name !== row.name) ||
-				dayGap(a.date, row.date) - dayGap(b.date, row.date),
-		);
-	return closest ?? null;
+/**
+ * New id to old id. The closest dates pair first over the whole read, then equal names, so that
+ * a renewed connection, where every id is new, never swaps two purchases of the same amount.
+ */
+function sameTransactions(unknown: Incoming[], missing: StoredTransaction[]) {
+	const pairs = unknown.flatMap((row) =>
+		missing
+			.filter((old) => old.amount === row.amount)
+			.map((old) => ({
+				newId: row.providerId,
+				oldId: old.pluggyTransactionId,
+				gap: dayGap(old.date, row.date),
+				isRenamed: old.name !== row.name,
+			}))
+			.filter((pair) => pair.gap <= SAME_TRANSACTION_DAYS),
+	);
+	pairs.sort((a, b) => a.gap - b.gap || Number(a.isRenamed) - Number(b.isRenamed));
+	const replaced = new Map<string, string>();
+	const used = new Set<string>();
+	for (const { newId, oldId } of pairs) {
+		if (replaced.has(newId) || used.has(oldId)) continue;
+		replaced.set(newId, oldId);
+		used.add(oldId);
+	}
+	return replaced;
 }
