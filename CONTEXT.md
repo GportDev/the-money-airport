@@ -51,14 +51,14 @@ The BankAccounts the plan pays bills from and receives income into. Defaults to 
 _Avoid_: checking balance as a fixed single account, Cash group (when you mean the plan's cash)
 
 **Card terms**:
-The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it; the User can enter or override them. A User override wins over Plaid on later syncs.
+The repayment facts of a credit BankAccount: credit limit, APR, statement close day, payment due day, and Payment rule. Plaid Liabilities fills them when the institution supports it, and Pluggy's bills fill the close and due days (never the APR); the User can enter or override them. A User override wins over the bank on later syncs.
 _Avoid_: card settings, card config
 
 **Installment plan**:
 A card purchase the bank bills over N monthly Statements ("Deck 5/24"): a count, the Statement month of the first installment, and the amount per installment (purchase ÷ N unless the User enters one; the last absorbs rounding). Each future projected Statement bills that month's installment, so the card payment includes it. Budget, Spending, and Reports still count the full purchase on its date, and the card balance stays the full amount owed. A real Statement's balance wins for its own month.
 
 **Parcela**:
-One part of a purchase that a Brazilian bank bills as its own Transaction, numbered "3/10". It counts for its own amount in the month the bank posts it, and one dated in the future is not a Transaction yet. It differs from an Installment plan, which counts the full purchase on its date, so a parcela can't have a plan.
+One part of a purchase that a Brazilian bank bills as its own Transaction, numbered "3/10". It counts for its own amount in the month the bank posts it, and one dated in the future is not a Transaction yet. It differs from an Installment plan, which counts the full purchase on its date, so a parcela can't have a plan. The Forecast expects the parcelas still to come, one on each future Statement, from the newest one the bank posted, and leaves them out of the next Statement's balance. A purchase with no parcela in the newest billing period was paid off early, so nothing more is expected.
 _Avoid_: installment (for a parcela), plan
 
 **Remittance cost**:
@@ -71,7 +71,7 @@ How many days (0–10) before a card's due date the User pays it. User-set, defa
 The day a card's scheduled payment leaves Operating cash in the plan: the due date with Pay ahead 0; otherwise Pay ahead days before it, moved back to Friday when that lands on a weekend, and never on or before the Statement's close.
 
 **Statement**:
-One closed billing period of a credit BankAccount: period start/end, statement balance, minimum payment, due date. From Plaid Liabilities, entered by the User, or read by a Statement import. Charges after the last close are the **current period spend** (unbilled).
+One closed billing period of a credit BankAccount: period start/end, statement balance, minimum payment, due date. From Plaid Liabilities, from Pluggy's closed bills, entered by the User, or read by a Statement import. One the User entered wins over the bank's for the same close. Charges after the last close are the **current period spend** (unbilled).
 _Avoid_: invoice, bill (for a card), month (when you mean the statement period)
 
 **Statement import**:

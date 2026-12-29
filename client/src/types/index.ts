@@ -615,7 +615,7 @@ export type CardStatement = {
 	statementBalance: number;
 	minimumPayment: number | null;
 	dueDate: string | null;
-	source: "plaid" | "manual" | "import";
+	source: "plaid" | "pluggy" | "manual" | "import";
 };
 
 export type StatementLine = { fitId: string; date: string; amount: number; name: string };

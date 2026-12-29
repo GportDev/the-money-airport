@@ -5,6 +5,7 @@ export function invalidateLedger(client: QueryClient) {
 	return Promise.all([
 		client.invalidateQueries({ queryKey: ["accounts"] }),
 		client.invalidateQueries({ queryKey: ["credit-cards"] }),
+		client.invalidateQueries({ queryKey: ["installments"] }),
 		client.invalidateQueries({ queryKey: ["transactions"] }),
 		client.invalidateQueries({ queryKey: ["dashboard"] }),
 		client.invalidateQueries({ queryKey: ["budgets"] }),

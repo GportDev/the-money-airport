@@ -10,6 +10,7 @@ type FakeItem = {
 	accounts: Raw[];
 	/** By account id. */
 	transactions?: Record<string, { date: string }[]>;
+	bills?: Record<string, Raw[]>;
 };
 
 type FakeClient = {
@@ -83,6 +84,12 @@ function answer(client: FakeClient, url: URL): unknown {
 	}
 	if (resource === "accounts") {
 		return { results: client.items[url.searchParams.get("itemId") ?? ""]?.accounts ?? [] };
+	}
+	if (resource === "bills") {
+		const accountId = url.searchParams.get("accountId") ?? "";
+		return {
+			results: Object.values(client.items).flatMap((bank) => bank.bills?.[accountId] ?? []),
+		};
 	}
 	if (url.pathname === "/v2/transactions") return transactionsPage(client, url.searchParams);
 	throw new PluggyError("HTTP_404");

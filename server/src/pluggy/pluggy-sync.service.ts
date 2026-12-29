@@ -5,6 +5,7 @@ import { DATABASE } from "../db/db.module";
 import { pluggyConnection } from "../db/schema/pluggy-connection";
 import { readAccounts } from "./pluggy-account-snapshot";
 import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyCardBillsService } from "./pluggy-card-bills.service";
 import type { PluggySession } from "./pluggy-client";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
 import { pluggyErrorCode } from "./pluggy-error";
@@ -20,6 +21,7 @@ export class PluggySyncService {
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly credentials: PluggyCredentialsService,
 		private readonly accounts: PluggyAccountsService,
+		private readonly bills: PluggyCardBillsService,
 		private readonly transactions: PluggyTransactionsService,
 	) {}
 
@@ -51,8 +53,13 @@ export class PluggySyncService {
 	async refresh(session: PluggySession, connection: Connection) {
 		try {
 			const item = await session.item(connection.pluggyItemId);
-			const { available } = readAccounts(await session.accounts(connection.pluggyItemId));
-			await this.accounts.refresh(connection.userId, connection.id, available);
+			const accounts = await session.accounts(connection.pluggyItemId);
+			await this.accounts.refresh(
+				connection.userId,
+				connection.id,
+				readAccounts(accounts).available,
+			);
+			await this.bills.sync(session, connection, accounts);
 			await this.transactions.sync(session, connection);
 			await this.saveOutcome(connection, item.error?.code ?? null);
 		} catch (error) {

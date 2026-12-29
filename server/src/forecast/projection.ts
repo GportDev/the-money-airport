@@ -1,6 +1,7 @@
 import { monthlyInterest } from "../debt/amortization";
 import { cardPayment, type PaymentRule, projectedMinimum } from "../debt/card-payment";
 import { payDateFor } from "../debt/pay-date";
+import { closeDayOf, dueDayOf } from "./close-day";
 import { addDays, isMonthEnd, lastDayOf, monthsBetween } from "./dates";
 import { type Installments, installmentNumber } from "./installments";
 
@@ -180,9 +181,6 @@ const KIND_BY_SECTION: Record<SectionType, PlanItemKind> = {
 /** Deposits with no target account still count toward the savings total. */
 const UNTRACKED_SAVINGS = "untracked";
 
-/** When only the due day is known, the Statement is assumed to close this many days before. */
-const GRACE_PERIOD_DAYS = 25;
-
 /**
  * Expands Plan amounts into dated items after `today`. A row lands on its day of month, clamped
  * to the month's last day; with no day, revenue lands on the 1st and everything else on the last.
@@ -290,11 +288,8 @@ function initialState(input: ProjectionInput): State {
 
 function initialCard(card: CardInput, today: string): CardState {
 	const latest = card.latestStatement ?? null;
-	const dueDay = card.dueDay ?? (latest?.dueDate ? Number(latest.dueDate.slice(8, 10)) : null);
-	const closeDay =
-		card.closeDay ??
-		(latest ? Number(latest.periodEnd.slice(8, 10)) : null) ??
-		(dueDay ? Number(addDays(dayIn("2000-01", dueDay), -GRACE_PERIOD_DAYS).slice(8, 10)) : null);
+	const dueDay = dueDayOf(card);
+	const closeDay = closeDayOf(card);
 	const isLatestDue = latest?.dueDate && latest.dueDate > today;
 	return {
 		input: card,

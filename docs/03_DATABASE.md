@@ -164,7 +164,7 @@ Individual accounts — linked through Plaid or Pluggy, or manual (vehicles, pro
 
 ### `card_statement`
 
-One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_statement_balance`, `minimum_payment_amount`, `next_payment_due_date`, `last_statement_issue_date`), entered by the User, or read by a Statement import.
+One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_statement_balance`, `minimum_payment_amount`, `next_payment_due_date`, `last_statement_issue_date`), from Pluggy's closed bills (`totalAmount`, `minimumPaymentAmount`, `dueDate`, `billClosingDate`; without a closing date, the card's `statement_close_day`), entered by the User, or read by a Statement import. A sync only changes rows of its own `source`.
 
 | Column | Type | Constraints |
 |--------|------|------------|
@@ -176,7 +176,7 @@ One closed Statement of a credit BankAccount. From Plaid Liabilities (`last_stat
 | `statement_balance` | `integer` | Native cents, NOT NULL |
 | `minimum_payment` | `integer` | Native cents, nullable |
 | `due_date` | `date` | nullable |
-| `source` | `text` | `plaid` \| `manual` \| `import`, NOT NULL |
+| `source` | `text` | `plaid` \| `pluggy` \| `manual` \| `import`, NOT NULL |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 

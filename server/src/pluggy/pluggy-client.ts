@@ -2,8 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { PluggyCredentials } from "./pluggy.types";
 import {
 	accountsAnswer,
+	billsAnswer,
 	itemAnswer,
 	type PluggyAccount,
+	type PluggyBill,
 	type PluggyItem,
 	type PluggyTransaction,
 	type PluggyTransactionsPage,
@@ -29,6 +31,12 @@ export class PluggySession {
 	async accounts(itemId: string): Promise<PluggyAccount[]> {
 		const query = new URLSearchParams({ itemId });
 		return parseAnswer(accountsAnswer, await this.get(`/accounts?${query}`)).results;
+	}
+
+	/** A card's closed bills. */
+	async bills(accountId: string): Promise<PluggyBill[]> {
+		const query = new URLSearchParams({ accountId });
+		return parseAnswer(billsAnswer, await this.get(`/bills?${query}`)).results;
 	}
 
 	/** Every page, or an error: a caller never sees half an account. */

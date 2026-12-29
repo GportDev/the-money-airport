@@ -26,6 +26,7 @@ const account = z.object({
 		.object({
 			creditLimit: z.number().nullish(),
 			availableCreditLimit: z.number().nullish(),
+			balanceDueDate: z.string().nullish(),
 		})
 		.nullish(),
 });
@@ -60,8 +61,18 @@ export const transactionsAnswer = z.object({
 	next: z.string().nullish(),
 });
 
+const bill = z.object({
+	dueDate: z.string(),
+	billClosingDate: z.string().nullish(),
+	totalAmount: z.number(),
+	minimumPaymentAmount: z.number().nullish(),
+});
+
+export const billsAnswer = z.object({ results: z.array(bill) });
+
 export type PluggyItem = z.infer<typeof itemAnswer>;
 export type PluggyAccount = z.infer<typeof account>;
+export type PluggyBill = z.infer<typeof bill>;
 export type PluggyTransaction = z.infer<typeof pluggyTransaction>;
 export type PluggyTransactionsPage = z.infer<typeof transactionsAnswer>;
 

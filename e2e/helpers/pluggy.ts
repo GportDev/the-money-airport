@@ -14,6 +14,7 @@ type FakeItem = {
 	item: Record<string, unknown>;
 	accounts: RawAccount[];
 	transactions: Record<string, RawTransaction[]>;
+	bills: Record<string, Record<string, unknown>[]>;
 };
 
 type FakeClient = {
@@ -45,6 +46,7 @@ export class PluggyApp {
 			item: { id, status: "UPDATED", error: null, connector: { name: "MeuPluggy" }, ...item },
 			accounts,
 			transactions: {},
+			bills: {},
 		};
 		this.save();
 		return id;
@@ -58,12 +60,21 @@ export class PluggyApp {
 
 	/** Replaces what the bank returns for one account. */
 	setTransactions(accountId: string, rows: RawTransaction[]) {
+		this.bankOf(accountId).transactions[accountId] = rows;
+		this.save();
+	}
+
+	setBills(accountId: string, bills: Record<string, unknown>[]) {
+		this.bankOf(accountId).bills[accountId] = bills;
+		this.save();
+	}
+
+	private bankOf(accountId: string) {
 		const bank = Object.values(this.state.items).find((entry) =>
 			entry.accounts.some((account) => account.id === accountId),
 		);
 		if (!bank) throw new Error("No such fake account");
-		bank.transactions[accountId] = rows;
-		this.save();
+		return bank;
 	}
 
 	change(edit: (state: FakeClient) => void) {
@@ -152,6 +163,27 @@ export function pixSent(fields: Record<string, unknown> = {}): RawTransaction {
 		paymentData: { receiver: { documentNumber: { value: OWNER_CPF } } },
 		...fields,
 	});
+}
+
+/** A closed R$1,850.00 bill with a R$277.50 minimum, in Pluggy's shape. */
+export function cardBill(fields: {
+	dueDate: string;
+	billClosingDate: string | null;
+	totalAmount?: number;
+}) {
+	const day = (date: string | null) => (date ? `${date}T00:00:00.000Z` : null);
+	return {
+		id: randomUUID(),
+		totalAmount: 1850,
+		totalAmountCurrencyCode: "BRL",
+		minimumPaymentAmount: 277.5,
+		allowsInstallments: true,
+		financeCharges: [],
+		payments: [],
+		...fields,
+		dueDate: day(fields.dueDate),
+		billClosingDate: day(fields.billClosingDate),
+	};
 }
 
 /** Noon in Brasília, `days` ago. */

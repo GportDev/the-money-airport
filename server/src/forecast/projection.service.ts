@@ -13,6 +13,9 @@ import { type DebtStrategy, debtOrder } from "../debt/debt-order";
 import { FxService } from "../fx/fx.service";
 import { installmentPlans } from "../installments/installment-plans";
 import { scheduleOf } from "../installments/installment-schedule";
+import { comingParcelas, type OpenParcela } from "../installments/parcela-schedule";
+import { cardParcelas } from "../installments/parcelas";
+import { statementCycle } from "../installments/statement-cycle";
 import {
 	latestStatement,
 	loanTermsDto,
@@ -216,6 +219,7 @@ export class ProjectionService {
 				inDebtPlan: account.inDebtPlan,
 				installments: cardInstallments(
 					plans.filter((row) => row.plan.bankAccountId === account.id),
+					await cardParcelas(this.db, userId, account.id, await statementCycle(this.db, account)),
 					latest?.periodEnd ?? null,
 					rate,
 				),
@@ -405,23 +409,23 @@ function orderOf(liabilities: PlanLiability[], strategy: DebtStrategy) {
 }
 
 /**
- * Each future Statement's share of the card's installment purchases, in Base. Purchases after the
- * latest close sit in the current period spend at their full amount until the next close.
+ * Each future Statement's share of the card's installment purchases, in Base. Purchases with a plan
+ * made after the latest close sit in the current period spend at their full amount until the next
+ * close; a parcela the bank posted counts there on its own, so only the coming ones are added.
  */
 function cardInstallments(
 	plans: Awaited<ReturnType<typeof installmentPlans>>,
+	parcelas: OpenParcela[],
 	latestClose: string | null,
 	rate: number,
 ): CardInstallments | undefined {
-	if (plans.length === 0) return undefined;
+	if (plans.length === 0 && parcelas.length === 0) return undefined;
 	const toBase = (cents: number) => Math.round(cents * rate);
 	return {
-		schedule: plans.flatMap(({ plan, tx }) =>
-			scheduleOf({ ...plan, total: Math.abs(tx.amount) }).map((entry) => ({
-				month: entry.month,
-				amount: toBase(entry.amount),
-			})),
-		),
+		schedule: [
+			...plans.flatMap(({ plan, tx }) => scheduleOf({ ...plan, total: Math.abs(tx.amount) })),
+			...parcelas.flatMap(comingParcelas),
+		].map((entry) => ({ month: entry.month, amount: toBase(entry.amount) })),
 		totalInOpenPeriod: latestClose
 			? plans
 					.filter(({ tx }) => tx.date > latestClose)

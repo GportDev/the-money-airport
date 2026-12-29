@@ -3,10 +3,12 @@ import { ConfigService } from "@nestjs/config";
 import { AccountsModule } from "../accounts/accounts.module";
 import { BankSyncModule } from "../bank-sync/bank-sync.module";
 import { FxModule } from "../fx/fx.module";
+import { LiabilitiesModule } from "../liabilities/liabilities.module";
 import { TransactionsModule } from "../transactions/transactions.module";
 import { FakePluggy } from "./fake-pluggy";
 import { PluggyController } from "./pluggy.controller";
 import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyCardBillsService } from "./pluggy-card-bills.service";
 import { PluggyClient } from "./pluggy-client";
 import { PluggyConnectionsService } from "./pluggy-connections.service";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
@@ -16,7 +18,7 @@ import { PLUGGY_TRANSPORT } from "./pluggy-transport.port";
 import { RealPluggy } from "./real-pluggy";
 
 @Module({
-	imports: [AccountsModule, BankSyncModule, FxModule, TransactionsModule],
+	imports: [AccountsModule, BankSyncModule, FxModule, LiabilitiesModule, TransactionsModule],
 	controllers: [PluggyController],
 	providers: [
 		{
@@ -30,6 +32,7 @@ import { RealPluggy } from "./real-pluggy";
 		PluggyClient,
 		PluggyCredentialsService,
 		PluggyAccountsService,
+		PluggyCardBillsService,
 		PluggyTransactionsService,
 		PluggySyncService,
 		PluggyConnectionsService,

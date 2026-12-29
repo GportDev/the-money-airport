@@ -166,6 +166,10 @@ Refresh ("Refresh all" calls Plaid and Pluggy side by side):
 2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
    connection's error code and does not stop the next bank.
 
+3. Each card's closed bills become Statements and Card terms (`PluggyCardBillsService`), through the
+   same writes as Plaid Liabilities. A failure here is logged and the rest goes on.
+4. Transactions, below.
+
 Transactions, for each account (`PluggyTransactionsService`):
 1. GET /v2/transactions, following `next` to the last page: all of them the first time, then the
    last 60 days plus 3. A page that fails discards the whole read.

@@ -12,7 +12,14 @@ import type { CardTermField } from "./liabilities.types";
 
 type Account = typeof bankAccount.$inferSelect;
 
-/** Writes Plaid Liabilities onto BankAccounts; fields the User overrode, and manual terms, stay. */
+type StatementValues = {
+	periodEnd: string;
+	statementBalance: number;
+	minimumPayment: number | null;
+	dueDate: string | null;
+};
+
+/** Writes what a bank says about a card or loan; fields the User overrode, and manual terms, stay. */
 @Injectable()
 export class LiabilitiesSyncService {
 	constructor(@Inject(DATABASE) private readonly db: PostgresJsDatabase) {}
@@ -20,7 +27,7 @@ export class LiabilitiesSyncService {
 	async apply(userId: string, liabilities: PlaidLiabilities) {
 		for (const card of liabilities.cards) {
 			const account = await this.accountFor(userId, card.plaidAccountId);
-			if (account) await this.applyCard(userId, account, card);
+			if (account) await this.applyCard(account, card);
 		}
 		for (const loan of liabilities.loans) {
 			const account = await this.accountFor(userId, loan.plaidAccountId);
@@ -28,29 +35,40 @@ export class LiabilitiesSyncService {
 		}
 	}
 
-	private async applyCard(userId: string, account: Account, card: PlaidCardLiability) {
+	private async applyCard(account: Account, card: PlaidCardLiability) {
 		await this.updateTerms(account, {
 			aprBps: card.aprBps,
 			statementCloseDay: dayOf(card.lastStatementIssueDate),
 			paymentDueDay: dayOf(card.nextPaymentDueDate),
 		});
 		if (!card.lastStatementIssueDate || card.lastStatementBalance === null) return;
-		const periodEnd = card.lastStatementIssueDate;
-		const values = {
-			periodStart: await this.periodStart(account.id, periodEnd),
+		await this.saveStatement(account, "plaid", {
+			periodEnd: card.lastStatementIssueDate,
 			statementBalance: card.lastStatementBalance,
 			minimumPayment: card.minimumPayment,
 			dueDate: card.nextPaymentDueDate,
-			source: "plaid",
+		});
+	}
+
+	/** Adds or corrects a Statement; one the User entered for the same close stays. */
+	async saveStatement(
+		account: Account,
+		source: "plaid" | "pluggy",
+		{ periodEnd, ...statement }: StatementValues,
+	) {
+		const values = {
+			...statement,
+			periodStart: await this.periodStart(account.id, periodEnd),
+			source,
 			updatedAt: new Date(),
 		};
 		await this.db
 			.insert(cardStatement)
-			.values({ ...values, userId, bankAccountId: account.id, periodEnd })
+			.values({ ...values, userId: account.userId, bankAccountId: account.id, periodEnd })
 			.onConflictDoUpdate({
 				target: [cardStatement.bankAccountId, cardStatement.periodEnd],
 				set: values,
-				setWhere: eq(cardStatement.source, "plaid"),
+				setWhere: eq(cardStatement.source, source),
 			});
 	}
 
@@ -76,10 +94,7 @@ export class LiabilitiesSyncService {
 	}
 
 	/** Sets each known field the User has not overridden. */
-	private async updateTerms(
-		account: Account,
-		fields: Partial<Record<CardTermField, number | null>>,
-	) {
+	async updateTerms(account: Account, fields: Partial<Record<CardTermField, number | null>>) {
 		const set = Object.fromEntries(
 			Object.entries(fields).filter(
 				([field, value]) => value !== null && !account.overriddenFields.includes(field),
