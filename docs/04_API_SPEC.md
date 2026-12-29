@@ -125,6 +125,7 @@ interface Account {
   type: string;
   mask: string | null;
   currentBalance: number;
+  baseValue: BaseValue | null;     // the balance in Base at the latest rate; null when already in Base
   availableBalance: number | null;
   creditLimit: number | null;      // utilization = current / limit
   isAsset: boolean;
@@ -143,6 +144,15 @@ interface Account {
   loan: LoanTerms | null;     // loan only
   funds: { goalId: string; name: string; balance: number }[]; // host only
   unassigned: number | null;  // host only: balance − sum(funds), native
+}
+
+interface BaseValue {
+  baseCurrency: string;
+  converted: {                     // null when there is no Exchange rate into Base
+    amount: number;                // Base cents
+    rate: number;                  // native units per 1 Base
+    publishedOn: string;           // the day the rate was published
+  } | null;
 }
 
 interface CardSummary {
@@ -474,6 +484,8 @@ There is no `/api/cash-flow` route. The month view of every in and out lives in 
 | POST | `/transactions/:id/link-transfer` | `{ otherId }` | `{ data: TransactionDetail }` | Both sides become `transfer` (tags locked) and point at each other. 400 for the same currency, account, or sign; 404 for another User's Transaction. An expected One-off within 5% and 7 days of either side is marked done |
 
 `TransactionDetail.linkedTransfer: { id, amount, isoCurrencyCode, effectiveRate } | null`; `effectiveRate` is received ÷ sent.
+
+`TransactionDetail.baseValue: BaseValue | null` is the amount at the Exchange rate of the Transaction's date. It is null in Base, and on a linked Transfer, which shows the rate the User got.
 
 ---
 

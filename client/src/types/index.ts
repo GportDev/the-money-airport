@@ -9,6 +9,13 @@ export const DISPLAY_GROUPS = [
 
 export type DisplayGroup = (typeof DISPLAY_GROUPS)[number]["key"];
 
+/** Money in another currency as the Base currency sees it. */
+export type BaseValue = {
+	baseCurrency: string;
+	/** Null when there is no rate into Base; `rate` is native units per 1 Base. */
+	converted: { amount: number; rate: number; publishedOn: string } | null;
+};
+
 export type BankAccount = {
 	id: string;
 	name: string;
@@ -17,6 +24,8 @@ export type BankAccount = {
 	type: string;
 	mask: string | null;
 	currentBalance: number;
+	/** Null when the account already is in the Base currency. */
+	baseValue: BaseValue | null;
 	availableBalance: number | null;
 	creditLimit: number | null;
 	isAsset: boolean;
@@ -151,6 +160,8 @@ export type TransactionListItem = {
 export type TransactionDetail = TransactionListItem & {
 	notes: string | null;
 	plaidPfcPrimary: string | null;
+	/** At the rate of its date; null in Base, and on a linked transfer between currencies. */
+	baseValue: BaseValue | null;
 	fundEntry: { id: string; goalId: string; goalName: string } | null;
 	similar: TransactionListItem[];
 	split: TransactionSplit | null;

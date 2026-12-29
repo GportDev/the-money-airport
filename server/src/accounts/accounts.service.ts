@@ -6,8 +6,9 @@ import { accountBalanceSnapshot } from "../db/schema/account-balance-snapshot";
 import { bankAccount } from "../db/schema/bank-account";
 import { plaidItem } from "../db/schema/plaid-item";
 import { userSettings } from "../db/schema/user-settings";
+import { type BaseValue, baseValueOf } from "../fx/base-value";
 import { FxService } from "../fx/fx.service";
-import type { RateSeries } from "../fx/rate-series";
+import type { Quote, RateSeries } from "../fx/rate-series";
 import { fundsByHost, unassignedOf } from "../goals/fund-balances";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 import { liabilityDetails } from "../liabilities/liability-details";
@@ -57,6 +58,11 @@ export class AccountsService {
 			userId,
 			rows.map((row) => row.account),
 		);
+		const base = await this.baseCurrency(userId);
+		const quotes = await this.latestQuotes(
+			rows.map((row) => row.account.isoCurrencyCode),
+			base,
+		);
 		const byAccount = new Map<string, { date: string; value: number }[]>();
 		for (const snap of snapshots) {
 			const list = byAccount.get(snap.bankAccountId) ?? [];
@@ -76,9 +82,24 @@ export class AccountsService {
 				{
 					card: liabilities.cards.get(row.account.id) ?? null,
 					loan: liabilities.loans.get(row.account.id) ?? null,
+					baseValue: baseValueOf(
+						{ amount: row.account.currentBalance, currency: row.account.isoCurrencyCode },
+						base,
+						quotes.get(row.account.isoCurrencyCode) ?? null,
+					),
 				},
 			),
 		);
+	}
+
+	private async latestQuotes(currencies: string[], base: string) {
+		const day = today();
+		const quotes = new Map<string, Quote | null>();
+		for (const currency of new Set(currencies)) {
+			const series = await this.fx.series(currency, base, { start: day, end: day });
+			quotes.set(currency, series?.on(day) ?? null);
+		}
+		return quotes;
 	}
 
 	async create(
@@ -316,7 +337,7 @@ function toDto(
 	errorCode: string | null,
 	sparkline: { date: string; value: number }[],
 	funds: { goalId: string; name: string; balance: number }[],
-	details: { card: CardSummary | null; loan: LoanTermsDto | null },
+	details: { card: CardSummary | null; loan: LoanTermsDto | null; baseValue: BaseValue | null },
 ): BankAccountDto {
 	return {
 		id: account.id,
@@ -326,6 +347,7 @@ function toDto(
 		type: account.type,
 		mask: account.mask,
 		currentBalance: account.currentBalance,
+		baseValue: details.baseValue,
 		availableBalance: account.availableBalance,
 		creditLimit: account.displayGroup === "credit" ? account.creditLimit : null,
 		isAsset: account.isAsset,

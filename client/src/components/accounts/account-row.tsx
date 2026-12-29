@@ -52,9 +52,14 @@ export function AccountRow({ account, largest, onOpen }: Props) {
 					<ShareBar value={account.currentBalance} max={account.creditLimit} className="w-16" />
 				) : null}
 			</span>
-			<Amount className="text-right">
-				{formatMoney(account.currentBalance, account.isoCurrencyCode)}
-			</Amount>
+			<span className="flex flex-col items-end gap-1">
+				<Amount>{formatMoney(account.currentBalance, account.isoCurrencyCode)}</Amount>
+				{account.baseValue?.converted ? (
+					<Amount className="text-xs text-muted-foreground">
+						≈ {formatMoney(account.baseValue.converted.amount, account.baseValue.baseCurrency)}
+					</Amount>
+				) : null}
+			</span>
 		</button>
 	);
 }

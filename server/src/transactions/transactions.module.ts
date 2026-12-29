@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { CategoriesModule } from "../categories/categories.module";
+import { FxModule } from "../fx/fx.module";
 import { GoalsModule } from "../goals/goals.module";
 import { TransactionIngestService } from "./transaction-ingest.service";
 import { TransactionMerchantsService } from "./transaction-merchants.service";
@@ -12,7 +13,7 @@ import { TransactionsController } from "./transactions.controller";
 import { TransactionsService } from "./transactions.service";
 
 @Module({
-	imports: [CategoriesModule, GoalsModule],
+	imports: [CategoriesModule, FxModule, GoalsModule],
 	controllers: [TransactionsController, TransactionRulesController],
 	providers: [
 		TransactionsService,

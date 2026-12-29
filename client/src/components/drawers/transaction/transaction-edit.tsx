@@ -13,6 +13,7 @@ import { SplitDialog } from "@/components/transactions/split/split-dialog";
 import { TransactionInstallment } from "@/components/transactions/transaction-installment";
 import { TransactionRefund } from "@/components/transactions/transaction-refund";
 import { Amount } from "@/components/ui/amount";
+import { BaseValueLine } from "@/components/ui/base-value-line";
 import { InlineNote } from "@/components/ui/inline-note";
 import { InlineText } from "@/components/ui/inline-text";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -63,6 +64,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 			/>
 			<div className="-mt-2 flex flex-col gap-1 px-4">
 				<TransactionAmount transaction={transaction} onSaved={onSaved} />
+				<BaseValueLine baseValue={transaction.baseValue} currency={transaction.isoCurrencyCode} />
 				<InlineNote
 					aria-label="Notes"
 					value={transaction.notes ?? ""}

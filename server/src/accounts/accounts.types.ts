@@ -1,3 +1,4 @@
+import type { BaseValue } from "../fx/base-value";
 import type { CardSummary, LoanTermsDto } from "../liabilities/liabilities.types";
 
 export const DISPLAY_GROUPS = ["cash", "credit", "investment", "loan", "vehicle", "other"] as const;
@@ -31,6 +32,8 @@ export type BankAccountDto = {
 	type: string;
 	mask: string | null;
 	currentBalance: number;
+	/** The balance in Base at the latest rate; null when it already is in Base. */
+	baseValue: BaseValue | null;
 	availableBalance: number | null;
 	creditLimit: number | null;
 	isAsset: boolean;

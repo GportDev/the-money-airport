@@ -101,7 +101,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Hero: net worth KPI + change + chart. Timeframe dropdown.
 - A currency with no Exchange rate into the Base currency is left out of totals, never counted 1:1. A quiet line under the totals says which: "Left out of totals (no exchange rate into USD): ARS." Budget, Goals, Forecasting, Investments, and Reports show the same line.
 - Collapsible groups by `displayGroup`. Header shows group total and period change.
-- Row: institution logo, name + last 4, type, sparkline, balance (native), last updated. Credit rows include a utilization bar.
+- Row: institution logo, name + last 4, type, sparkline, balance (native), last updated. A balance in another currency has its Base value below it ("≈ $9,116.09"), and the drawer adds the rate and the day it was published ("≈ $9,116.09 · R$5.6691 per $ · Dec 28"), or "No exchange rate into USD." Credit rows include a utilization bar.
 - Click row → account drawer (balance history sparkline, recent transactions). The drawer adds a section by type:
   - **Credit:** limit / available / utilization bar; last Statement card (balance, minimum, due date countdown); current period spend; APR and Projected interest; Payment rule select; **Statement periods** list with `◀ Dec 12 – Jan 11 · due Feb 5 ▶` navigator, period total, date-grouped charges. Card terms edit inline in the drawer form; Plaid-filled fields show a "from bank" hint until overridden. **+ Statement** for manual entry.
   - **Loan:** Loan terms form; base payment, payoff date, total interest; **View payoff** goes to the Debt tab, where the loan card opens the loan payoff drawer (S10 Debt).
@@ -141,7 +141,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Row: merchant logo + name; category icon + label; account logo + name; amount; chevron. Pending badge when `pending`; Split badge on every part of a split; the group's name as a badge when it is in one.
 - Every category picker (feed row, transaction drawer, add form, bulk assign) is searchable: typing narrows the list by name.
 - Spend in default text; income/credits green with `+`.
-- Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**).
+- Click row → **transaction drawer** (category select, **Group** select with **New group…**, notes, similar transactions, **This is a transfer** toggle, **Split**). An amount in another currency has its Base value, the rate, and the rate's day below it.
 - **Split:** **Split transaction** opens rows of Category + amount (starts with the current Category and full amount, plus an empty row). **Add part** adds a row pre-filled with what is left. A status line shows "Left $x", "Over by $x", or "Adds up"; **Save split** stays disabled until every row has a Category and the parts add up to the total. A split shows its parts in the drawer; **Edit split** reopens the editor with **Unsplit**. A split manual Transaction hides name, amount, date, and account until unsplit.
 - Search (300ms debounce). Filters: account multi, category multi, amount, pending. All in URL search params.
 - **Edit multiple:** checkboxes → drawer that sets a category, a group, or both. While selecting, a click anywhere on a row selects it.
@@ -405,7 +405,7 @@ Vertical stacked sections (cards), no sub-nav:
 - **Dashboard** — widget visibility / order (same as Customize). Defaults omit Advice and Weekly Recap.
 - **Budget** — copy-forward toggle (no rollover)
 - **Plan** — Safety buffer, payback day, debt strategy
-- **Currency** — Base currency
+- **Currency** — Base currency, and a line saying where rates come from
 - **Data** — export transactions CSV
 
 ### Behavior
