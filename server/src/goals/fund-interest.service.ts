@@ -1,11 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
 import { goal, goalFundEntry } from "../db/schema/goal";
 import { transaction } from "../db/schema/transaction";
+import type { BankMark } from "../transactions/incoming-transaction";
 
 const INTEREST_PFC = "INCOME_INTEREST_EARNED";
+const INTEREST_MARK: BankMark = "interest";
 
 type InterestTransaction = { id: string; hostId: string; amount: number; date: string };
 
@@ -80,7 +82,10 @@ export class FundInterestService {
 			.where(
 				and(
 					eq(transaction.userId, userId),
-					eq(transaction.plaidPfcDetailed, INTEREST_PFC),
+					or(
+						eq(transaction.plaidPfcDetailed, INTEREST_PFC),
+						eq(transaction.bankMark, INTEREST_MARK),
+					),
 					eq(transaction.pending, false),
 					gt(transaction.amount, 0),
 					inArray(transaction.bankAccountId, hostIds),

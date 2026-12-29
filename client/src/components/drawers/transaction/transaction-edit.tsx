@@ -11,6 +11,7 @@ import { useAssignableFunds } from "@/components/transactions/assign-to-fund";
 import { LinkedTransfer } from "@/components/transactions/linked-transfer";
 import { SplitDialog } from "@/components/transactions/split/split-dialog";
 import { TransactionInstallment } from "@/components/transactions/transaction-installment";
+import { TransactionParcela } from "@/components/transactions/transaction-parcela";
 import { TransactionRefund } from "@/components/transactions/transaction-refund";
 import { Amount } from "@/components/ui/amount";
 import { BaseValueLine } from "@/components/ui/base-value-line";
@@ -73,6 +74,7 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 				/>
 			</div>
 			<TransactionInstallment transaction={transaction} />
+			<TransactionParcela parcela={transaction.parcela} />
 			<LinkedTransfer transaction={transaction} />
 			<TransactionProperties transaction={transaction} onSaved={onSaved} />
 			<TransactionRefund transaction={transaction} onOpen={onOpenSimilar} />
@@ -93,11 +95,12 @@ export function TransactionEdit({ transaction, onDelete, onOpenSimilar, onChange
 	);
 }
 
-/** Only a purchase on a credit card can be paid in installments. */
+/** Only a purchase on a credit card, unless the bank already bills it in parcelas. */
 function useIsCardPurchase(transaction: TransactionDetail) {
 	const accounts = useAccounts();
 	const account = accounts.data?.find((entry) => entry.id === transaction.account?.id);
-	return transaction.amount < 0 && account?.displayGroup === "credit";
+	const isPurchase = transaction.amount < 0 && account?.displayGroup === "credit";
+	return isPurchase && transaction.parcela === null;
 }
 
 /** A transfer between currencies needs an account in another currency to land in. */

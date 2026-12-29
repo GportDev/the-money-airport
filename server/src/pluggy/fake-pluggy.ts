@@ -5,7 +5,12 @@ import type { PluggyTransport } from "./pluggy-transport.port";
 
 type Raw = Record<string, unknown>;
 
-type FakeItem = { item: Raw; accounts: Raw[] };
+type FakeItem = {
+	item: Raw;
+	accounts: Raw[];
+	/** By account id. */
+	transactions?: Record<string, { date: string }[]>;
+};
 
 type FakeClient = {
 	clientSecret: string;
@@ -14,10 +19,13 @@ type FakeClient = {
 	isDown?: boolean;
 	/** Paths that start with `path` answer this code. */
 	failures?: { path: string; code: string }[];
+	/** Transactions in one answer; the rest follow through `next`. */
+	pageSize?: number;
 	items: Record<string, FakeItem>;
 };
 
 const KEY_PREFIX = "fake:";
+const DEFAULT_PAGE_SIZE = 500;
 
 /**
  * Offline Pluggy for tests: `pluggy/{clientId}.json` holds one application's secret and raw
@@ -76,5 +84,20 @@ function answer(client: FakeClient, url: URL): unknown {
 	if (resource === "accounts") {
 		return { results: client.items[url.searchParams.get("itemId") ?? ""]?.accounts ?? [] };
 	}
+	if (url.pathname === "/v2/transactions") return transactionsPage(client, url.searchParams);
 	throw new PluggyError("HTTP_404");
+}
+
+/** Pages the way Pluggy does: `next` is the query of the next page, null at the end. */
+function transactionsPage(client: FakeClient, query: URLSearchParams) {
+	const accountId = query.get("accountId") ?? "";
+	const dateFrom = query.get("dateFrom") ?? "";
+	const rows = Object.values(client.items)
+		.flatMap((bank) => bank.transactions?.[accountId] ?? [])
+		.filter((row) => row.date >= dateFrom);
+	const start = Number(query.get("after") ?? 0);
+	const end = start + (client.pageSize ?? DEFAULT_PAGE_SIZE);
+	const next = new URLSearchParams(query);
+	next.set("after", String(end));
+	return { results: rows.slice(start, end), next: end < rows.length ? next.toString() : null };
 }

@@ -313,6 +313,10 @@ All transactions from all accounts + manual entries.
 | `split_parent_id` | `uuid` | FK → transaction.id, ON DELETE CASCADE, nullable; set on the extra parts of a split |
 | `plaid_transaction_id` | `text` | nullable (null = manual); unique per `(user_id, plaid_transaction_id)` |
 | `pending_transaction_id` | `text` | Plaid id of the pending row this posted row replaced |
+| `pluggy_transaction_id` | `text` | nullable; unique per `(user_id, pluggy_transaction_id)` |
+| `bank_mark` | `text` | What Pluggy says the movement is: `transfer` \| `boleto` \| `card_payment` \| `interest`; null when it changes nothing |
+| `parcela_number`, `parcela_count` | `integer` | Set on a parcela ("3/10"), null otherwise |
+| `parcela_purchased_on` | `date` | The day of the purchase the parcela belongs to |
 | `name` | `text` | NOT NULL |
 | `merchant_name` | `text` | |
 | `merchant_logo_url` | `text` | From Plaid when available |
@@ -338,7 +342,7 @@ All transactions from all accounts + manual entries.
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | default `now()` |
 
-**Pending to posted:** when Plaid sends a posted row with `pending_transaction_id`, the existing pending row is updated in place (new Plaid id, `pending=false`), so its id, Category, notes, and tags survive. The pending id Plaid then lists in `removed` no longer matches anything.
+**Pending to posted:** when Plaid sends a posted row with `pending_transaction_id`, the existing pending row is updated in place (new Plaid id, `pending=false`), so its id, Category, notes, and tags survive. The pending id Plaid then lists in `removed` no longer matches anything. Pluggy has no such link: a new id with the same amount as a row that disappeared, within 3 days, takes over that row.
 
 **Split:** the original row keeps the first part (its Category and amount change); every other part is a child row with `split_parent_id`, copying the parent's account, name, merchant, date, pending, tags, and group. The parts always add up to the original amount, so aggregates stay plain sums. When Plaid resends the parent, ingest sets its amount to Plaid's amount minus the child parts and copies account, name, merchant, date, and pending onto the children. Removing the parent removes its parts.
 
@@ -350,6 +354,7 @@ All transactions from all accounts + manual entries.
 - `(user_id, group_id)` — a group's Transactions
 - `(bank_account_id, date)` — account-specific queries
 - `(user_id, plaid_transaction_id)` unique — upsert on sync
+- `(user_id, pluggy_transaction_id)` unique — upsert on sync
 - `(user_id, bank_account_id, external_id)` unique — Statement import skips lines it already stored
 - Search uses `ILIKE` on `name` / `merchant_name` / `notes`; add `pg_trgm` GIN indexes if feeds get large
 
@@ -359,7 +364,7 @@ All transactions from all accounts + manual entries.
 
 **Category on ingest:** assign Uncategorized, then if still Uncategorized, best-effort map `plaid_pfc_primary` (or Plaid primary name) onto a seeded Category name. Never overwrite a User-set Category on later syncs.
 
-**Transfer pairing:** after sync, pair two Transactions (same User, different `bank_account_id`, opposite signs, equal `|amount|`, same `iso_currency_code`, dates within 3 days, `plaid_pfc_primary` in `TRANSFER` / `LOAN_PAYMENTS`). Tag both `transfer` (or `savings_transfer` if Category is Savings Transfer). No cross-currency pairs. Totals that exclude Transfers also exclude `savings_transfer`.
+**Transfer pairing:** after sync, pair two Transactions (same User, different `bank_account_id`, opposite signs, equal `|amount|`, same `iso_currency_code`, dates within 3 days, `plaid_pfc_primary` in `TRANSFER` / `LOAN_PAYMENTS`, or `bank_mark` `transfer`, `boleto`, or `card_payment`). A `boleto` or `card_payment` that leaves an account pairs only with a `card_payment` a card received. That card side is tagged at ingest, with or without a pair. Tag both `transfer` (or `savings_transfer` if Category is Savings Transfer). No cross-currency pairs. Totals that exclude Transfers also exclude `savings_transfer`.
 
 **Statement import:** for manual credit BankAccounts only, in one DB transaction. A line matches a hand-entered row (`is_manual`, no `external_id`, not a split part) on the same account with the same amount (a split parent counts its parts) and a date within 3 days; ties go to the closest date, then the most similar name. A match takes the line's date, amount, and `external_id` and sets `statement_confirmed`; a split parent keeps the first part. Unmatched lines are inserted with the User's Rules (else Uncategorized) and `statement_confirmed`. Unmatched hand-entered rows dated from `period_start` to `period_end − 3` get `not_on_statement = true`, unless the User kept them earlier. The Statement is upserted by `(bank_account_id, period_end)` with source `import`; when it is the newest, the card's `current_balance` becomes its balance plus the net of Transactions dated after the close, and today's snapshot is written.
 

@@ -8,6 +8,7 @@ import { PluggyAccountsService } from "./pluggy-accounts.service";
 import type { PluggySession } from "./pluggy-client";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
 import { pluggyErrorCode } from "./pluggy-error";
+import { PluggyTransactionsService } from "./pluggy-transactions.service";
 
 type Connection = typeof pluggyConnection.$inferSelect;
 
@@ -19,6 +20,7 @@ export class PluggySyncService {
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly credentials: PluggyCredentialsService,
 		private readonly accounts: PluggyAccountsService,
+		private readonly transactions: PluggyTransactionsService,
 	) {}
 
 	/** Refreshes every bank still on. One that fails keeps its error and does not stop the rest. */
@@ -33,7 +35,7 @@ export class PluggySyncService {
 		if (!session) return { connections: 0 };
 		let count = 0;
 		for (const connection of connections) {
-			if (await this.isRefreshed(session, connection)) count += 1;
+			if (await this.tryRefresh(session, connection)) count += 1;
 		}
 		return { connections: count };
 	}
@@ -51,6 +53,7 @@ export class PluggySyncService {
 			const item = await session.item(connection.pluggyItemId);
 			const { available } = readAccounts(await session.accounts(connection.pluggyItemId));
 			await this.accounts.refresh(connection.userId, connection.id, available);
+			await this.transactions.sync(session, connection);
 			await this.saveOutcome(connection, item.error?.code ?? null);
 		} catch (error) {
 			await this.saveOutcome(connection, pluggyErrorCode(error));
@@ -80,7 +83,8 @@ export class PluggySyncService {
 		}
 	}
 
-	private async isRefreshed(session: PluggySession, connection: Connection) {
+	/** False when it failed; the connection then holds why. */
+	async tryRefresh(session: PluggySession, connection: Connection) {
 		try {
 			await this.refresh(session, connection);
 			return true;

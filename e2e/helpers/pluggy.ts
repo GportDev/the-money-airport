@@ -2,18 +2,26 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { fakePath, writeFake } from "./fakes";
+import { daysAgo } from "./snapshots";
 
 const API = "http://localhost:3000/api";
 
 export type RawAccount = Record<string, unknown> & { id: string };
 
-type FakeItem = { item: Record<string, unknown>; accounts: RawAccount[] };
+export type RawTransaction = Record<string, unknown> & { id: string; date: string };
+
+type FakeItem = {
+	item: Record<string, unknown>;
+	accounts: RawAccount[];
+	transactions: Record<string, RawTransaction[]>;
+};
 
 type FakeClient = {
 	clientSecret: string;
 	signInError?: string;
 	isDown?: boolean;
 	failures: { path: string; code: string }[];
+	pageSize?: number;
 	items: Record<string, FakeItem>;
 };
 
@@ -36,6 +44,7 @@ export class PluggyApp {
 		this.state.items[id] = {
 			item: { id, status: "UPDATED", error: null, connector: { name: "MeuPluggy" }, ...item },
 			accounts,
+			transactions: {},
 		};
 		this.save();
 		return id;
@@ -45,6 +54,16 @@ export class PluggyApp {
 		const bank = this.state.items[itemId];
 		if (!bank) throw new Error("No such fake bank");
 		return bank;
+	}
+
+	/** Replaces what the bank returns for one account. */
+	setTransactions(accountId: string, rows: RawTransaction[]) {
+		const bank = Object.values(this.state.items).find((entry) =>
+			entry.accounts.some((account) => account.id === accountId),
+		);
+		if (!bank) throw new Error("No such fake account");
+		bank.transactions[accountId] = rows;
+		this.save();
 	}
 
 	change(edit: (state: FakeClient) => void) {
@@ -99,6 +118,45 @@ export function cardAccount(fields: Record<string, unknown> = {}): RawAccount {
 		creditData: { creditLimit: 10000, availableCreditLimit: 8149.6 },
 		...fields,
 	};
+}
+
+/** A R$45.90 purchase at noon today, in Pluggy's shape: money out is a positive DEBIT. */
+export function cardPurchase(fields: Record<string, unknown> = {}): RawTransaction {
+	return {
+		id: randomUUID(),
+		description: "Padaria Central",
+		amount: 45.9,
+		amountInAccountCurrency: null,
+		currencyCode: "BRL",
+		date: noonOn(0),
+		type: "DEBIT",
+		status: "POSTED",
+		category: null,
+		categoryId: null,
+		operationType: "PAGAMENTO",
+		operationTypeAdditionalInfo: null,
+		merchant: null,
+		paymentData: null,
+		creditCardMetadata: null,
+		...fields,
+	};
+}
+
+/** A R$500.00 Pix sent from checking today; the other side's documents are there, as Pluggy does. */
+export function pixSent(fields: Record<string, unknown> = {}): RawTransaction {
+	return cardPurchase({
+		description: `Transferência enviada|João Fictício ${OWNER_CPF}`,
+		amount: 500,
+		categoryId: "05000000",
+		operationType: "PIX",
+		paymentData: { receiver: { documentNumber: { value: OWNER_CPF } } },
+		...fields,
+	});
+}
+
+/** Noon in Brasília, `days` ago. */
+export function noonOn(days: number) {
+	return `${daysAgo(days)}T15:00:00.000Z`;
 }
 
 /** Connects a bank through the API with every account it has, for tests about what comes after. */

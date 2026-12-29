@@ -145,6 +145,7 @@ server/src/
   auth/                 better-auth instance, global AuthGuard, @CurrentUser, @Public
   retail/               Store orders: intake, matching, splitting, item Categories (item-categorizer.port.ts)
   plaid/                plaid.port.ts + real-plaid.ts + fake-plaid.ts
+  bank-sync/            Steps that new bank Transactions set off, shared by Plaid and Pluggy
   pluggy/               Brazilian banks: pluggy-transport.port.ts + real-pluggy.ts + fake-pluggy.ts
 extension/
   entrypoints/          background, popup, connect page, content script, read-*.ts page readers

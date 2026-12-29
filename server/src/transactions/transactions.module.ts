@@ -11,6 +11,7 @@ import { TransactionSplitsService } from "./transaction-splits.service";
 import { TransactionTransfersService } from "./transaction-transfers.service";
 import { TransactionsController } from "./transactions.controller";
 import { TransactionsService } from "./transactions.service";
+import { TransferPairingService } from "./transfer-pairing.service";
 
 @Module({
 	imports: [CategoriesModule, FxModule, GoalsModule],
@@ -18,12 +19,18 @@ import { TransactionsService } from "./transactions.service";
 	providers: [
 		TransactionsService,
 		TransactionIngestService,
+		TransferPairingService,
 		TransactionSplitsService,
 		TransactionRefundsService,
 		TransactionTransfersService,
 		TransactionRulesService,
 		TransactionMerchantsService,
 	],
-	exports: [TransactionIngestService, TransactionsService, TransactionRulesService],
+	exports: [
+		TransactionIngestService,
+		TransferPairingService,
+		TransactionsService,
+		TransactionRulesService,
+	],
 })
 export class TransactionsModule {}

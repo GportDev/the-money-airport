@@ -478,7 +478,13 @@ function toListItem(row: ItemRow, betterCard: BetterCardFinder): TransactionList
 		isStatementConfirmed: row.tx.statementConfirmed,
 		isNotOnStatement: row.tx.notOnStatement === true,
 		installment: row.plan ? installmentOf(row.plan, Math.abs(row.tx.amount)) : null,
+		parcela: parcelaOf(row.tx),
 	};
+}
+
+function parcelaOf({ parcelaNumber, parcelaCount }: ItemRow["tx"]) {
+	if (parcelaNumber === null || parcelaCount === null) return null;
+	return { number: parcelaNumber, count: parcelaCount };
 }
 
 function installmentOf(

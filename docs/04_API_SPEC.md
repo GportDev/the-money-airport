@@ -61,8 +61,8 @@ Brazilian banks. `credentials` is `{ clientId, clientSecret }`, up to 200 charac
 | GET | `/pluggy` | — | `{ hasCredentials, connections: { id, bankName, status }[] }` | |
 | PUT | `/pluggy/credentials` | `credentials` | `{ success }` | Saved only once Pluggy accepts them |
 | POST | `/pluggy/find` | `{ itemId, credentials? }` | `{ bankName, accounts: { pluggyAccountId, name, type, mask, currentBalance, isoCurrencyCode }[], unavailable: { name, reason }[] }` (200) | Accounts not added yet. `bankName` is set when the Item ID is already connected. Saves nothing |
-| POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts |
-| POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all" |
+| POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts. Reads their Transactions too; a failure there still answers 201 |
+| POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all". Accounts and Transactions |
 | POST | `/pluggy/connections/:id/sync` | — | `{ ok, skipped }` | |
 | DELETE | `/pluggy/connections/:id` | — | `{ success }` | Disconnect: keep history |
 | POST | `/pluggy/connections/:id/reconnect` | — | `{ success }` | Turns it on and refreshes it |
@@ -433,6 +433,7 @@ interface TransactionListItem {
   isRefund: boolean; // linked as the refund of an expense
   isStatementConfirmed: boolean; // a Statement import matched or added it
   isNotOnStatement: boolean; // a Statement import found no line for this hand-entered row
+  parcela: { number: number; count: number } | null; // the bank bills this part on its own
   category: { id: string; name: string; icon: string; color: string } | null;
   group: { id: string; name: string; icon: string; color: string } | null; // it counts under this instead of category
   account: { id: string; name: string; mask: string | null; institutionLogo: string | null } | null;
@@ -513,7 +514,7 @@ There is no `/api/cash-flow` route. The month view of every in and out lives in 
 
 | Method | Path | Body | Response | Notes |
 |--------|------|------|----------|-------|
-| PUT | `/transactions/:id/installments` | `{ count (2–60), firstMonth: "YYYY-MM", installmentAmount? }` | `{ data: InstallmentPlan }` | Card purchases only (credit BankAccount, negative amount), else 400. Upserts. 404 for another User's Transaction |
+| PUT | `/transactions/:id/installments` | `{ count (2–60), firstMonth: "YYYY-MM", installmentAmount? }` | `{ data: InstallmentPlan }` | Card purchases only (credit BankAccount, negative amount, not a parcela), else 400. Upserts. 404 for another User's Transaction |
 | DELETE | `/transactions/:id/installments` | — | `{ data: { success: true } }` | 404 when there is no plan |
 | GET | `/accounts/:id/installments` | — | `{ data: InstallmentPlan[] }` | The card's open plans |
 

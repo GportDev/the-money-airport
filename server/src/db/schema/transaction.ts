@@ -8,6 +8,7 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -36,6 +37,13 @@ export const transaction = pgTable(
 		}),
 		plaidTransactionId: text("plaid_transaction_id"),
 		pendingTransactionId: text("pending_transaction_id"),
+		pluggyTransactionId: text("pluggy_transaction_id"),
+		// What Pluggy says the movement is (`BankMark`), when that decides how it counts.
+		bankMark: text("bank_mark"),
+		// A purchase the bank already bills in parts: this row is part `number` of `count`.
+		parcelaNumber: integer("parcela_number"),
+		parcelaCount: integer("parcela_count"),
+		parcelaPurchasedOn: date("parcela_purchased_on"),
 		name: text("name").notNull(),
 		merchantName: text("merchant_name"),
 		merchantLogoUrl: text("merchant_logo_url"),
@@ -82,6 +90,8 @@ export const transaction = pgTable(
 		index("transaction_account_date_idx").on(table.bankAccountId, table.date),
 		index("transaction_split_parent_idx").on(table.splitParentId),
 		index("transaction_refund_of_idx").on(table.refundOfId),
+		// An index and not a constraint: drizzle-kit offers to empty the table before it adds one.
+		uniqueIndex("transaction_user_pluggy_id_idx").on(table.userId, table.pluggyTransactionId),
 		unique("transaction_user_plaid_id").on(table.userId, table.plaidTransactionId),
 		unique("transaction_user_account_external_id").on(
 			table.userId,

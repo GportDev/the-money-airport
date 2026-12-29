@@ -57,13 +57,15 @@ export class PluggyConnectionsService {
 
 	/** Adds the chosen accounts; credentials and connection are saved only once Pluggy answered. */
 	async connect(userId: string, input: ConnectInput) {
-		const { available } = await this.offered(userId, input);
+		const { session, available } = await this.offered(userId, input);
 		const chosen = available.filter((row) => input.accountIds.includes(row.pluggyAccountId));
 		if (chosen.length === 0 || chosen.length !== input.accountIds.length) {
 			throw new BadRequestException("Those accounts changed. Find accounts again.");
 		}
 		const connection = await this.save(userId, input);
 		await this.accounts.add(userId, connection.id, chosen);
+		// The accounts stay when this first read fails; the next refresh tries again.
+		await this.sync.tryRefresh(session, connection);
 		return { id: connection.id, bankName: connection.institutionName, accounts: chosen.length };
 	}
 
@@ -85,6 +87,7 @@ export class PluggyConnectionsService {
 		const { available, unavailable } = readAccounts(await session.accounts(itemId));
 		const added = await this.accounts.addedIds(userId);
 		return {
+			session,
 			available: available.filter((row) => !added.has(row.pluggyAccountId)),
 			unavailable,
 		};

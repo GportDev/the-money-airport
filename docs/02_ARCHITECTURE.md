@@ -143,7 +143,8 @@ Ongoing Sync:
 5. If the item has Liabilities: /liabilities/get → upsert card_statement (latest Statement),
    Card terms (APR, limit) and loan_terms (principal, rate, term, next payment),
    skipping any field in bank_account.overridden_fields
-6. Post-sync jobs: Transfer pairing, One-off matching, Fund interest split
+6. Post-sync jobs (`AfterSyncService`, shared with Pluggy): Transfer pairing, estimated balances,
+   Fund interest split, One-off matching, Retail Sync matching
 7. Manual: POST /api/plaid/sync/:itemId (or "Refresh all") triggers the same flow
 ```
 
@@ -157,11 +158,26 @@ Connect:
    /accounts, and returns the accounts not added yet. Saves nothing.
 2. POST /api/pluggy/connections { itemId, bankName, accountIds, credentials? } → reads again, then
    saves the credentials (secret encrypted), the connection, and the chosen accounts.
+3. Reads the accounts' Transactions (below). If that fails, the accounts stay and the next refresh
+   tries again.
 
 Refresh ("Refresh all" calls Plaid and Pluggy side by side):
 1. POST /api/pluggy/sync-all signs in once and goes through every active connection.
 2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
    connection's error code and does not stop the next bank.
+
+Transactions, for each account (`PluggyTransactionsService`):
+1. GET /v2/transactions, following `next` to the last page: all of them the first time, then the
+   last 60 days plus 3. A page that fails discards the whole read.
+2. `pluggy-incoming.ts` maps each row: sign from `type`, date in Brasília time, documents and
+   account numbers cut from the text, and `bank_mark` for transfers, bills, and interest. Rows
+   dated in the future wait for their date.
+3. `pluggy-changes.ts` compares the read with what is stored. A new id with the amount of a row
+   that disappeared, within 3 days, is the same Transaction. Other rows of the last 60 days that
+   the bank no longer returns are removed.
+4. `TransactionIngestService` saves it in one DB transaction, the same way as Plaid's.
+5. After every account: the post-sync jobs. Past balances are estimated for checking and savings
+   only, because a card's balance holds parcelas not billed yet.
 ```
 
 `PluggyTransport` is the port: one HTTP call, real or fake (`PLUGGY_FAKE=1`). `pluggy-answers.ts` keeps only the fields the app uses, so the CPF, the owner's name, and full account numbers never go past it. Logs carry Pluggy's error code only. The app never calls a payment endpoint.

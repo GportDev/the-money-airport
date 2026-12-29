@@ -32,8 +32,38 @@ const account = z.object({
 
 export const accountsAnswer = z.object({ results: z.array(account) });
 
+const pluggyTransaction = z.object({
+	id: z.string(),
+	description: z.string(),
+	amount: z.number(),
+	amountInAccountCurrency: z.number().nullish(),
+	currencyCode: z.string().nullish(),
+	date: z.string(),
+	type: z.enum(["DEBIT", "CREDIT"]),
+	status: z.string().nullish(),
+	categoryId: z.string().nullish(),
+	operationType: z.string().nullish(),
+	operationTypeAdditionalInfo: z.string().nullish(),
+	merchant: z.object({ name: z.string().nullish() }).nullish(),
+	creditCardMetadata: z
+		.object({
+			installmentNumber: z.number().int().nullish(),
+			totalInstallments: z.number().int().nullish(),
+			purchaseDate: z.string().nullish(),
+		})
+		.nullish(),
+});
+
+export const transactionsAnswer = z.object({
+	results: z.array(pluggyTransaction),
+	/** The query of the next page; null on the last one. */
+	next: z.string().nullish(),
+});
+
 export type PluggyItem = z.infer<typeof itemAnswer>;
 export type PluggyAccount = z.infer<typeof account>;
+export type PluggyTransaction = z.infer<typeof pluggyTransaction>;
+export type PluggyTransactionsPage = z.infer<typeof transactionsAnswer>;
 
 export function parseAnswer<T>(schema: z.ZodType<T>, body: unknown): T {
 	const parsed = schema.safeParse(body);

@@ -179,6 +179,8 @@ export type TransactionListItem = {
 	/** True when a Statement import found no line for this hand-entered row. */
 	isNotOnStatement: boolean;
 	installment: TransactionInstallment | null;
+	/** Which part of a purchase this is, when the bank bills each part as its own Transaction. */
+	parcela: { number: number; count: number } | null;
 };
 
 export type TransactionDetail = TransactionListItem & {

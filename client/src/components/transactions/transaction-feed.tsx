@@ -211,6 +211,7 @@ function FeedRow({
 		item.isSplit ? "Split" : null,
 		item.isRefund ? "Refund" : null,
 		item.installment ? `Installment ${item.installment.number} of ${item.installment.count}` : null,
+		item.parcela ? `Parcela ${item.parcela.number} of ${item.parcela.count}` : null,
 		item.isNotOnStatement ? "Not on statement" : null,
 		isTransfer(item) ? "Transfer" : null,
 		item.betterCard ? `Better with ${item.betterCard.name}` : null,
@@ -258,6 +259,11 @@ function FeedRow({
 				{item.installment ? (
 					<Badge>
 						{item.installment.number}/{item.installment.count}
+					</Badge>
+				) : null}
+				{item.parcela ? (
+					<Badge>
+						{item.parcela.number}/{item.parcela.count}
 					</Badge>
 				) : null}
 				{item.group ? <Badge tone="accent">{item.group.name}</Badge> : null}

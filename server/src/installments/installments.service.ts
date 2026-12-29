@@ -77,6 +77,9 @@ export class InstallmentsService {
 		if (row.tx.amount >= 0) {
 			throw new BadRequestException("Only a purchase can be paid in installments");
 		}
+		if (row.tx.parcelaNumber !== null) {
+			throw new BadRequestException("The bank already bills this purchase in installments");
+		}
 		return { amount: row.tx.amount, bankAccountId: row.tx.bankAccountId };
 	}
 }

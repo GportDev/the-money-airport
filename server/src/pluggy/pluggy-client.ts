@@ -5,9 +5,13 @@ import {
 	itemAnswer,
 	type PluggyAccount,
 	type PluggyItem,
+	type PluggyTransaction,
+	type PluggyTransactionsPage,
 	parseAnswer,
 	signInAnswer,
+	transactionsAnswer,
 } from "./pluggy-answers";
+import { PluggyError } from "./pluggy-error";
 import { PLUGGY_TRANSPORT, type PluggyTransport } from "./pluggy-transport.port";
 
 /** Reads one User's data; Pluggy's key inside lasts two hours. */
@@ -25,6 +29,25 @@ export class PluggySession {
 	async accounts(itemId: string): Promise<PluggyAccount[]> {
 		const query = new URLSearchParams({ itemId });
 		return parseAnswer(accountsAnswer, await this.get(`/accounts?${query}`)).results;
+	}
+
+	/** Every page, or an error: a caller never sees half an account. */
+	async transactions(accountId: string, dateFrom: string | null): Promise<PluggyTransaction[]> {
+		const rows: PluggyTransaction[] = [];
+		const asked = new Set<string>();
+		const filters = { accountId, ...(dateFrom ? { dateFrom } : {}) };
+		let query: string | null = new URLSearchParams(filters).toString();
+		while (query) {
+			if (asked.has(query)) throw new PluggyError("REPEATED_PAGE");
+			asked.add(query);
+			const page: PluggyTransactionsPage = parseAnswer(
+				transactionsAnswer,
+				await this.get(`/v2/transactions?${query}`),
+			);
+			rows.push(...page.results);
+			query = page.next ? page.next.slice(page.next.indexOf("?") + 1) : null;
+		}
+		return rows;
 	}
 
 	private get(path: string) {

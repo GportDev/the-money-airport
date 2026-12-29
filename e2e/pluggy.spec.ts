@@ -378,7 +378,7 @@ test("another User can neither use nor change a connection", async ({ page, brow
 
 	expect((await status(page)).connections).toEqual([{ id, bankName: "Nubank", status: "active" }]);
 	await refreshPluggy(page);
-	expect(app.requests().at(-1)).toContain("/accounts?itemId=");
+	expect(app.requests().at(-1)).toContain("/v2/transactions?accountId=");
 });
 
 test("every endpoint asks for a session", async ({ playwright }) => {
