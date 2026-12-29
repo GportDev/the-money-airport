@@ -10,6 +10,9 @@ import { type RateSeries, rateSeries, SAME_CURRENCY } from "./rate-series";
 
 type Period = { start: string; end: string };
 
+/** Multiplier for a currency on a date, or at the latest rate; null when there is none. */
+export type RateLookup = (currency: string, onDate?: string) => Promise<number | null>;
+
 const CRYPTO = new Set(["BTC", "ETH", "USDT", "USDC", "XBT", "DOGE", "SOL", "XXX", "XTS"]);
 /** One slow failure per pair, not one per converted day. */
 const RETRY_AFTER_FAILURE_MS = 60_000;
@@ -61,6 +64,28 @@ export class FxService {
 			})),
 			today,
 		);
+	}
+
+	/**
+	 * Memoised rates into one currency. A date inside `period` uses that day's rate, and no date the
+	 * latest one. Null means the Money has to be left out, never counted unconverted.
+	 */
+	ratesInto(to: string, period: Period): RateLookup {
+		const byCurrency = new Map<string, Promise<RateSeries | null>>();
+		const seriesOf = (key: string, from: string, range: Period) => {
+			const known = byCurrency.get(key);
+			if (known) return known;
+			const pending = this.series(from, to, range);
+			byCurrency.set(key, pending);
+			return pending;
+		};
+		return async (from, onDate) => {
+			const today = todayIso();
+			const series = onDate
+				? await seriesOf(from, from, period)
+				: await seriesOf(`${from}:latest`, from, { start: today, end: today });
+			return series?.on(onDate ?? today)?.rate ?? null;
+		};
 	}
 
 	/** Checks of one pair run one after the other, so the later ones find the rates stored. */

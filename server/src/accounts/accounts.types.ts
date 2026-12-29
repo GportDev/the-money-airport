@@ -77,4 +77,6 @@ export type NetWorthResponse = {
 	assets: { group: string; total: number }[];
 	liabilities: { group: string; total: number }[];
 	groups: GroupSummary[];
+	/** Only when something was left out: currencies with no rate into Base. */
+	omittedCurrencies?: string[];
 };

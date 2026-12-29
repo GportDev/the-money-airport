@@ -58,7 +58,7 @@ export class ForecastController {
 	@Get("sections")
 	async listSections(@CurrentUser() user: User, @Query() query: unknown) {
 		const { year } = parse(yearQuery, query);
-		return { data: await this.year.sectionsFor(user.id, year) };
+		return { data: (await this.year.plan(user.id, year)).sections };
 	}
 
 	@Post("sections")

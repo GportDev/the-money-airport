@@ -99,6 +99,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 ### Behavior
 
 - Hero: net worth KPI + change + chart. Timeframe dropdown.
+- A currency with no Exchange rate into the Base currency is left out of totals, never counted 1:1. A quiet line under the totals says which: "Left out of totals (no exchange rate into USD): ARS." Budget, Goals, Forecasting, Investments, and Reports show the same line.
 - Collapsible groups by `displayGroup`. Header shows group total and period change.
 - Row: institution logo, name + last 4, type, sparkline, balance (native), last updated. Credit rows include a utilization bar.
 - Click row → account drawer (balance history sparkline, recent transactions). The drawer adds a section by type:
@@ -209,6 +210,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
 - Rows: icon + name, thin progress bar (green under / red over), Planned, Actual, Remaining. Remaining red when negative.
 - Income below plan stays grey while the month is open, and turns red once the month ends or one of the Category's lines is Late. The Income header is red when any of its rows is.
 - Group headers roll up totals.
+- A plan line in a currency with no Exchange rate shows its own currency's amount and adds nothing to the totals.
 - **Planned** is an inline field in the row: money at rest, a plain number selected on focus; Enter or blur saves, Escape reverts, a failed save reverts with an error toast. An amount below what the Category's other lines plan is refused.
 - Click the rest of the row → drawer titled with the Category: only that month's Transactions in it ("No transactions this month." when empty). A Transaction opens its drawer; closing it returns to the list.
 - **Categories** are managed in place: **+** on a group header adds one to that group; **⋯** on a row (shown on hover, always on touch) has **Edit** and **Delete**. Create and Edit open a small popover next to the button with icon, name, kind, and budget group; Delete asks first. Uncategorized has no Delete. Each shows a toast.

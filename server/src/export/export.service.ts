@@ -94,6 +94,7 @@ export class ExportService {
 	/** Asset, liability, and net worth totals of visible accounts, in base currency. */
 	private async totals(userId: string, accounts: (typeof bankAccount.$inferSelect)[]) {
 		const base = await this.accounts.baseCurrency(userId);
+		const omitted = new Set<string>();
 		let assets = 0;
 		let liabilities = 0;
 		for (const account of accounts) {
@@ -103,7 +104,10 @@ export class ExportService {
 				account.isoCurrencyCode,
 				base,
 			);
-			if (converted === null) continue;
+			if (converted === null) {
+				omitted.add(account.isoCurrencyCode);
+				continue;
+			}
 			if (account.isAsset) assets += converted;
 			else liabilities += converted;
 		}
@@ -120,6 +124,15 @@ export class ExportService {
 			row("Total assets", assets),
 			row("Total liabilities", liabilities),
 			row("Net worth", assets - liabilities),
+			...(omitted.size > 0
+				? [
+						[
+							textCell(
+								`Left out of totals (no exchange rate into ${base}): ${[...omitted].sort().join(", ")}`,
+							),
+						],
+					]
+				: []),
 		];
 	}
 }

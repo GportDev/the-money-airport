@@ -69,7 +69,7 @@ export type PlanRun = {
 	debtOrder: string[];
 	/** Operating cash BankAccounts and their latest rate into Base. */
 	cashAccounts: { id: string; name: string; rate: number }[];
-	/** Currencies of plan accounts with no rate into Base; their accounts are left out. */
+	/** Currencies of plan accounts and lines with no rate into Base, which are left out. */
 	omittedCurrencies: string[];
 	/** Card ids that owe Money with no due date, so the plan projects no payment for them. */
 	cardsMissingDueDate: string[];
@@ -93,10 +93,12 @@ export class ProjectionService {
 		const settings = await this.settings.get(userId);
 		const rows = await this.db.select().from(bankAccount).where(eq(bankAccount.userId, userId));
 		const scope = ledgerScope(rows, settings, ledger);
-		const { accounts, omittedCurrencies } = await this.ratedAccounts(
+		const omitted = new Set<string>();
+		const accounts = await this.ratedAccounts(
 			rows.filter(scope.includesAccount),
 			settings.currency,
 			scope.isLedger,
+			omitted,
 		);
 		const current = currentTotals(accounts);
 		const fundHosts = await this.fundHosts(userId);
@@ -104,7 +106,7 @@ export class ProjectionService {
 		const loans = await this.loans(userId, accounts);
 		const cardIds = new Set(cards.map((card) => card.id));
 		const end = through > today ? through : today;
-		const planRows = await this.planRows(userId, today, end, cardIds, fundHosts, scope);
+		const planRows = await this.planRows(userId, today, end, cardIds, fundHosts, scope, omitted);
 		const thisMonth = await this.thisMonthStatuses(userId, scope.currency, today);
 		const items = [
 			...planItemsFor(planRows, today, end, today.slice(0, 7)),
@@ -150,7 +152,7 @@ export class ProjectionService {
 				name: rated.account.name,
 				rate: rated.rate,
 			})),
-			omittedCurrencies,
+			omittedCurrencies: [...omitted].sort(),
 			cardsMissingDueDate: cardsMissingDueDate(cards),
 			projection,
 			historyOn,
@@ -158,9 +160,13 @@ export class ProjectionService {
 	}
 
 	/** BankAccounts with a plan role and a known rate into Base; 1 inside one currency's ledger. */
-	private async ratedAccounts(rows: Account[], base: string, isLedger: boolean) {
+	private async ratedAccounts(
+		rows: Account[],
+		base: string,
+		isLedger: boolean,
+		omitted: Set<string>,
+	) {
 		const accounts: RatedAccount[] = [];
-		const omitted = new Set<string>();
 		for (const account of rows) {
 			const role = roleOf(account);
 			if (!role) continue;
@@ -168,7 +174,7 @@ export class ProjectionService {
 			if (rate === null) omitted.add(account.isoCurrencyCode);
 			else accounts.push({ account, role, rate });
 		}
-		return { accounts, omittedCurrencies: [...omitted].sort() };
+		return accounts;
 	}
 
 	/** Card terms and the latest Statement, converted to Base at the latest rate. */
@@ -248,13 +254,14 @@ export class ProjectionService {
 		cardIds: Set<string>,
 		fundHosts: Map<string, string>,
 		scope: LedgerScope,
+		omitted: Set<string>,
 	): Promise<PlanRow[]> {
 		const rows = await this.db
 			.select({ row: forecastRow, type: forecastSection.type })
 			.from(forecastRow)
 			.innerJoin(forecastSection, eq(forecastRow.sectionId, forecastSection.id))
 			.where(eq(forecastRow.userId, userId));
-		const amounts = await planAmounts(this.db, this.fx, {
+		const { amounts, unconverted } = await planAmounts(this.db, this.fx, {
 			userId,
 			base: scope.currency,
 			fromYear: Number(today.slice(0, 4)),
@@ -262,19 +269,24 @@ export class ProjectionService {
 			lines: rows.map(({ row }) => row),
 		});
 		const countedInDebt = await countedInDebtRowIds(this.db, userId);
-		return rows
-			.filter(({ row }) => !countedInDebt.has(row.id) && scope.includesPayFrom(row.bankAccountId))
-			.map(({ row, type }) => ({
-				id: row.id,
-				name: row.name,
-				// Narrowed on write by the controller's enum.
-				sectionType: type as SectionType,
-				dayOfMonth: row.dayOfMonth,
-				cardId: row.bankAccountId && cardIds.has(row.bankAccountId) ? row.bankAccountId : null,
-				savingsAccountId: row.goalId ? (fundHosts.get(row.goalId) ?? null) : null,
-				amounts: amounts.get(row.id) ?? new Map(),
-				installments: installmentsOf(row),
-			}));
+		const included = rows.filter(
+			({ row }) => !countedInDebt.has(row.id) && scope.includesPayFrom(row.bankAccountId),
+		);
+		for (const { row } of included) {
+			const line = unconverted.get(row.id);
+			if (line) omitted.add(line.currency);
+		}
+		return included.map(({ row, type }) => ({
+			id: row.id,
+			name: row.name,
+			// Narrowed on write by the controller's enum.
+			sectionType: type as SectionType,
+			dayOfMonth: row.dayOfMonth,
+			cardId: row.bankAccountId && cardIds.has(row.bankAccountId) ? row.bankAccountId : null,
+			savingsAccountId: row.goalId ? (fundHosts.get(row.goalId) ?? null) : null,
+			amounts: amounts.get(row.id) ?? new Map(),
+			installments: installmentsOf(row),
+		}));
 	}
 
 	/** Each plan line's status this month, so Paid lines stop projecting (CAP-101). */

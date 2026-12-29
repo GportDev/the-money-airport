@@ -57,6 +57,8 @@ export type GoalsList = {
 	baseCurrency: string;
 	goals: GoalDto[];
 	hosts: FundHostDto[];
+	/** Currencies with no rate into Base; Goal progress leaves them out. */
+	omittedCurrencies: string[];
 };
 
 export type FundEntryDto = {

@@ -197,12 +197,14 @@ export class AccountsService {
 
 		const assetTotals = new Map<string, number>();
 		const liabilityTotals = new Map<string, number>();
+		const omitted = new Set<string>();
 		let assetSum = 0;
 		let liabilitySum = 0;
 
 		for (const row of visible) {
 			const converted = await this.fx.convert(row.currentBalance, row.isoCurrencyCode, base);
 			if (converted === null) {
+				omitted.add(row.isoCurrencyCode);
 				continue;
 			}
 			if (row.isAsset) {
@@ -288,6 +290,7 @@ export class AccountsService {
 			assets: groupedTotals(assetTotals),
 			liabilities: groupedTotals(liabilityTotals),
 			groups,
+			...(omitted.size > 0 ? { omittedCurrencies: [...omitted].sort() } : {}),
 		};
 	}
 

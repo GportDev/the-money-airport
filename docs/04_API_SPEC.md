@@ -219,6 +219,7 @@ interface NetWorthResponse {
   series: { date: string; value: number }[];
   assets: { group: string; total: number }[];
   liabilities: { group: string; total: number }[];
+  omittedCurrencies?: string[];    // no exchange rate into Base; left out of every total, absent when none
 }
 ```
 
@@ -549,7 +550,7 @@ interface BudgetMonth {
     categories: BudgetCategoryRow[]; // planned Categories only
   }[];
   unbudgeted: BudgetCategoryRow[]; // every Category with no plan this month, biggest actual first
-  omittedCurrencies: string[];     // no FX rate into Base currency; left out of actuals
+  omittedCurrencies: string[];     // no exchange rate into Base; left out of plans and actuals
 }
 
 interface PlanLineMonth {
@@ -594,6 +595,7 @@ interface BudgetCategoryRow {
 - Copy-forward (`budgetCopyForward` in Settings): GET on the current or a later month with no plans copies the latest earlier month that has plans. Past months never auto-fill. No rollover.
 - Plan lines (CAP-97): a Category's `planned` is the sum of its plan lines that month (Recurring lines fill months from their cadence). POST / PATCH set the Category's total: its other lines keep their amounts and its own line (named after it, no day) takes the rest, created when missing. An amount below what the other lines plan returns 400. A Budget `id` is that own line's month cell.
 - `copy-previous` and copy-forward copy non-Recurring, non-installment lines.
+- A line in a currency with no Exchange rate has `planned: 0` and `unconverted: { amount, currency }`, so it still shows in its own currency. `/forecast/sections` rows do the same with `unconverted: { currency, typicalMonthly }`.
 - `/budgets/lines` returns every line with an amount (or a Mark paid) that month. Status rules: CONTEXT **Paid** / **Late**; no-day lines read `spending` and share their Category's actual by planned amount. Another User's line id returns 404 on Mark paid.
 - Deleting a Category deletes its own line and keeps its other lines with no Category.
 
@@ -605,7 +607,7 @@ Recurring bills are plan lines with a cadence (CAP-97); `id` is the line's `fore
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/recurring` | `?month=YYYY-MM` (default: this month) | `{ data: { month: string; baseCurrency: string; remainingDue: number; paid: number; items: RecurringListItem[] } }` |
+| GET | `/recurring` | `?month=YYYY-MM` (default: this month) | `{ data: { month: string; baseCurrency: string; remainingDue: number; paid: number; items: RecurringListItem[]; omittedCurrencies: string[] } }` |
 | POST | `/recurring` | `{ merchantName, amount, cadence, nextDate, bankAccountId?, categoryId?, isActive?, isManual? }` | `{ data: RecurringListItem }` |
 | PATCH | `/recurring/:id` | `{ amount?, cadence?, nextDate?, isActive? }` | `{ data: RecurringListItem }` |
 | POST | `/recurring/:id/skip` | — | `{ data: RecurringListItem }` | Advances `nextDate` one period |
@@ -645,7 +647,7 @@ interface RecurringListItem extends RecurringCandidate {
 
 | Method | Path | Query/Body | Response |
 |--------|------|-----------|----------|
-| GET | `/goals` | `?type=save_up\|pay_down` | `{ data: { totalCurrent: number; baseCurrency: string; goals: Goal[]; hosts: FundHost[] } }` | `hosts` lists every Fund host regardless of `type` |
+| GET | `/goals` | `?type=save_up\|pay_down` | `{ data: { totalCurrent: number; baseCurrency: string; goals: Goal[]; hosts: FundHost[]; omittedCurrencies: string[] } }` | `hosts` lists every Fund host regardless of `type`; an account with no exchange rate into Base is left out of its Goal and named in `omittedCurrencies` |
 | POST | `/goals` | `{ name, type, targetAmount, targetDate?, icon?, color?, funding?, hostBankAccountId? }` | `{ data: Goal }` | `funding: "fund"` requires `hostBankAccountId` (visible asset, not in a Goal association) |
 | PATCH | `/goals/:id` | `{ name?, targetAmount?, targetDate?, icon?, color?, sortOrder? }` | `{ data: Goal }` |
 | PUT | `/goals/:id/accounts` | `{ bankAccountIds: string[] }` | `{ data: Goal }` | Accounts funding only. Save-up: many assets. Pay-down: 0–1 liability. Move if exclusive conflict. Refuse Fund hosts. |
@@ -737,7 +739,7 @@ The range starts 29 / 89 / 364 days before today. An account's start balance is 
 
 ## Reports — `/api/reports`
 
-Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's FX rate (latest when the day has none); a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts.
+Every route takes `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (required, real dates, 1970–2100, `dateFrom ≤ dateTo`, at most 5 years; otherwise 400). Totals are Base cents, converted at each day's Exchange rate; a currency with no rate is left out and listed in `omittedCurrencies`. Transfers are excluded, Pending counts.
 
 | Method | Path | Extra query | Response |
 |--------|------|-------------|----------|
@@ -875,6 +877,7 @@ interface ForecastSummary {
   paybackTotal: Record<number, number>;
   debtTotal: Record<number, number>;
   projectedBalanceSeries: { month: number; value: number }[];
+  omittedCurrencies: string[];               // no exchange rate into Base; left out of every total
 }
 ```
 
@@ -993,4 +996,4 @@ V1: Free $0 Subscription. No Checkout. Customer Portal and paid Prices are later
 | Method | Path | Query | Response |
 |--------|------|-------|----------|
 | GET | `/export/transactions` | `?dateFrom&dateTo&format=csv` | CSV file download; the last column is the group |
-| GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals |
+| GET | `/export/accounts` | `?format=csv` | CSV of accounts + asset/liability totals; a last line names currencies left out for having no exchange rate |

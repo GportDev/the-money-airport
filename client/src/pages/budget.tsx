@@ -18,6 +18,7 @@ import { PlanLineDrawer } from "@/components/drawers/plan-line-drawer";
 import { MonthNavigator } from "@/components/layout/month-navigator";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
 import { QueryError } from "@/components/ui/query-error";
 import {
 	useBudgetLines,
@@ -30,6 +31,7 @@ import { useRecurringCandidates } from "@/hooks/use-recurring";
 import { useSettings } from "@/hooks/use-settings";
 import { hasNoPlans } from "@/lib/budget";
 import { monthLabel, monthStart, parseMonth, shiftMonth } from "@/lib/month";
+import { omittedFromBudget } from "@/lib/plan-lines";
 import type { BudgetCategoryRow } from "@/types";
 
 export function BudgetPage() {
@@ -138,12 +140,11 @@ export function BudgetPage() {
 					onRetry={() => void budget.refetch()}
 				/>
 			) : null}
-			{data && data.omittedCurrencies.length > 0 ? (
-				<output className="mb-4 block rounded-md border border-border bg-muted px-3 py-2 text-sm">
-					Left out of actuals (no exchange rate into {currency}):{" "}
-					{data.omittedCurrencies.join(", ")}.
-				</output>
-			) : null}
+			<OmittedCurrencies
+				className="mb-4"
+				currencies={data ? omittedFromBudget(data, monthLines) : []}
+				baseCurrency={currency}
+			/>
 
 			{data && filter === "recurring" ? (
 				<div className="flex flex-col gap-4">

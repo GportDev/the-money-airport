@@ -45,6 +45,8 @@ export type ForecastRowFull = ForecastRowDto & {
 	/** F12.25: the Debt plan already models these payments, so totals leave the row out. */
 	countedInDebt: boolean;
 	typicalMonthly: number;
+	/** What the row plans in its own currency when that has no rate into Base. */
+	unconverted: { currency: string; typicalMonthly: number } | null;
 	/** Twelve Plan amounts, January first. */
 	sparkline: number[];
 	/** Month (1-12) → Plan and, for past months with a RecurringItem or Category, the Actual. */
@@ -76,6 +78,8 @@ export type ForecastSummary = {
 	paybackTotal: Record<number, number>;
 	debtTotal: Record<number, number>;
 	projectedBalanceSeries: { month: number; value: number; projected: boolean }[];
+	/** Currencies with no rate into Base; their accounts, lines, and Actuals are left out. */
+	omittedCurrencies: string[];
 };
 
 export type ForecastMonthItem = {

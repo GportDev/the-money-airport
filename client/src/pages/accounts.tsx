@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AccountDrawer } from "@/components/drawers/account-drawer";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { OmittedCurrencies } from "@/components/ui/omitted-currencies";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
 import {
@@ -158,6 +159,12 @@ export function AccountsPage() {
 							Unofficial currencies are omitted from net worth.
 						</output>
 					) : null}
+					<OmittedCurrencies
+						currencies={(netWorth.data?.omittedCurrencies ?? []).filter(
+							(code) => !isUnofficialCurrency(code),
+						)}
+						baseCurrency={netWorth.data?.baseCurrency ?? "USD"}
+					/>
 					<NetWorthHero
 						netWorth={netWorth.data}
 						range={range}

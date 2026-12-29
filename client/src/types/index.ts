@@ -59,6 +59,8 @@ export type NetWorth = {
 	assets: { group: string; total: number }[];
 	liabilities: { group: string; total: number }[];
 	groups: GroupSummary[];
+	/** Only when something was left out: currencies with no rate into Base. */
+	omittedCurrencies?: string[];
 };
 
 export type CategoryKind = "income" | "expense" | "transfer";
@@ -384,6 +386,7 @@ export type GoalsList = {
 	baseCurrency: string;
 	goals: Goal[];
 	hosts: FundHost[];
+	omittedCurrencies: string[];
 };
 
 export type FundEntry = {
@@ -439,6 +442,8 @@ export type ForecastRow = {
 	/** F12.25: the Debt plan already models these payments, so totals leave the row out. */
 	countedInDebt: boolean;
 	typicalMonthly: number;
+	/** What the row plans in its own currency when that has no rate into Base. */
+	unconverted: { currency: string; typicalMonthly: number } | null;
 	sparkline: number[];
 	cells: Record<number, { plan: number; actual: number | null }>;
 };
@@ -460,6 +465,8 @@ export type PlanLineMonth = {
 	isRecurring: boolean;
 	cadence: Cadence | null;
 	planned: number;
+	/** What the line plans in its own currency when that has no rate; `planned` is then 0. */
+	unconverted: { amount: number; currency: string } | null;
 	status: PlanLineStatus;
 	actual: number;
 	remaining: number;
@@ -496,6 +503,7 @@ export type ForecastSummary = {
 	paybackTotal: Record<number, number>;
 	debtTotal: Record<number, number>;
 	projectedBalanceSeries: { month: number; value: number; projected: boolean }[];
+	omittedCurrencies: string[];
 };
 
 export type ForecastMonthItem = {
@@ -724,6 +732,7 @@ export type RecurringMonth = {
 	remainingDue: number;
 	paid: number;
 	items: RecurringListItem[];
+	omittedCurrencies: string[];
 };
 
 export const REWARD_CURRENCIES = ["cash_back", "points", "miles"] as const;
