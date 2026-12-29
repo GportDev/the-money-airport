@@ -165,6 +165,9 @@ Refresh ("Refresh all" calls Plaid and Pluggy side by side):
 1. POST /api/pluggy/sync-all signs in once and goes through every active connection.
 2. Accounts already added are updated; skipped ones stay out. A failure is stored as the
    connection's error code and does not stop the next bank.
+   Investments are one more account per currency (`pluggy-investments.ts`): GET /v2/investments, net
+   of taxes, plus the caixinhas that /accounts lists as reserved balances. Money reported in two
+   places counts once. If they can't be read, the last balance stays and the rest goes on.
 3. Each card's closed bills become Statements and Card terms (`PluggyCardBillsService`), through the
    same writes as Plaid Liabilities. A failure here is logged and the rest goes on.
 4. Transactions, below.

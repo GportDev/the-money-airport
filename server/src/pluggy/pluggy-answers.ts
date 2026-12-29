@@ -24,6 +24,20 @@ const account = z.object({
 	number: z.string().nullish(),
 	balance: z.number(),
 	currencyCode: z.string().nullish(),
+	bankData: z
+		.object({
+			automaticallyInvestedBalance: z.number().nullish(),
+			hasReservedBalance: z.boolean().nullish(),
+			/** Caixinhas: money set aside, which the balance does not hold. */
+			reservedBalances: z
+				.array(
+					z.object({
+						availableAmounts: z.array(z.object({ amount: z.number(), currencyCode: z.string() })),
+					}),
+				)
+				.nullish(),
+		})
+		.nullish(),
 	creditData: z
 		.object({
 			creditLimit: z.number().nullish(),
@@ -72,11 +86,24 @@ const bill = z.object({
 
 export const billsAnswer = z.object({ results: z.array(bill) });
 
+const investment = z.object({
+	/** After fees and taxes; `amount` is before them. */
+	balance: z.number(),
+	amount: z.number().nullish(),
+	status: z.string().nullish(),
+	currencyCode: z.string(),
+});
+
+export const investmentsAnswer = z.object({
+	results: z.array(investment),
+	next: z.string().nullish(),
+});
+
 export type PluggyItem = z.infer<typeof itemAnswer>;
 export type PluggyAccount = z.infer<typeof account>;
 export type PluggyBill = z.infer<typeof bill>;
+export type PluggyInvestment = z.infer<typeof investment>;
 export type PluggyTransaction = z.infer<typeof pluggyTransaction>;
-export type PluggyTransactionsPage = z.infer<typeof transactionsAnswer>;
 
 export function parseAnswer<T>(schema: z.ZodType<T>, body: unknown): T {
 	const parsed = schema.safeParse(body);

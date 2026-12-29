@@ -1,14 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { z } from "zod";
 import type { PluggyCredentials } from "./pluggy.types";
 import {
 	accountsAnswer,
 	billsAnswer,
+	investmentsAnswer,
 	itemAnswer,
 	type PluggyAccount,
 	type PluggyBill,
+	type PluggyInvestment,
 	type PluggyItem,
 	type PluggyTransaction,
-	type PluggyTransactionsPage,
 	parseAnswer,
 	signInAnswer,
 	transactionsAnswer,
@@ -39,18 +41,30 @@ export class PluggySession {
 		return parseAnswer(billsAnswer, await this.get(`/bills?${query}`)).results;
 	}
 
-	/** Every page, or an error: a caller never sees half an account. */
-	async transactions(accountId: string, dateFrom: string | null): Promise<PluggyTransaction[]> {
-		const rows: PluggyTransaction[] = [];
-		const asked = new Set<string>();
+	transactions(accountId: string, dateFrom: string | null): Promise<PluggyTransaction[]> {
 		const filters = { accountId, ...(dateFrom ? { dateFrom } : {}) };
+		return this.everyPage("/v2/transactions", filters, transactionsAnswer);
+	}
+
+	investments(itemId: string): Promise<PluggyInvestment[]> {
+		return this.everyPage("/v2/investments", { itemId }, investmentsAnswer);
+	}
+
+	/** Every page, or an error: a caller never sees half a list. */
+	private async everyPage<T>(
+		path: string,
+		filters: Record<string, string>,
+		schema: z.ZodType<{ results: T[]; next?: string | null }>,
+	): Promise<T[]> {
+		const rows: T[] = [];
+		const asked = new Set<string>();
 		let query: string | null = new URLSearchParams(filters).toString();
 		while (query) {
 			if (asked.has(query)) throw new PluggyError("REPEATED_PAGE");
 			asked.add(query);
-			const page: PluggyTransactionsPage = parseAnswer(
-				transactionsAnswer,
-				await this.get(`/v2/transactions?${query}`),
+			const page: { results: T[]; next?: string | null } = parseAnswer(
+				schema,
+				await this.get(`${path}?${query}`),
 			);
 			rows.push(...page.results);
 			query = page.next ? page.next.slice(page.next.indexOf("?") + 1) : null;

@@ -2,6 +2,9 @@ import type { BankMark } from "../transactions/incoming-transaction";
 import type { PluggyTransaction } from "./pluggy-answers";
 
 const CARD_PAYMENT_CATEGORY = "0510";
+const INVESTMENT_CATEGORY = "03";
+const PROCEEDS_CATEGORY = "0306";
+const NAMED_INVESTMENT_MOVE = /(aplicação|resgate)\s+(de\s+|da\s+)?(rdb|cdb|caixinha)/i;
 const TRANSFER_CATEGORIES = ["04", "05"];
 const TRANSFER_OPERATIONS = new Set([
 	"PIX",
@@ -20,9 +23,20 @@ export function bankMarkOf(tx: PluggyTransaction, isCard: boolean): BankMark | n
 	if (isCard) return isPaymentReceived(tx) ? "card_payment" : null;
 	if (isBillPaid(tx)) return "card_payment";
 	const operation = tx.operationType ?? "";
+	if (isInvestmentMove(tx)) return "investment";
 	const isTransfer =
 		TRANSFER_OPERATIONS.has(operation) || TRANSFER_CATEGORIES.some((id) => isUnder(tx, id));
 	return BY_OPERATION[operation] ?? (isTransfer ? "transfer" : null);
+}
+
+/** Money put into or taken out of an investment. A Pix never is, even when Pluggy files it there. */
+function isInvestmentMove(tx: PluggyTransaction) {
+	const operation = tx.operationType ?? "";
+	if (TRANSFER_OPERATIONS.has(operation) || operation in BY_OPERATION) return false;
+	const text = `${tx.operationTypeAdditionalInfo ?? ""} ${tx.description}`;
+	const isNamedMove = operation === "OUTROS" && NAMED_INVESTMENT_MOVE.test(text);
+	const isFiledMove = isUnder(tx, INVESTMENT_CATEGORY) && !isUnder(tx, PROCEEDS_CATEGORY);
+	return operation === "RESGATE_APLIC_FINANCEIRA" || isNamedMove || isFiledMove;
 }
 
 function isPaymentReceived(tx: PluggyTransaction) {

@@ -1,4 +1,5 @@
-import type { IncomingTransaction } from "../transactions/incoming-transaction";
+import { SAVINGS_TRANSFER } from "../categories/category-defaults";
+import type { BankMark, IncomingTransaction } from "../transactions/incoming-transaction";
 import { toCents } from "./pluggy-account-snapshot";
 import type { PluggyTransaction } from "./pluggy-answers";
 import { bankMarkOf } from "./pluggy-bank-mark";
@@ -31,8 +32,8 @@ export function pluggyIncoming(
 		isoCurrencyCode: account.isoCurrencyCode,
 		date: brasiliaDate(tx.date),
 		pending: tx.status === "PENDING" || native.isEstimate,
-		categoryName: categoryNameOf(tx, isPaymentReceived, bankMark === "card_payment"),
-		isTransfer: isPaymentReceived,
+		categoryName: isPaymentReceived ? TRANSFER_CATEGORY : categoryNameOf(tx, bankMark),
+		isTransfer: isPaymentReceived || bankMark === "investment",
 		columns: { bankMark, ...parcela },
 	};
 }
@@ -44,9 +45,9 @@ export function chargedCents(tx: PluggyTransaction, accountCurrency: string) {
 	return amount == null ? null : Math.abs(toCents(amount));
 }
 
-function categoryNameOf(tx: PluggyTransaction, isPaymentReceived: boolean, isBill: boolean) {
-	if (isPaymentReceived) return TRANSFER_CATEGORY;
-	return isBill ? "Debt Payment" : categoryNameForPluggy(tx.categoryId);
+function categoryNameOf(tx: PluggyTransaction, bankMark: BankMark | null) {
+	if (bankMark === "card_payment") return "Debt Payment";
+	return bankMark === "investment" ? SAVINGS_TRANSFER : categoryNameForPluggy(tx.categoryId);
 }
 
 function parcelaOf({ creditCardMetadata: card }: PluggyTransaction) {

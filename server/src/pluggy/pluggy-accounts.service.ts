@@ -5,7 +5,14 @@ import { AccountsService } from "../accounts/accounts.service";
 import { isAssetType } from "../accounts/accounts.types";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
-import type { PluggyAccountSnapshot } from "./pluggy.types";
+import type { PluggyAccountSnapshot, PluggyAccountType } from "./pluggy.types";
+
+const DISPLAY_GROUPS: Record<PluggyAccountType, string> = {
+	checking: "cash",
+	savings: "cash",
+	credit: "credit",
+	investment: "investment",
+};
 
 /** Writes Pluggy accounts onto BankAccounts; what the User renamed or typed stays. */
 @Injectable()
@@ -24,6 +31,20 @@ export class PluggyAccountsService {
 		return new Set(rows.flatMap((row) => row.pluggyAccountId ?? []));
 	}
 
+	/** The last balance of each investment account added from a bank. */
+	investments(userId: string, connectionId: string) {
+		return this.db
+			.select({ currency: bankAccount.isoCurrencyCode, cents: bankAccount.currentBalance })
+			.from(bankAccount)
+			.where(
+				and(
+					eq(bankAccount.userId, userId),
+					eq(bankAccount.pluggyConnectionId, connectionId),
+					eq(bankAccount.displayGroup, "investment"),
+				),
+			);
+	}
+
 	async add(userId: string, connectionId: string, snapshots: PluggyAccountSnapshot[]) {
 		for (const snapshot of snapshots) {
 			const [created] = await this.db
@@ -34,7 +55,7 @@ export class PluggyAccountsService {
 					pluggyAccountId: snapshot.pluggyAccountId,
 					source: "pluggy",
 					name: snapshot.name,
-					displayGroup: snapshot.type === "credit" ? "credit" : "cash",
+					displayGroup: DISPLAY_GROUPS[snapshot.type],
 					type: snapshot.type,
 					mask: snapshot.mask,
 					currentBalance: snapshot.currentBalance,

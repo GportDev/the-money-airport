@@ -128,7 +128,7 @@ Individual accounts — linked through Plaid or Pluggy, or manual (vehicles, pro
 | `plaid_item_id` | `uuid` | FK → plaid_item.id, nullable |
 | `plaid_account_id` | `text` | UNIQUE, nullable |
 | `pluggy_connection_id` | `uuid` | FK → pluggy_connection.id, nullable |
-| `pluggy_account_id` | `text` | UNIQUE with `user_id`, nullable |
+| `pluggy_account_id` | `text` | UNIQUE with `user_id`, nullable. `investments:{item id}:{currency}` for a bank's investments, which have no account at Pluggy |
 | `source` | `text` | `plaid` \| `pluggy` \| `manual`, NOT NULL, default `plaid` |
 | `name` | `text` | NOT NULL. Shown in the app; the User's rename survives syncs |
 | `plaid_name` | `text` | Plaid's name, refreshed on every sync |
@@ -317,7 +317,7 @@ All transactions from all accounts + manual entries.
 | `plaid_transaction_id` | `text` | nullable (null = manual); unique per `(user_id, plaid_transaction_id)` |
 | `pending_transaction_id` | `text` | Plaid id of the pending row this posted row replaced |
 | `pluggy_transaction_id` | `text` | nullable; unique per `(user_id, pluggy_transaction_id)` |
-| `bank_mark` | `text` | What Pluggy says the movement is: `transfer` \| `boleto` \| `card_payment` \| `interest`; null when it changes nothing |
+| `bank_mark` | `text` | What Pluggy says the movement is: `transfer` \| `boleto` \| `card_payment` \| `interest` \| `investment` (put into or taken out of one: a savings Transfer); null when it changes nothing |
 | `parcela_number`, `parcela_count` | `integer` | Set on a parcela ("3/10"), null otherwise |
 | `parcela_purchased_on` | `date` | The day of the purchase the parcela belongs to |
 | `name` | `text` | NOT NULL |

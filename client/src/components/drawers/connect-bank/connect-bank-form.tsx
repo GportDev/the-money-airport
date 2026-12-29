@@ -23,7 +23,7 @@ export function ConnectBankForm({ hasCredentials, onConnected }: Props) {
 	const [itemId, setItemId] = useState("");
 	const [bankName, setBankName] = useState("");
 	const error = connect.error ?? find.error;
-	const typed = { itemId, ...(hasCredentials ? {} : { credentials }) };
+	const typed = { itemId, bankName, ...(hasCredentials ? {} : { credentials }) };
 
 	function edit<T>(set: (value: T) => void) {
 		return (value: T) => {
@@ -41,7 +41,7 @@ export function ConnectBankForm({ hasCredentials, onConnected }: Props) {
 
 	async function onConnect(accountIds: string[]) {
 		try {
-			const connected = await connect.mutateAsync({ ...typed, bankName, accountIds });
+			const connected = await connect.mutateAsync({ ...typed, accountIds });
 			toast.success(`${connected.bankName} connected`);
 			onConnected();
 		} catch (_error) {

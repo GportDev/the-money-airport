@@ -32,9 +32,14 @@ const itemId = z
 	.trim()
 	.toLowerCase()
 	.pipe(z.uuid("That is not an Item ID. Copy it from API access in Passport."));
-const findBody = z.object({ itemId, credentials: credentials.optional() });
+const bankName = requiredText("Bank name", MAX_BANK_NAME_LENGTH);
+const findBody = z.object({
+	itemId,
+	bankName: bankName.optional(),
+	credentials: credentials.optional(),
+});
 const connectBody = findBody.extend({
-	bankName: requiredText("Bank name", MAX_BANK_NAME_LENGTH),
+	bankName,
 	accountIds: z.array(z.string().min(1)).min(1, "Add at least one account."),
 });
 

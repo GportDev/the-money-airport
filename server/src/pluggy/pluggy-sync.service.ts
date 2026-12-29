@@ -4,8 +4,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
 import { pluggyConnection } from "../db/schema/pluggy-connection";
 import { PerUserQueue } from "./per-user-queue";
-import { readAccounts } from "./pluggy-account-snapshot";
-import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyBalancesService } from "./pluggy-balances.service";
 import { PluggyCardBillsService } from "./pluggy-card-bills.service";
 import type { PluggySession } from "./pluggy-client";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
@@ -27,7 +26,7 @@ export class PluggySyncService {
 	constructor(
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly credentials: PluggyCredentialsService,
-		private readonly accounts: PluggyAccountsService,
+		private readonly balances: PluggyBalancesService,
 		private readonly bills: PluggyCardBillsService,
 		private readonly transactions: PluggyTransactionsService,
 	) {}
@@ -155,11 +154,10 @@ export class PluggySyncService {
 	}
 
 	private async readBank(session: PluggySession, connection: Connection) {
-		const accounts = await session.accounts(connection.pluggyItemId);
-		const { available } = readAccounts(accounts);
-		await this.accounts.refresh(connection.userId, connection.id, available);
+		const { accounts, investmentsError } = await this.balances.refresh(session, connection);
 		await this.bills.sync(session, connection, accounts);
 		await this.transactions.sync(session, connection, accounts);
+		if (investmentsError) throw investmentsError;
 	}
 
 	private async saveOutcome(connection: Connection, outcome: Outcome) {

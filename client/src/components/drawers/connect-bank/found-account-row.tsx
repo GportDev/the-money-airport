@@ -9,7 +9,12 @@ type Props = {
 	onChange: (isAdded: boolean) => void;
 };
 
-const TYPE_LABELS = { checking: "Checking", savings: "Savings", credit: "Credit card" };
+const TYPE_LABELS = {
+	checking: "Checking",
+	savings: "Savings",
+	credit: "Credit card",
+	investment: "Investments",
+};
 const CHOICES = [
 	{ value: "add", label: "Add" },
 	{ value: "skip", label: "Skip" },

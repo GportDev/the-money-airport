@@ -1,6 +1,6 @@
 export type PluggyCredentials = { clientId: string; clientSecret: string };
 
-export type PluggyAccountType = "checking" | "savings" | "credit";
+export type PluggyAccountType = "checking" | "savings" | "credit" | "investment";
 
 /** A Pluggy account in our terms: cents, and a card's balance stored as what is owed. */
 export type PluggyAccountSnapshot = {

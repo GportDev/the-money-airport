@@ -60,7 +60,7 @@ Brazilian banks. `credentials` is `{ clientId, clientSecret }`, up to 200 charac
 |--------|------|------|----------|-------|
 | GET | `/pluggy` | — | `{ hasCredentials, connections: { id, bankName, status }[] }` | |
 | PUT | `/pluggy/credentials` | `credentials` | `{ success }` | Saved only once Pluggy accepts them |
-| POST | `/pluggy/find` | `{ itemId, credentials? }` | `{ bankName, accounts: { pluggyAccountId, name, type, mask, currentBalance, isoCurrencyCode }[], unavailable: { name, reason }[] }` (200) | Accounts not added yet. `bankName` is set when the Item ID is already connected. Saves nothing |
+| POST | `/pluggy/find` | `{ itemId, bankName?, credentials? }` | `{ bankName, accounts: { pluggyAccountId, name, type, mask, currentBalance, isoCurrencyCode }[], unavailable: { name, reason }[] }` (200) | Accounts not added yet. `bankName` is set when the Item ID is already connected. Saves nothing |
 | POST | `/pluggy/connections` | `{ itemId, bankName, accountIds, credentials? }` | `{ id, bankName, accounts: number }` (201) | `bankName` up to 60 characters. An Item ID already connected gains the accounts. Reads their Transactions too; a failure there still answers 201 |
 | POST | `/pluggy/sync-all` | — | `{ connections: number }` | Part of "Refresh all". Accounts and Transactions |
 | POST | `/pluggy/connections/:id/sync` | — | `{ ok, skipped }` | |

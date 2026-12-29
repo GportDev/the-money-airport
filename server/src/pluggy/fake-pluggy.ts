@@ -11,6 +11,7 @@ type FakeItem = {
 	/** By account id. */
 	transactions?: Record<string, { date: string }[]>;
 	bills?: Record<string, Raw[]>;
+	investments?: Raw[];
 };
 
 type FakeClient = {
@@ -92,16 +93,24 @@ function answer(client: FakeClient, url: URL): unknown {
 		};
 	}
 	if (url.pathname === "/v2/transactions") return transactionsPage(client, url.searchParams);
+	if (url.pathname === "/v2/investments") {
+		const bank = client.items[url.searchParams.get("itemId") ?? ""];
+		return page(bank?.investments ?? [], client, url.searchParams);
+	}
 	throw new PluggyError("HTTP_404");
 }
 
-/** Pages the way Pluggy does: `next` is the query of the next page, null at the end. */
 function transactionsPage(client: FakeClient, query: URLSearchParams) {
 	const accountId = query.get("accountId") ?? "";
 	const dateFrom = query.get("dateFrom") ?? "";
 	const rows = Object.values(client.items)
 		.flatMap((bank) => bank.transactions?.[accountId] ?? [])
 		.filter((row) => row.date >= dateFrom);
+	return page(rows, client, query);
+}
+
+/** Pages the way Pluggy does: `next` is the query of the next page, null at the end. */
+function page(rows: unknown[], client: FakeClient, query: URLSearchParams) {
 	const start = Number(query.get("after") ?? 0);
 	const end = start + (client.pageSize ?? DEFAULT_PAGE_SIZE);
 	const next = new URLSearchParams(query);

@@ -4,13 +4,13 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
 import { pluggyConnection } from "../db/schema/pluggy-connection";
 import type { FoundAccounts, PluggyCredentials, PluggyStatusDto } from "./pluggy.types";
-import { readAccounts } from "./pluggy-account-snapshot";
 import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyBalancesService } from "./pluggy-balances.service";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
 import { pluggyErrorCode } from "./pluggy-error";
 import { PluggySyncService } from "./pluggy-sync.service";
 
-type FindInput = { itemId: string; credentials?: PluggyCredentials };
+type FindInput = { itemId: string; bankName?: string; credentials?: PluggyCredentials };
 type ConnectInput = FindInput & { bankName: string; accountIds: string[] };
 
 /** Connects a bank, one Item ID at a time, and turns connections off and on. */
@@ -22,6 +22,7 @@ export class PluggyConnectionsService {
 		@Inject(DATABASE) private readonly db: PostgresJsDatabase,
 		private readonly credentials: PluggyCredentialsService,
 		private readonly accounts: PluggyAccountsService,
+		private readonly balances: PluggyBalancesService,
 		private readonly sync: PluggySyncService,
 	) {}
 
@@ -93,10 +94,14 @@ export class PluggyConnectionsService {
 		return { success: true };
 	}
 
-	private async offered(userId: string, { itemId, credentials }: FindInput) {
+	private async offered(userId: string, { itemId, bankName, credentials }: FindInput) {
 		const session = await this.credentials.signIn(userId, credentials);
 		await session.item(itemId);
-		const { available, unavailable } = readAccounts(await session.accounts(itemId));
+		const { available, unavailable } = await this.balances.offered(
+			session,
+			itemId,
+			bankName ?? null,
+		);
 		const added = await this.accounts.addedIds(userId);
 		return {
 			session,

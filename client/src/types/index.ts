@@ -85,7 +85,7 @@ export type FoundBankAccounts = {
 	accounts: {
 		pluggyAccountId: string;
 		name: string;
-		type: "checking" | "savings" | "credit";
+		type: "checking" | "savings" | "credit" | "investment";
 		mask: string | null;
 		currentBalance: number;
 		isoCurrencyCode: string;

@@ -16,6 +16,7 @@ type FakeItem = {
 	accounts: RawAccount[];
 	transactions: Record<string, RawTransaction[]>;
 	bills: Record<string, Record<string, unknown>[]>;
+	investments: Record<string, unknown>[];
 };
 
 type FakeClient = {
@@ -56,6 +57,7 @@ export class PluggyApp {
 			accounts,
 			transactions: {},
 			bills: {},
+			investments: [],
 		};
 		this.save();
 		return id;
@@ -75,6 +77,11 @@ export class PluggyApp {
 
 	setBills(accountId: string, bills: Record<string, unknown>[]) {
 		this.bankOf(accountId).bills[accountId] = bills;
+		this.save();
+	}
+
+	setInvestments(itemId: string, rows: Record<string, unknown>[]) {
+		this.bank(itemId).investments = rows;
 		this.save();
 	}
 
@@ -104,6 +111,7 @@ export class PluggyApp {
 			bills: Object.fromEntries(
 				Object.entries(old.bills).map(([accountId, bills]) => [idOf(accountId), bills]),
 			),
+			investments: old.investments,
 		};
 		delete this.state.items[itemId];
 		this.save();
@@ -198,6 +206,27 @@ export function pixSent(fields: Record<string, unknown> = {}): RawTransaction {
 	});
 }
 
+/** An active CDB worth R$1,000.00 after taxes, in Pluggy's shape. */
+export function investment(fields: Record<string, unknown> = {}) {
+	return {
+		id: randomUUID(),
+		name: "CDB Fictício",
+		type: "FIXED_INCOME",
+		subtype: "CDB",
+		status: "ACTIVE",
+		balance: 1000,
+		amount: 1010,
+		currencyCode: "BRL",
+		owner: OWNER_NAME,
+		...fields,
+	};
+}
+
+/** The id the app gives a bank's investments in one currency. */
+export function investmentAccountId(itemId: string, currency = "BRL") {
+	return `investments:${itemId}:${currency}`;
+}
+
 /** A closed R$1,850.00 bill with a R$277.50 minimum, in Pluggy's shape. */
 export function cardBill(fields: {
 	dueDate: string;
@@ -225,13 +254,19 @@ export function noonOn(days: number) {
 }
 
 /** Connects a bank through the API with every account it has, for tests about what comes after. */
-export async function connectBank(page: Page, app: PluggyApp, itemId: string, bankName = "Nubank") {
+export async function connectBank(
+	page: Page,
+	app: PluggyApp,
+	itemId: string,
+	bankName = "Nubank",
+	investmentIds: string[] = [],
+) {
 	const res = await page.request.post(`${API}/pluggy/connections`, {
 		data: {
 			itemId,
 			bankName,
 			credentials: app.credentials,
-			accountIds: app.bank(itemId).accounts.map((account) => account.id),
+			accountIds: [...app.bank(itemId).accounts.map((account) => account.id), ...investmentIds],
 		},
 	});
 	expect(res.status()).toBe(201);

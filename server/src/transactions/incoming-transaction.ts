@@ -42,5 +42,5 @@ export type ProviderChanges = {
 };
 
 /** What the bank says a movement is, when that decides how the app treats it. */
-export const BANK_MARKS = ["transfer", "boleto", "card_payment", "interest"] as const;
+export const BANK_MARKS = ["transfer", "boleto", "card_payment", "interest", "investment"] as const;
 export type BankMark = (typeof BANK_MARKS)[number];

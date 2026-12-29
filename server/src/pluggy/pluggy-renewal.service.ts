@@ -4,10 +4,11 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { DATABASE } from "../db/db.module";
 import { bankAccount } from "../db/schema/bank-account";
 import { pluggyConnection } from "../db/schema/pluggy-connection";
-import { type AccountQuestion, matchAccounts } from "./account-matching";
+import { type AccountQuestion, matchAccounts, type StoredAccount } from "./account-matching";
 import type { RenewalResult } from "./pluggy.types";
 import { readAccounts } from "./pluggy-account-snapshot";
 import { PluggyCredentialsService } from "./pluggy-credentials.service";
+import { investmentAccountId } from "./pluggy-investments";
 import { accessErrorOf } from "./pluggy-item-state";
 import { PluggySyncService } from "./pluggy-sync.service";
 
@@ -39,9 +40,13 @@ export class PluggyRenewalService {
 			);
 		}
 		const { available } = readAccounts(await session.accounts(itemId));
-		const stored = await this.storedAccounts(connection);
+		const all = await this.storedAccounts(connection);
+		const [investments, stored] = [
+			all.filter(isInvestment),
+			all.filter((row) => !isInvestment(row)),
+		];
 		const { matches, questions, isKnownBank } = matchAccounts(stored, available);
-		if (!isKnownBank) {
+		if (stored.length > 0 && !isKnownBank) {
 			throw new BadRequestException(
 				`This connection has none of your ${connection.institutionName} accounts.`,
 			);
@@ -51,7 +56,14 @@ export class PluggyRenewalService {
 			return { bankName: connection.institutionName, questions: open.map(questionDto) };
 		}
 		const answered = answers(questions, choices);
-		const renewed = await this.save(connection, itemId, new Map([...matches, ...answered]));
+		const moved = investments.map(
+			(row) => [row.id, investmentAccountId(itemId, row.isoCurrencyCode)] as const,
+		);
+		const renewed = await this.save(
+			connection,
+			itemId,
+			new Map([...matches, ...answered, ...moved]),
+		);
 		await this.sync.refreshNow(session, renewed);
 		return { bankName: connection.institutionName, questions: [] };
 	}
@@ -120,6 +132,10 @@ export class PluggyRenewalService {
 			return renewed ?? connection;
 		});
 	}
+}
+
+function isInvestment(account: StoredAccount) {
+	return account.type === "investment";
 }
 
 function answers(questions: AccountQuestion[], choices: Choices) {

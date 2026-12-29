@@ -108,7 +108,7 @@ Visual language: white cards, soft gray borders, rounded corners. Orange primary
   - **Savings / investment:** APY field. Fund hosts list Funds + Unassigned (warning style if negative).
   - **All cash:** "In cash plan" toggle. **All liabilities:** "In debt plan" toggle.
 - **+ Add account:** Plaid Link, **Connect a Brazilian bank**, or manual account form in a drawer.
-- **Connect a Brazilian bank** drawer: the first time, three steps for Pluggy Passport, then Client ID, Client Secret, Item ID, and Bank name. Later, only Item ID and Bank name, with **Replace Pluggy credentials**. **Find accounts** lists each account with **Add** / **Skip** (Add selected), says which ones it can't add and why, or "All accounts from this bank are already added." **Connect** closes the drawer with "{bank} connected". Errors show in the drawer and the form stays filled.
+- **Connect a Brazilian bank** drawer: the first time, three steps for Pluggy Passport, then Client ID, Client Secret, Item ID, and Bank name. Later, only Item ID and Bank name, with **Replace Pluggy credentials**. **Find accounts** lists each account with **Add** / **Skip** (Add selected), says which ones it can't add and why, or "All accounts from this bank are already added." A bank with investments also offers "{bank} investments", one per currency. When the bank says money is set aside without saying how much, a line under the list says so. **Connect** closes the drawer with "{bank} connected". Errors show in the drawer and the form stays filled.
 - A Brazilian bank shows when Pluggy last read it, not when the app asked. The app checks for news when it opens, at most every 6 hours, without a toast. Under the account, in the list and the drawer:
 
   | When | Message | Action |

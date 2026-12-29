@@ -1,9 +1,13 @@
 import { api } from "@/api/client";
 import type { BankRenewal, FoundBankAccounts, PluggyCredentials, PluggyStatus } from "@/types";
 
-export type FindBankInput = { itemId: string; credentials?: PluggyCredentials };
+export type FindBankInput = {
+	itemId: string;
+	bankName: string;
+	credentials?: PluggyCredentials;
+};
 
-export type ConnectBankInput = FindBankInput & { bankName: string; accountIds: string[] };
+export type ConnectBankInput = FindBankInput & { accountIds: string[] };
 
 export function getPluggyStatus() {
 	return api<PluggyStatus>("/pluggy");

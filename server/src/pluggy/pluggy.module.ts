@@ -8,6 +8,7 @@ import { TransactionsModule } from "../transactions/transactions.module";
 import { FakePluggy } from "./fake-pluggy";
 import { PluggyController } from "./pluggy.controller";
 import { PluggyAccountsService } from "./pluggy-accounts.service";
+import { PluggyBalancesService } from "./pluggy-balances.service";
 import { PluggyCardBillsService } from "./pluggy-card-bills.service";
 import { PluggyClient } from "./pluggy-client";
 import { PluggyConnectionsService } from "./pluggy-connections.service";
@@ -33,6 +34,7 @@ import { RealPluggy } from "./real-pluggy";
 		PluggyClient,
 		PluggyCredentialsService,
 		PluggyAccountsService,
+		PluggyBalancesService,
 		PluggyCardBillsService,
 		PluggyTransactionsService,
 		PluggySyncService,

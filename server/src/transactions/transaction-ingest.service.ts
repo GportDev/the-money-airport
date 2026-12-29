@@ -4,6 +4,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { CategoriesService } from "../categories/categories.service";
 import { DATABASE } from "../db/db.module";
 import { transaction } from "../db/schema/transaction";
+import { normalizeTags, savingsIdOf } from "./category-tags";
 import type { IncomingTransaction, ProviderChanges } from "./incoming-transaction";
 import { splitPartTotals } from "./split-totals";
 import { TransactionRulesService } from "./transaction-rules.service";
@@ -71,7 +72,8 @@ export class TransactionIngestService {
 			const categoryId =
 				ruleFor({ ...shown, amount: item.amount }) ?? (named || lookup.uncategorized).id;
 			const isTransfer = item.isTransfer || lookup.byId.get(categoryId)?.kind === "transfer";
-			return { categoryId, tags: isTransfer ? ["transfer"] : [] };
+			const isSavings = categoryId === savingsIdOf(lookup);
+			return { categoryId, tags: normalizeTags(isTransfer ? ["transfer"] : [], isSavings) };
 		};
 	}
 
